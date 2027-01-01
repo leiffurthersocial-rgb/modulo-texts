@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { schema } from './schema';
 import { DEFAULT_SETTINGS, normalizeSettings, type DocumentSettings } from './settings';
+import { t } from '../i18n';
 
 export const SCHEMA_VERSION = 1;
 
@@ -35,10 +36,10 @@ export function serializeDocument({ body, settings, bibliography }: ModuloDocume
  */
 export function parseDocument(value: unknown): ModuloDocument {
   if (typeof value !== 'object' || value === null || !('body' in value) || !('schemaVersion' in value)) {
-    throw new ModuloDocumentError('This is not a Modulo document.');
+    throw new ModuloDocumentError(t('This is not a Modulo document.'));
   }
   if (typeof value.schemaVersion !== 'number' || value.schemaVersion > SCHEMA_VERSION) {
-    throw new ModuloDocumentError('This document was made with a newer version of Modulo Texts. Reload the app to update it.');
+    throw new ModuloDocumentError(t('This document was made with a newer version of Modulo Texts. Reload the app to update it.'));
   }
   let body: Node;
   try {
@@ -46,7 +47,7 @@ export function parseDocument(value: unknown): ModuloDocument {
     if (body.type !== schema.topNodeType) throw new RangeError('not a document');
     body.check();
   } catch (error) {
-    throw new ModuloDocumentError(`The document is damaged: ${error instanceof Error ? error.message : String(error)}`);
+    throw new ModuloDocumentError(t('The document is damaged: {reason}', { reason: error instanceof Error ? error.message : String(error) }));
   }
   return {
     body,

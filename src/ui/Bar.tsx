@@ -10,6 +10,7 @@ import { countWords } from '../schema/words';
 import type { SaveState } from '../storage/autosave';
 import { ACTIONS, actionById, showKeys, type Action, type Host } from './actions';
 import { BarButton, Menu, MenuItem } from './parts';
+import { t } from '../i18n';
 
 interface Props {
   editor: ModuloEditor;
@@ -70,15 +71,15 @@ function Outline({ editor }: { editor: ModuloEditor }) {
   const at = editor.state.selection.from;
   const current = headings.findLast(({ pos }) => pos < at);
   return (
-    <Menu label="Headings" className="outline-button" button={<ListTree aria-hidden />}>
+    <Menu label={t('Headings')} className="outline-button" button={<ListTree aria-hidden />}>
       {(close) => headings.length === 0
-        ? <p className="picker-empty">The headings of your document will be listed here.</p>
+        ? <p className="picker-empty">{t('The headings of your document will be listed here.')}</p>
         : headings.map(({ pos, level, number, text }) => (
           <MenuItem key={pos} checked={pos === current?.pos} onPress={() => {
             close();
             editor.goTo(pos + 1);
           }}>
-            <span className={`outline-${level}`}>{number && <b>{number}</b>}{text.trim() || 'Empty heading'}</span>
+            <span className={`outline-${level}`}>{number && <b>{number}</b>}{text.trim() || t('Empty heading')}</span>
           </MenuItem>
         ))}
     </Menu>
@@ -124,9 +125,9 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
   const figure = currentFigure(state);
 
   return (
-    <header className="bar" role="toolbar" aria-label="Formatting">
+    <header className="bar" role="toolbar" aria-label={t('Formatting')}>
       <div className="bar-start">
-        <BarButton label="All documents" onPress={host.leave}>
+        <BarButton label={t('All documents')} onPress={host.leave}>
           <ChevronLeft aria-hidden />
         </BarButton>
         <Outline editor={editor} />
@@ -142,11 +143,11 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
           {toggle('redo', <Redo2 aria-hidden />)}
         </span>
         <Menu
-          label="Style"
+          label={t('Style')}
           className="style-button"
           button={
             <>
-              <span>{style === 'caption' ? 'Caption' : style ? STYLES[style] : 'Style'}</span>
+              <span>{style === 'caption' ? t('Caption') : style ? t(STYLES[style]) : t('Style')}</span>
               <ChevronDown aria-hidden size={16} />
             </>
           }
@@ -160,32 +161,32 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
           {toggle('bullets', <List aria-hidden />)}
           {toggle('numbers', <ListOrdered aria-hidden />)}
         </span>
-        <Menu label="More formatting" button={<span className="format-sign">Aa</span>}>
+        <Menu label={t('More formatting')} button={<span className="format-sign">Aa</span>}>
           {(close) => items(['underline', 'superscript', 'subscript', 'smallcaps', 'inline-code', 'link', 'clear'], close)}
         </Menu>
-        <Menu label="Insert" className="insert-button" button={<><Plus aria-hidden /> <span>Insert</span></>}>
+        <Menu label={t('Insert')} className="insert-button" button={<><Plus aria-hidden /> <span>{t('Insert')}</span></>}>
           {(close) => items(ACTIONS.filter((a) => a.group === 'Insert').map((a) => a.id), close)}
         </Menu>
       </div>
 
       <div className="bar-end">
         {isInTable(state) && (
-          <Menu label="Table" className="context-button" button={<><span>Table</span><ChevronDown aria-hidden size={16} /></>}>
+          <Menu label={t('Table')} className="context-button" button={<><span>{t('Table')}</span><ChevronDown aria-hidden size={16} /></>}>
             {(close) => items(ACTIONS.filter((a) => a.group === 'Table').map((a) => a.id), close)}
           </Menu>
         )}
         {figure?.node.type.name === 'figure' && (
-          <Menu label="Figure" className="context-button" button={<><span>Figure</span><ChevronDown aria-hidden size={16} /></>}>
+          <Menu label={t('Figure')} className="context-button" button={<><span>{t('Figure')}</span><ChevronDown aria-hidden size={16} /></>}>
             {(close) => items(ACTIONS.filter((a) => a.group === 'Figure').map((a) => a.id), close)}
           </Menu>
         )}
-        <BarButton label={`Page preview (${showKeys('Mod-p')})`} active={previewOpen} className="wide-button preview-button" onPress={host.togglePreview}>
-          {previewOpen ? <EyeOff aria-hidden /> : <Eye aria-hidden />} <span>Preview</span>
+        <BarButton label={`${t('Page preview')} (${showKeys('Mod-p')})`} active={previewOpen} className="wide-button preview-button" onPress={host.togglePreview}>
+          {previewOpen ? <EyeOff aria-hidden /> : <Eye aria-hidden />} <span>{t('Preview')}</span>
         </BarButton>
-        <BarButton label={`Export PDF (${showKeys('Mod-Shift-e')})`} className="wide-button primary" onPress={() => host.open('export')}>
+        <BarButton label={`${t('Export PDF')} (${showKeys('Mod-Shift-e')})`} className="wide-button primary" onPress={() => host.open('export')}>
           <Share aria-hidden /> <span>PDF</span>
         </BarButton>
-        <Menu label="More" align="right" button={<Ellipsis aria-hidden />}>
+        <Menu label={t('More')} align="right" button={<Ellipsis aria-hidden />}>
           {(close) => MORE.map((ids) => <div key={ids[0]} role="group" className="menu-group">{items(ids, close)}</div>)}
         </Menu>
       </div>

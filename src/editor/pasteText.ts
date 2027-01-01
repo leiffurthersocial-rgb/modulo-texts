@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { closeHistory } from 'prosemirror-history';
 import { Fragment, Slice, type Node } from 'prosemirror-model';
 import { TextSelection, type Transaction } from 'prosemirror-state';
@@ -70,7 +71,7 @@ export function pasteBetter(view: EditorView, html: string, text: string, slice:
     const tr = (wasBlank && wholeDocument(view.state.tr.delete(0, pasted.content.size), blocks)) || placed(view.state.tr, start, end, blocks);
     if (!tr) return;
     view.dispatch(closeHistory(tr).scrollIntoView());
-    onNotice(`${kind === 'latex' ? 'LaTeX' : 'Markdown'} was turned into text and formulas. Undo brings back what you pasted.`);
+    onNotice(t('{kind} was turned into text and formulas. Undo brings back what you pasted.', { kind: kind === 'latex' ? 'LaTeX' : 'Markdown' }));
   })();
   return true;
 }

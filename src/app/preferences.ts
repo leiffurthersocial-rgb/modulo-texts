@@ -1,3 +1,4 @@
+import { APP_LANGUAGES, deviceLanguage, setAppLanguage, type AppLanguage } from '../i18n';
 import { useSyncExternalStore } from 'react';
 import { normalizeSettings, type DocumentSettings } from '../schema/settings';
 import { local } from '../storage/local';
@@ -5,6 +6,8 @@ import { local } from '../storage/local';
 /** What is set for this device, not for one document. */
 export interface Preferences {
   appearance: 'auto' | 'light' | 'dark';
+  /** The language of menus, settings and messages. */
+  appLanguage: AppLanguage;
   /** How large the page is drawn on screen. */
   zoom: number;
   spelling: boolean;
@@ -33,6 +36,7 @@ export function readPreferences(stored: string | null, oldZoom: string | null = 
   const zoom = Number(given.zoom ?? oldZoom);
   return {
     appearance: given.appearance === 'light' || given.appearance === 'dark' ? given.appearance : 'auto',
+    appLanguage: typeof given.appLanguage === 'string' && Object.hasOwn(APP_LANGUAGES, given.appLanguage) ? (given.appLanguage as AppLanguage) : deviceLanguage(),
     zoom: zoom >= 0.5 && zoom <= 3 ? zoom : 1.2,
     spelling: given.spelling !== false,
     typography: given.typography !== false,
@@ -41,12 +45,14 @@ export function readPreferences(stored: string | null, oldZoom: string | null = 
 }
 
 let current = readPreferences(local.getItem(KEY), local.getItem(OLD_ZOOM));
+setAppLanguage(current.appLanguage);
 const listeners = new Set<() => void>();
 
 export const preferences = {
   get: () => current,
   set(change: Partial<Preferences>): void {
     current = { ...current, ...change };
+    setAppLanguage(current.appLanguage);
     try { local.setItem(KEY, JSON.stringify(current)); } catch { /* They just aren't remembered. */ }
     applyAppearance();
     for (const listener of listeners) listener();

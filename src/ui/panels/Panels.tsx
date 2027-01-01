@@ -10,6 +10,8 @@ import { fileName } from '../../storage/files';
 import type { Store, Version } from '../../storage/store';
 import { ACTIONS, keysOf, searchActions, showKeys, usable, type Action } from '../actions';
 import { Dialog, Picker } from '../parts';
+import { Rich } from '../Rich';
+import { counted, formatDate, t } from '../../i18n';
 
 const isTouch = () => navigator.maxTouchPoints > 0;
 
@@ -17,11 +19,11 @@ export function Palette({ editor, onClose, onRun }: { editor: ModuloEditor; onCl
   const [query, setQuery] = useState('');
   const available = useMemo(() => usable(ACTIONS, editor.writing.state).filter((action) => action.id !== 'palette'), [editor]);
   return (
-    <Dialog title="Find an action" className="palette" onClose={onClose}>
+    <Dialog title={t('Find an action')} className="palette" onClose={onClose}>
       <Picker
         items={searchActions(available, query)}
-        placeholder="Type what you want to do"
-        empty="Nothing found. Try another word."
+        placeholder={t('Type what you want to do')}
+        empty={t('Nothing found. Try another word.')}
         onSearch={setQuery}
         onPick={onRun}
         keyOf={(action) => action.id}
@@ -36,17 +38,17 @@ export function Palette({ editor, onClose, onRun }: { editor: ModuloEditor; onCl
   );
 }
 
-const TYPED: [string, string][] = [
-  ['# and a space', 'Heading 1, with ## and ### for the smaller ones'],
-  ['- and a space', 'Bulleted list'],
-  ['1. and a space', 'Numbered list'],
-  ['> and a space', 'Quote'],
-  ['``` and a space', 'Code block'],
-  ['**bold**  *italic*  `code`', 'Formatting'],
-  ['$x^2$', 'Formula in the text'],
-  ['$$ and a space', 'Equation'],
-  ['/', 'Insert menu'],
-  ['@', 'Refer to an equation, figure, table or section, or cite a source'],
+const typed = (): [string, string][] => [
+  [t('# and a space'), t('Heading 1, with ## and ### for the smaller ones')],
+  [t('- and a space'), t('Bulleted list')],
+  [t('1. and a space'), t('Numbered list')],
+  [t('> and a space'), t('Quote')],
+  [t('``` and a space'), t('Code block')],
+  ['**bold**  *italic*  `code`', t('Formatting')],
+  ['$x^2$', t('Formula in the text')],
+  [t('$$ and a space'), t('Equation')],
+  ['/', t('Insert menu')],
+  ['@', t('Refer to an equation, figure, table or section, or cite a source')],
 ];
 
 export function Shortcuts({ onClose }: { onClose: () => void }) {
@@ -54,25 +56,25 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
     group, actions: ACTIONS.filter((action) => action.group === group && action.keys),
   }));
   return (
-    <Dialog title="Keyboard shortcuts" className="wide" onClose={onClose}>
+    <Dialog title={t('Keyboard shortcuts')} className="wide" onClose={onClose}>
       <div className="shortcut-columns">
         {groups.map(({ group, actions }) => (
           <section key={group}>
-            <h3>{group}</h3>
+            <h3>{t(group)}</h3>
             <dl>
               {actions.map((action) => (
                 <div key={action.id}>
                   <dt>{action.name}</dt>
-                  <dd>{keysOf(action).map((keys, i) => <Fragment key={keys}>{i > 0 && ' or '}<kbd>{showKeys(keys)}</kbd></Fragment>)}</dd>
+                  <dd>{keysOf(action).map((keys, i) => <Fragment key={keys}>{i > 0 && ` ${t('or')} `}<kbd>{showKeys(keys)}</kbd></Fragment>)}</dd>
                 </div>
               ))}
             </dl>
           </section>
         ))}
         <section>
-          <h3>While typing</h3>
+          <h3>{t('While typing')}</h3>
           <dl>
-            {TYPED.map(([keys, name]) => (
+            {typed().map(([keys, name]) => (
               <div key={keys}>
                 <dt>{name}</dt>
                 <dd><kbd>{keys}</kbd></dd>
@@ -85,7 +87,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
   );
 }
 
-const when = (time: number) => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const when = (time: number) => formatDate(time, { dateStyle: 'medium', timeStyle: 'short' });
 
 export function Versions({ store, session, editor, onOpen, onClose }: { store: Store; session: DocumentSession; editor: ModuloEditor; onOpen: (id: string) => void; onClose: () => void }) {
   const [versions, setVersions] = useState<Omit<Version, 'saved'>[] | null>(null);
@@ -96,7 +98,7 @@ export function Versions({ store, session, editor, onOpen, onClose }: { store: S
   const restore = async (key: number) => {
     try {
       const version = await store.loadVersion(key);
-      if (!version) throw new Error('This version is no longer stored.');
+      if (!version) throw new Error(t('This version is no longer stored.'));
       const { body, settings, bibliography } = parseDocument(version.saved);
       await session.keepVersion();
       editor.replaceBody(body);
@@ -110,23 +112,23 @@ export function Versions({ store, session, editor, onOpen, onClose }: { store: S
   const openCopy = async (key: number) => {
     try {
       const version = await store.loadVersion(key);
-      if (!version) throw new Error('This version is no longer stored.');
+      if (!version) throw new Error(t('This version is no longer stored.'));
       onOpen((await store.create(version.saved)).id);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
   return (
-    <Dialog title="Earlier versions" className="side" onClose={onClose}>
-      <p className="hint">To look at a version first, open it as a document of its own. A version is kept about every ten minutes while you write. Before you restore one, the current text is kept as a version too.</p>
+    <Dialog title={t('Earlier versions')} className="side" onClose={onClose}>
+      <p className="hint">{t('To look at a version first, open it as a document of its own. A version is kept about every ten minutes while you write. Before you restore one, the current text is kept as a version too.')}</p>
       {error && <p className="notice is-error">{error}</p>}
-      {versions?.length === 0 && <p>No earlier versions yet.</p>}
+      {versions?.length === 0 && <p>{t('No earlier versions yet.')}</p>}
       <ul className="versions">
         {versions?.map(({ key, at, words }) => (
           <li key={key}>
-            <span>{when(at)}<small>{words} words</small></span>
-            <button type="button" className="quiet" onClick={() => void openCopy(key)}>Open a copy</button>
-            <button type="button" disabled={!session.getState().writable} onClick={() => void restore(key)}>Restore</button>
+            <span>{when(at)}<small>{counted(words, '{n} word', '{n} words')}</small></span>
+            <button type="button" className="quiet" onClick={() => void openCopy(key)}>{t('Open a copy')}</button>
+            <button type="button" disabled={!session.getState().writable} onClick={() => void restore(key)}>{t('Restore')}</button>
           </li>
         ))}
       </ul>
@@ -138,11 +140,11 @@ export function Versions({ store, session, editor, onOpen, onClose }: { store: S
 export function DescribeDialog({ editor, onClose }: { editor: ModuloEditor; onClose: () => void }) {
   const [text, setText] = useState(String(currentFigure(editor.state)?.node.attrs.alt ?? ''));
   return (
-    <Dialog title="Describe the picture" onClose={onClose}>
+    <Dialog title={t('Describe the picture')} onClose={onClose}>
       <form onSubmit={(event) => { event.preventDefault(); onClose(); editor.run(setDescription(text)); }}>
-        <p className="hint">Read out to people who can’t see the picture, here and in the PDF. Without it, they hear the caption.</p>
-        <label className="field stacked"><span>Description</span><input type="text" value={text} onChange={(event) => setText(event.target.value)} /></label>
-        <div className="dialog-actions"><button type="submit" className="primary">Save</button></div>
+        <p className="hint">{t('Read out to people who can’t see the picture, here and in the PDF. Without it, they hear the caption.')}</p>
+        <label className="field stacked"><span>{t('Description')}</span><input type="text" value={text} onChange={(event) => setText(event.target.value)} /></label>
+        <div className="dialog-actions"><button type="submit" className="primary">{t('Save')}</button></div>
       </form>
     </Dialog>
   );
@@ -154,8 +156,8 @@ export function LinkDialog({ editor, onClose }: { editor: ModuloEditor; onClose:
   const wrong = address.trim() !== '' && !toAddress(address);
   if (!range) {
     return (
-      <Dialog title="Link" onClose={onClose}>
-        <p>Select the words that should become a link first.</p>
+      <Dialog title={t('Link')} onClose={onClose}>
+        <p>{t('Select the words that should become a link first.')}</p>
       </Dialog>
     );
   }
@@ -164,16 +166,16 @@ export function LinkDialog({ editor, onClose }: { editor: ModuloEditor; onClose:
     editor.run(setLink(value));
   };
   return (
-    <Dialog title="Link" onClose={onClose}>
+    <Dialog title={t('Link')} onClose={onClose}>
       <form onSubmit={(event) => { event.preventDefault(); if (!wrong) apply(address); }}>
         <label className="field stacked">
-          <span>Address</span>
+          <span>{t('Address')}</span>
           <input type="text" inputMode="url" autoFocus autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} placeholder="example.org" value={address} onChange={(event) => setAddress(event.target.value)} aria-invalid={wrong} />
         </label>
-        {wrong && <p className="notice is-error">This isn’t a web or email address.</p>}
+        {wrong && <p className="notice is-error">{t('This isn’t a web or email address.')}</p>}
         <div className="dialog-actions">
-          {range.href && <button type="button" onClick={() => apply('')}>Remove link</button>}
-          <button type="submit" className="primary" disabled={wrong || !address.trim()}>Set link</button>
+          {range.href && <button type="button" onClick={() => apply('')}>{t('Remove link')}</button>}
+          <button type="submit" className="primary" disabled={wrong || !address.trim()}>{t('Set link')}</button>
         </div>
       </form>
     </Dialog>
@@ -197,7 +199,7 @@ export function ExportDialog({ session, typesetter, onClose, onCheck }: { sessio
         const made = await typesetter.make(document);
         if (made) return made;
       }
-      throw new Error('The PDF could not be made. Close this and try again.');
+      throw new Error(t('The PDF could not be made. Close this and try again.'));
     };
     make().then((made) => !stale && setResult(made), (reason: unknown) => !stale && setError(reason instanceof Error ? reason.message : String(reason)));
     return () => void (stale = true);
@@ -208,24 +210,24 @@ export function ExportDialog({ session, typesetter, onClose, onCheck }: { sessio
   const share = async () => {
     const outcome = await shareFile(file!);
     if (outcome.status === 'shared') onClose();
-    else if (outcome.status === 'failed') setMessage(`Sharing didn’t work (${outcome.reason}). Try Download instead.`);
+    else if (outcome.status === 'failed') setMessage(t('Sharing didn’t work ({reason}). Try Download instead.', { reason: outcome.reason }));
   };
   const shareFirst = canShare && isTouch();
   return (
-    <Dialog title="Export PDF" onClose={onClose}>
+    <Dialog title={t('Export PDF')} onClose={onClose}>
       {error ? (
         <p className="notice is-error">{error}</p>
       ) : (
-        <p data-testid="export-status">{file ? <><strong>{name}</strong> is ready ({Math.max(1, Math.round(file.size / 1024))} KB).</> : 'Typesetting the document. The first time takes a few seconds.'}</p>
+        <p data-testid="export-status">{file ? <Rich text={t('**{name}** is ready ({size} KB).', { name, size: Math.max(1, Math.round(file.size / 1024)) })} /> : t('Typesetting the document. The first time takes a few seconds.')}</p>
       )}
       {result && result.notes.length > 0 && (
         <ul className="notice">{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>
       )}
       {message && <p className="notice is-error">{message}</p>}
-      {issues > 0 && <p className="export-check">{issues === 1 ? 'One thing is' : `${issues} things are`} worth checking before you hand this in. <button type="button" className="quiet" onClick={onCheck}>Show</button></p>}
+      {issues > 0 && <p className="export-check">{counted(issues, 'One thing is worth checking before you hand this in.', '{n} things are worth checking before you hand this in.')} <button type="button" className="quiet" onClick={onCheck}>{t('Show')}</button></p>}
       <div className="dialog-actions">
-        {canShare && <button type="button" className={shareFirst ? 'primary' : ''} onClick={() => void share()}>Share</button>}
-        <button type="button" className={shareFirst ? '' : 'primary'} disabled={!file} onClick={() => { downloadFile(file!); onClose(); }}>Download</button>
+        {canShare && <button type="button" className={shareFirst ? 'primary' : ''} onClick={() => void share()}>{t('Share')}</button>}
+        <button type="button" className={shareFirst ? '' : 'primary'} disabled={!file} onClick={() => { downloadFile(file!); onClose(); }}>{t('Download')}</button>
       </div>
     </Dialog>
   );

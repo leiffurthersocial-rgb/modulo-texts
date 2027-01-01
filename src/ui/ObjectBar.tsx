@@ -8,6 +8,7 @@ import { actionById, type Host } from './actions';
 import { runAction } from './Bar';
 import { BarButton } from './parts';
 import { useResize } from './useResize';
+import { t } from '../i18n';
 
 interface Props {
   editor: ModuloEditor;
@@ -55,7 +56,7 @@ function Bar({ editor, frame, host, bibliography, selection }: Props & { selecti
 
   const button = (id: string, name?: string) => {
     const action = actionById(id);
-    return <BarButton active={action.isActive?.(editor.state)} onPress={() => runAction(action, editor, host)}>{name ?? action.name}</BarButton>;
+    return <BarButton active={action.isActive?.(editor.state)} onPress={() => runAction(action, editor, host)}>{name ? t(name) : action.name}</BarButton>;
   };
   const attrs = node.attrs as Record<string, unknown>;
   let content: React.ReactNode;
@@ -64,7 +65,7 @@ function Bar({ editor, frame, host, bibliography, selection }: Props & { selecti
     content = entry ? (
       <>
         <label className="bar-field">
-          <span>Page</span>
+          <span>{t('Page')}</span>
           <input
             type="text"
             value={String(attrs.page)}
@@ -79,24 +80,24 @@ function Bar({ editor, frame, host, bibliography, selection }: Props & { selecti
             }}
           />
         </label>
-        <BarButton active={attrs.named === true} onPress={() => editor.run(change('named', attrs.named !== true))}>Name in the sentence</BarButton>
-        <BarButton onPress={() => editor.run(suggestReferenceInstead)}>Cite another</BarButton>
+        <BarButton active={attrs.named === true} onPress={() => editor.run(change('named', attrs.named !== true))}>{t('Name in the sentence')}</BarButton>
+        <BarButton onPress={() => editor.run(suggestReferenceInstead)}>{t('Cite another')}</BarButton>
       </>
     ) : (
       <>
-        <span className="bar-note">“{String(attrs.key)}” isn’t among your sources.</span>
-        <BarButton onPress={() => host.open('sources')}>Add it</BarButton>
-        <BarButton onPress={() => editor.run(suggestReferenceInstead)}>Cite another</BarButton>
+        <span className="bar-note">{t('“{key}” isn’t among your sources.', { key: String(attrs.key) })}</span>
+        <BarButton onPress={() => host.open('sources')}>{t('Add it')}</BarButton>
+        <BarButton onPress={() => editor.run(suggestReferenceInstead)}>{t('Cite another')}</BarButton>
       </>
     );
   } else if (node.type.name === 'cross_ref') {
     const target = numberingOf(editor.state).labels.get(String(attrs.target));
     content = (
       <>
-        {!target && <span className="bar-note">What this pointed to was deleted.</span>}
-        {target?.number && <BarButton active={attrs.form === 'number'} onPress={() => editor.run(change('form', attrs.form === 'number' ? 'full' : 'number'))}>Only the number</BarButton>}
-        {target && <BarButton onPress={() => editor.reveal(target.id)}>Go there</BarButton>}
-        <BarButton onPress={() => editor.run(suggestReferenceInstead)}>Refer to another</BarButton>
+        {!target && <span className="bar-note">{t('What this pointed to was deleted.')}</span>}
+        {target?.number && <BarButton active={attrs.form === 'number'} onPress={() => editor.run(change('form', attrs.form === 'number' ? 'full' : 'number'))}>{t('Only the number')}</BarButton>}
+        {target && <BarButton onPress={() => editor.reveal(target.id)}>{t('Go there')}</BarButton>}
+        <BarButton onPress={() => editor.run(suggestReferenceInstead)}>{t('Refer to another')}</BarButton>
       </>
     );
   } else {
@@ -110,5 +111,5 @@ function Bar({ editor, frame, host, bibliography, selection }: Props & { selecti
       </>
     ) : button('figure-replace', 'Choose a picture');
   }
-  return <div ref={bar} className="selection-bar object-bar" role="toolbar" aria-label={{ citation: 'Citation', cross_ref: 'Cross-reference', figure: 'Picture' }[node.type.name]} style={place ?? { visibility: 'hidden' }}>{content}</div>;
+  return <div ref={bar} className="selection-bar object-bar" role="toolbar" aria-label={node.type.name === 'citation' ? t('Citation') : node.type.name === 'cross_ref' ? t('Cross-reference') : t('Picture')} style={place ?? { visibility: 'hidden' }}>{content}</div>;
 }

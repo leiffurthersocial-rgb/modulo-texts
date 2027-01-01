@@ -11,6 +11,7 @@ import { renderMath } from '../math/render';
 import { referenceText, type Label } from '../numbering/numbering';
 import type { Language } from '../numbering/terms';
 import { ACTIONS, searchActions, usable, type Host } from './actions';
+import { t } from '../i18n';
 
 /** What can be inserted comes first. Styles are usually typed or picked elsewhere. */
 const SLASH_ACTIONS = (['Insert', 'Style'] as const).flatMap((group) => ACTIONS.filter((action) => action.slash && action.group === group));
@@ -74,7 +75,7 @@ function List({ active, editor, state, host, language, bibliography }: { active:
       }))];
       // Something like "@ada" may just as well be meant as text. So this has to be chosen on purpose.
       if (fitting.length || query.length < 3) return fitting;
-      return [{ key: 'add', name: `Add “${query}” as a source`, run: () => {
+      return [{ key: 'add', name: t('Add “{name}” as a source', { name: query }), run: () => {
         editor.run(replaceSuggestion((s, dispatch) => (dispatch?.(s.tr), true)));
         host.open('sources', query);
       } }];
@@ -145,15 +146,15 @@ function List({ active, editor, state, host, language, bibliography }: { active:
   // Nothing fits: most likely an ordinary slash. An empty reference list is worth explaining, though.
   if (entries.length === 0 && (trigger === '/' || query)) return <div ref={list} hidden />;
   return (
-    <div className="suggest" ref={list} style={place} role="listbox" aria-label={trigger === '@' ? 'References' : 'Insert'}>
+    <div className="suggest" ref={list} style={place} role="listbox" aria-label={trigger === '@' ? t('References') : t('Insert')}>
       {entries.map((entry, i) => (
         <div key={entry.key} role="option" aria-selected={i === current} className="option" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={entry.run}>
           <span>{entry.name}</span>
           {entry.detail && <span className="option-detail">{entry.detail}</span>}
         </div>
       ))}
-      <span className="visually-hidden" role="status">{entries[current] ? `${entries[current].name}, ${current + 1} of ${entries.length}` : ''}</span>
-      {entries.length === 0 && <p className="picker-empty">Add a heading, equation, figure, table or source first. Then you can refer to it here.</p>}
+      <span className="visually-hidden" role="status">{entries[current] ? `${entries[current].name}, ${current + 1}/${entries.length}` : ''}</span>
+      {entries.length === 0 && <p className="picker-empty">{t('Add a heading, equation, figure, table or source first. Then you can refer to it here.')}</p>}
     </div>
   );
 }

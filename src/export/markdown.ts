@@ -6,6 +6,7 @@ import { termsFor } from '../numbering/terms';
 import type { ModuloDocument } from '../schema/document';
 import { displayMath } from './latex';
 import { collectImages, type ExportAsset, type SourceExport } from './images';
+import { t } from '../i18n';
 
 const escape = (text: string) => text.replace(/[\\`*_[\]<>$|~^]/g, '\\$&').replace(/&(?=#?\w+;)/g, '\\&');
 /** Characters that only mean something at the start of a line. */
@@ -157,7 +158,7 @@ export function toMarkdown(document: ModuloDocument, assets: ReadonlyMap<string,
       case 'figure': {
         const number = nextNumber();
         const path = images.pathOf(node);
-        if (!path) notes.push('An image is missing.');
+        if (!path) notes.push(t('An image is missing.'));
         const text = oneLine(node.firstChild!);
         return `![${escape(String(node.attrs.alt) || `${terms.figure} ${number}`)}](${path ?? 'missing'})\n\n**${terms.figure} ${number}.** ${text}`.trimEnd();
       }

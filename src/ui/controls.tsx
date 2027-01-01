@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import type { Format } from '../schema/settings';
+import { t } from '../i18n';
 
 /** A panel beside the page. The page stays visible and usable, so every change can be seen. */
 export function SidePanel({ title, className = '', onClose, children }: { title: string; className?: string; onClose: () => void; children: ReactNode }) {
@@ -21,7 +22,7 @@ export function SidePanel({ title, className = '', onClose, children }: { title:
     >
       <header>
         <h2 id={id}>{title}</h2>
-        <button type="button" className="quiet" onClick={onClose}>Close</button>
+        <button type="button" className="quiet" onClick={onClose}>{t('Close')}</button>
       </header>
       {children}
     </section>
@@ -103,9 +104,9 @@ export function Stepper({ label, value, steps, show, onChange }: { label: string
     <div className="setting" role="group" aria-label={label}>
       <span className="setting-name">{label}</span>
       <span className="stepper">
-        <button type="button" aria-label={`Smaller: ${label.toLowerCase()}`} disabled={smaller === undefined} onClick={() => onChange(smaller!)}>−</button>
+        <button type="button" aria-label={`${t('Smaller')}: ${label}`} disabled={smaller === undefined} onClick={() => onChange(smaller!)}>−</button>
         <output aria-live="polite">{show(value)}</output>
-        <button type="button" aria-label={`Larger: ${label.toLowerCase()}`} disabled={larger === undefined} onClick={() => onChange(larger!)}>+</button>
+        <button type="button" aria-label={`${t('Larger')}: ${label}`} disabled={larger === undefined} onClick={() => onChange(larger!)}>+</button>
       </span>
     </div>
   );
@@ -119,7 +120,7 @@ const Lines = ({ x, y, width, count, gap, last = 0.6 }: { x: number; y: number; 
 /** The first page of each format in small. */
 export function PageSample({ format }: { format: Format }) {
   const title = (x: number, y: number, size: number, anchor: 'middle' | 'start' = 'middle', weight = 700) =>
-    <text x={x} y={y} fontSize={size} textAnchor={anchor} fontWeight={weight}>Title</text>;
+    <text x={x} y={y} fontSize={size} textAnchor={anchor} fontWeight={weight}>{t('Title')}</text>;
   return (
     <svg className="page-sample" viewBox="0 0 84 118" aria-hidden>
       <rect className="page-sample-paper" width="84" height="118" />

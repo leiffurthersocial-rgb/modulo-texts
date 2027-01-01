@@ -3,6 +3,7 @@ import { checkDocument } from '../../checks/checks';
 import type { ModuloEditor } from '../../editor/editor';
 import type { ModuloDocument } from '../../schema/document';
 import { SidePanel } from '../controls';
+import { t } from '../../i18n';
 
 /** What is easily missed, as a list that gets shorter while it is worked through. */
 export function Check({ document, editor, className, onClose }: { document: ModuloDocument; editor: ModuloEditor; className: string; onClose: () => void }) {
@@ -22,11 +23,11 @@ export function Check({ document, editor, className, onClose }: { document: Modu
     );
   };
   return (
-    <SidePanel title="Check the document" className={`check-panel ${className}`} onClose={onClose}>
+    <SidePanel title={t('Check the document')} className={`check-panel ${className}`} onClose={onClose}>
       <div className="tab-panel">
-        <p role="status">{issues.length === 0 ? 'Nothing found. References, sources, captions and formulas are all in order.' : 'Choose one to go there. It disappears from the list once it is fixed.'}</p>
-        {list(true, 'A reader would notice')}
-        {list(false, 'Worth a look')}
+        <p role="status">{issues.length === 0 ? t('Nothing found. References, sources, captions and formulas are all in order.') : t('Choose one to go there. It disappears from the list once it is fixed.')}</p>
+        {list(true, t('A reader would notice'))}
+        {list(false, t('Worth a look'))}
       </div>
     </SidePanel>
   );

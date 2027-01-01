@@ -7,6 +7,7 @@ import { actionById, showKeys, type Host } from './actions';
 import { StyleItems, runAction } from './Bar';
 import { BarButton, Menu } from './parts';
 import { useResize } from './useResize';
+import { t } from '../i18n';
 
 interface Props {
   editor: ModuloEditor;
@@ -83,12 +84,12 @@ export function SelectionBar({ editor, frame, host }: Props) {
     return <BarButton label={action.keys ? `${action.name} (${showKeys(action.keys)})` : action.name} active={action.isActive?.(state)} onPress={() => runAction(action, editor, host)}>{icon}</BarButton>;
   };
   return (
-    <div ref={bar} className="selection-bar" role="toolbar" aria-label="Selected text" style={place ?? { visibility: 'hidden' }}>
-      <Menu label="Style of the selection" className="style-button" button={<><span>{style && style !== 'caption' ? STYLES[style] : 'Style'}</span><ChevronDown aria-hidden size={16} /></>}>
+    <div ref={bar} className="selection-bar" role="toolbar" aria-label={t('Selected text')} style={place ?? { visibility: 'hidden' }}>
+      <Menu label={t('Style of the selection')} className="style-button" button={<><span>{style && style !== 'caption' ? t(STYLES[style]) : t('Style')}</span><ChevronDown aria-hidden size={16} /></>}>
         {(close) => <StyleItems editor={editor} state={state} host={host} close={close} />}
       </Menu>
       {inCode
-        ? <BarButton onPress={() => editor.run(setStyle('body'))}>Turn into text</BarButton>
+        ? <BarButton onPress={() => editor.run(setStyle('body'))}>{t('Turn into text')}</BarButton>
         : <>{button('bold', <Bold aria-hidden />)}{button('italic', <Italic aria-hidden />)}{button('inline-code', <CodeXml aria-hidden />)}{button('link', <Link aria-hidden />)}{button('formula', <Sigma aria-hidden />)}</>}
     </div>
   );
@@ -111,7 +112,7 @@ export function LeaveCode({ editor, frame }: Omit<Props, 'host'>) {
   return (
     <div className="leave-code" style={place}>
       <BarButton onPress={() => editor.run(leaveCode)}>
-        <span><CornerDownLeft aria-hidden size={16} /> Continue below <kbd>{showKeys('Mod-Enter')}</kbd></span>
+        <span><CornerDownLeft aria-hidden size={16} /> {t('Continue below')} <kbd>{showKeys('Mod-Enter')}</kbd></span>
       </BarButton>
     </div>
   );

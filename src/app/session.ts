@@ -4,6 +4,7 @@ import type { DocumentSettings } from '../schema/settings';
 import { Autosave, adoptDraft, findDrafts, type SaveState } from '../storage/autosave';
 import { local } from '../storage/local';
 import type { Store } from '../storage/store';
+import { t } from '../i18n';
 
 export interface SessionState {
   save: SaveState;
@@ -21,10 +22,8 @@ interface Hold {
 
 /** How long to wait for another window, which may be frozen, to save its last words. */
 const WAIT_FOR_OTHER = 4000;
-const BROUGHT_BACK = 'Text from your last visit that hadn’t been saved yet was brought back.';
 /** From this many characters on, text that goes at once is kept as an earlier version. */
 const MUCH = 300;
-const KEPT_ASIDE = 'Some text from another window didn’t fit this document any more. You’ll find it under Earlier versions.';
 
 /** One open document: its current contents, saving, and the promise that only one window edits it. */
 export class DocumentSession {
@@ -62,7 +61,7 @@ export class DocumentSession {
 
   private async load() {
     const loaded = await this.store.load(this.id);
-    if (!loaded || loaded.removedAt !== null) throw new Error('This document doesn’t exist on this device.');
+    if (!loaded || loaded.removedAt !== null) throw new Error(t('This document doesn’t exist on this device.'));
     return loaded;
   }
 
@@ -132,13 +131,13 @@ export class DocumentSession {
         document = contents;
         adoptDraft(local, draft, loaded.revision);
         adopted.push(draft.key);
-        this.notice ??= BROUGHT_BACK;
+        this.notice ??= t('Text from your last visit that hadn’t been saved yet was brought back.');
       } else {
         // The document went on without this text. It must not replace anything, but it must not disappear either.
         try {
           await this.store.keepVersion(this.id, draft.saved, draft.at || undefined);
           local.removeItem(draft.key);
-          this.notice = KEPT_ASIDE;
+          this.notice = t('Some text from another window didn’t fit this document any more. You’ll find it under Earlier versions.');
         } catch {
           // It stays where it is, for the next time.
         }

@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { chainCommands } from 'prosemirror-commands';
 import { closeHistory, redo, undo } from 'prosemirror-history';
 import { undoInputRule } from 'prosemirror-inputrules';
@@ -37,7 +38,7 @@ const formulaToSource: Command = (state, dispatch) => {
 };
 
 const placeholder = new Plugin({
-  props: { attributes: (state): Record<string, string> => (state.doc.childCount ? {} : { 'data-placeholder': 'Write the note' }) },
+  props: { attributes: (state): Record<string, string> => (state.doc.childCount ? {} : { 'data-placeholder': t('Write the note') }) },
 });
 
 /**
@@ -53,7 +54,7 @@ class FootnoteView implements NodeView {
   constructor(private node: Node, private readonly outer: EditorView, private readonly getPos: () => number | undefined, private readonly context: FootnoteContext) {
     this.dom.className = 'footnote';
     this.dom.setAttribute('role', 'doc-noteref');
-    this.dom.setAttribute('aria-label', `Footnote: ${node.textContent || 'empty'}`);
+    this.dom.setAttribute('aria-label', `${t('Footnote')}: ${node.textContent || t('empty')}`);
   }
 
   selectNode(): void {
@@ -178,7 +179,7 @@ class FootnoteView implements NodeView {
   update(node: Node): boolean {
     if (!node.sameMarkup(this.node)) return false;
     this.node = node;
-    this.dom.setAttribute('aria-label', `Footnote: ${node.textContent || 'empty'}`);
+    this.dom.setAttribute('aria-label', `${t('Footnote')}: ${node.textContent || t('empty')}`);
     if (this.inner) {
       const { state } = this.inner;
       const start = node.content.findDiffStart(state.doc.content);

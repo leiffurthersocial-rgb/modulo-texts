@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { Typeset } from './engine';
 import type { CompileRequest, WorkerRequest, WorkerResponse } from './protocol';
 
@@ -75,14 +76,14 @@ export class TypstClient {
     if (this.workerFont !== job.request.font) this.stopWorker();
     this.workerFont = job.request.font;
     this.worker ??= this.startWorker();
-    this.timer = setTimeout(() => this.workerFailed('The PDF engine did not respond.'), this.timeoutMs);
+    this.timer = setTimeout(() => this.workerFailed(t('The PDF engine did not respond.')), this.timeoutMs);
     this.worker.postMessage({ ...job.request, id: job.id });
   }
 
   private startWorker(): WorkerLike {
     const worker = this.createWorker();
     worker.onmessage = ({ data }) => this.receive(data);
-    worker.onerror = ({ message }) => this.workerFailed(message || 'The PDF engine stopped unexpectedly.');
+    worker.onerror = ({ message }) => this.workerFailed(message || t('The PDF engine stopped unexpectedly.'));
     return worker;
   }
 

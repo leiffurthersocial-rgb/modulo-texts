@@ -9,6 +9,7 @@ import { plainText, type ModuloDocument } from '../schema/document';
 import type { DocumentSettings } from '../schema/settings';
 import { layoutFor } from '../template/layout';
 import { collectImages, type ExportAsset, type SourceExport } from './images';
+import { t } from '../i18n';
 
 /** How many lists, and how many numbered ones, a block is inside of. */
 interface Depth { lists: number; numbered: number }
@@ -125,7 +126,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
 
   const math = (latex: string) => {
     if (renderMath(latex, false).error === null) return `$${latex.trim().replace(/\n\s*\n/g, '\n')}$`;
-    notes.push(`This formula has an error and is written as plain text: ${latex}`);
+    notes.push(t('This formula has an error and is written as plain text: {source}', { source: latex }));
     return `\\texttt{${escape(latex.replace(/\s+/g, ' '))}}`;
   };
 
@@ -300,8 +301,8 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
       case 'figure': {
         const path = images.pathOf(node);
         return float('figure', () => {
-          if (!path) notes.push('An image is missing.');
-          else if (path.endsWith('.svg')) notes.push('LaTeX can’t read SVG pictures. Convert them to PDF and change their file names in the source.');
+          if (!path) notes.push(t('An image is missing.'));
+          else if (path.endsWith('.svg')) notes.push(t('LaTeX can’t read SVG pictures. Convert them to PDF and change their file names in the source.'));
           const picture = path ? `\\includegraphics[width=${(Number(node.attrs.width) / 100).toFixed(2)}\\linewidth]{${path.replace(/\.svg$/, '.pdf')}}` : '\\fbox{Missing image}';
           return `${picture}\n${caption(node.firstChild!)}${label(node)}`;
         });

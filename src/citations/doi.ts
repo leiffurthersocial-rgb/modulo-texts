@@ -1,4 +1,5 @@
 import { parseBibtex } from './bibtex';
+import { t } from '../i18n';
 
 /** Every DOI in a text, such as an address or a list of references, each once. */
 export function findDois(text: string): string[] {
@@ -13,7 +14,7 @@ export function findDois(text: string): string[] {
   return found.filter((doi, i) => found.findIndex((other) => other.toLowerCase() === doi.toLowerCase()) === i);
 }
 
-const AGAIN = 'The list of publications can’t answer right now. Try again in a minute, or paste BibTeX.';
+const again = () => new Error(t('The list of publications can’t answer right now. Try again in a minute, or paste BibTeX.'));
 const ENTITIES: Record<string, string> = { amp: '\\&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': '’' };
 
 /** Takes the remains of web pages out of a field. */
@@ -28,13 +29,13 @@ export async function lookUpDoi(doi: string, ask: typeof fetch = fetch): Promise
   try {
     response = await ask(`https://api.crossref.org/works/${encodeURIComponent(doi)}/transform/application/x-bibtex`, { signal: AbortSignal.timeout(15_000), credentials: 'omit', referrerPolicy: 'no-referrer' });
   } catch {
-    throw new Error('Looking up a DOI needs an internet connection. Everything else works without one.');
+    throw new Error(t('Looking up a DOI needs an internet connection. Everything else works without one.'));
   }
-  if (response.status === 404) throw new Error(`${doi} isn’t known to Crossref. Check it, or paste BibTeX instead.`);
-  if (response.status === 429) throw new Error('These were too many requests at once. Wait a minute and try again.');
-  if (!response.ok) throw new Error(AGAIN);
+  if (response.status === 404) throw new Error(t('{doi} isn’t known to Crossref. Check it, or paste BibTeX instead.', { doi }));
+  if (response.status === 429) throw new Error(t('These were too many requests at once. Wait a minute and try again.'));
+  if (!response.ok) throw again();
   const [entry] = parseBibtex(await response.text()).entries.values();
-  if (!entry) throw new Error(AGAIN);
+  if (!entry) throw again();
   const fields = FIELDS.flatMap((name) => {
     const value = tidy(entry.fields[name] ?? '');
     return value && !(name === 'url' && entry.fields.doi) ? [`  ${name} = {${value}}`] : [];

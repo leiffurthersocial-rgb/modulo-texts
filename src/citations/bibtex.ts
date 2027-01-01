@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /** One source from a BibTeX file. Field values still contain their LaTeX. */
 export interface Entry {
   key: string;
@@ -111,11 +112,11 @@ export function parseBibtex(source: string): Bibliography {
         if (source[at] !== ',' && source[at] !== close) fail(`a comma is missing after “${field}”`);
       }
       at++;
-      if (entries.has(key)) problems.push(`“${key}” appears twice. The first one is used.`);
+      if (entries.has(key)) problems.push(t('“{key}” appears twice. The first one is used.', { key }));
       else entries.set(key, { key, type, fields });
     } catch (error) {
       const line = source.slice(0, start).split('\n').length;
-      problems.push(`${key ? `“${key}”` : 'The entry'} in line ${line} can’t be read: ${(error as Error).message}.`);
+      problems.push(key ? t('“{key}” in line {line} can’t be read.', { key, line }) : t('The entry in line {line} can’t be read.', { line }));
       // Continue with the next entry that begins on its own line.
       const next = source.slice(start + 1).search(/\n\s*@/);
       at = next < 0 ? source.length : start + 1 + next;
@@ -128,7 +129,7 @@ export function parseBibtex(source: string): Bibliography {
     const { title, ...shared } = whole.fields;
     entry.fields = { ...shared, ...(title ? { booktitle: title } : {}), ...entry.fields };
   }
-  if (!entries.size && !problems.length && source.trim()) problems.push('No sources found. Paste the contents of a .bib file.');
+  if (!entries.size && !problems.length && source.trim()) problems.push(t('No sources found. Paste the contents of a .bib file.'));
   return { entries, problems };
 }
 

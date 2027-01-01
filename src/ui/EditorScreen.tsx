@@ -32,6 +32,7 @@ import { pageStyle } from './pageStyle';
 import { LeaveCode, SelectionBar } from './SelectionBar';
 import { SuggestMenu } from './SuggestMenu';
 import { useResize } from './useResize';
+import { t } from '../i18n';
 
 /** On a touch device, files go through the share sheet, which also offers Files. */
 async function deliver(file: File): Promise<void> {
@@ -62,7 +63,7 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
   const [wanted, setWanted] = useState<string | null>(null);
   const [notes, setNotes] = useState(given);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const { zoom, spelling } = usePreferences();
+  const { zoom, spelling, appLanguage } = usePreferences();
   const [message, setMessage] = useState(session.notice ?? notice);
   const place = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -122,6 +123,8 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
   useEffect(() => editor?.setBibliography(current.bibliography), [editor, current.bibliography]);
   useEffect(() => editor?.setEditable(writable), [editor, writable]);
   useEffect(() => editor?.setSpelling(spelling), [editor, spelling]);
+  // The hints on the page are in the language of the app.
+  useEffect(() => editor?.relabel(), [editor, appLanguage]);
 
   useEffect(() => {
     const hidden = () => {
@@ -143,7 +146,7 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
   }, [session, editor]);
 
   useEffect(() => {
-    document.title = `${documentTitle(current.body) || 'Untitled'} – Modulo Texts`;
+    document.title = `${documentTitle(current.body) || t('Untitled')} – Modulo Texts`;
   }, [current.body]);
 
   const saveFile = useCallback(async () => {
@@ -241,34 +244,34 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
         event.preventDefault();
         const pictures = [...event.dataTransfer.files].filter((file) => file.type.startsWith('image/'));
         if (editor && pictures.length) void addImages(editor, pictures, null);
-        else setMessage('Only pictures can be dropped into a document.');
+        else setMessage(t('Only pictures can be dropped into a document.'));
       }}
     >
       {editor && <LiveBar editor={editor} host={host} save={save} previewOpen={previewOpen} />}
       <div className="banners">
         {!writable && save.kind !== 'conflict' && (
           <div className="banner" role="alert">
-            <p>{save.kind === 'failed' ? 'This document is now open in another window, but your last changes here could not be saved.' : 'This document is open in another window. You can read it here.'}</p>
-            {save.kind === 'failed' && <button type="button" onClick={() => void saveFile()}>Save a copy as a file</button>}
-            <button type="button" disabled={taking} onClick={() => void takeOver()}>{taking ? 'One moment…' : 'Edit here instead'}</button>
+            <p>{save.kind === 'failed' ? t('This document is now open in another window, but your last changes here could not be saved.') : t('This document is open in another window. You can read it here.')}</p>
+            {save.kind === 'failed' && <button type="button" onClick={() => void saveFile()}>{t('Save a copy as a file')}</button>}
+            <button type="button" disabled={taking} onClick={() => void takeOver()}>{taking ? t('One moment…') : t('Edit here instead')}</button>
           </div>
         )}
         {save.kind === 'conflict' && (
           <div className="banner" role="alert">
-            <p>This document was changed somewhere else, so your latest changes can’t be saved over it.</p>
-            <button type="button" onClick={() => void copyElsewhere()}>Keep mine as a new document</button>
+            <p>{t('This document was changed somewhere else, so your latest changes can’t be saved over it.')}</p>
+            <button type="button" onClick={() => void copyElsewhere()}>{t('Keep mine as a new document')}</button>
           </div>
         )}
         {writable && save.kind === 'failed' && (
           <div className="banner" role="alert">
-            <p>Your changes can’t be saved on this device right now: {save.message} Saving is tried again every few seconds.</p>
-            <button type="button" onClick={() => void saveFile()}>Save a copy as a file</button>
+            <p>{t('Your changes can’t be saved on this device right now: {reason} Saving is tried again every few seconds.', { reason: save.message })}</p>
+            <button type="button" onClick={() => void saveFile()}>{t('Save a copy as a file')}</button>
           </div>
         )}
         {notes.length > 0 && (
           <div className="banner is-calm" role="status">
             <div>
-              <p>Worth checking in this document:</p>
+              <p>{t('Worth checking in this document:')}</p>
               <ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul>
             </div>
             <button type="button" onClick={() => setNotes([])}>OK</button>
@@ -289,7 +292,7 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
       </main>
       {previewOpen && <Preview document={current} typesetter={typesetter} onClose={host.togglePreview} />}
 
-      <input ref={picker} type="file" accept="image/*" multiple hidden aria-label="Choose images" onChange={(event) => {
+      <input ref={picker} type="file" accept="image/*" multiple hidden aria-label={t('Choose images')} onChange={(event) => {
         const files = [...(event.target.files ?? [])];
         event.target.value = '';
         if (editor) void addImages(editor, files, null, filling.current);

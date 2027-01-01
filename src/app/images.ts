@@ -1,6 +1,7 @@
 import { IMAGE_TYPES, identify } from '../storage/files';
 import { readPng, smallerPng } from '../storage/png';
 import type { Store, StoredAsset } from '../storage/store';
+import { t } from '../i18n';
 
 /** Enough for 300 dots per inch across an A4 page. Larger photos only make files big and iPads run out of memory. */
 const MAX_PIXELS = 2480;
@@ -15,7 +16,7 @@ async function decode(blob: Blob): Promise<HTMLImageElement> {
     await image.decode();
     return image;
   } catch {
-    throw new Error('This image can’t be read. Try a PNG or JPEG.');
+    throw new Error(t('This image can’t be read. Try a PNG or JPEG.'));
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -28,10 +29,10 @@ async function redrawn(image: HTMLImageElement, scale: number, type: 'image/png'
   canvas.width = Math.round(image.naturalWidth * scale);
   canvas.height = Math.round(image.naturalHeight * scale);
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('There is not enough memory for this image.');
+  if (!context) throw new Error(t('There is not enough memory for this image.'));
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
-  if (!blob) throw new Error('There is not enough memory for this image.');
+  if (!blob) throw new Error(t('There is not enough memory for this image.'));
   return { bytes: new Uint8Array(await blob.arrayBuffer()), type: blob.type, width: canvas.width, height: canvas.height };
 }
 
@@ -48,7 +49,7 @@ export async function importImage(file: Blob): Promise<StoredAsset> {
   const image = await decode(file);
   const { naturalWidth: width, naturalHeight: height } = image;
   const isDrawing = file.type === 'image/svg+xml';
-  if ((!width || !height) && !isDrawing) throw new Error('This image is empty.');
+  if ((!width || !height) && !isDrawing) throw new Error(t('This image is empty.'));
   const scale = Math.min(1, MAX_PIXELS / Math.max(width, height, 1));
   const isKept = isDrawing || (Object.hasOwn(IMAGE_TYPES, file.type) && scale === 1);
   let made: Picture = isKept

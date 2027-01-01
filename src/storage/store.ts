@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { documentTitle, type SavedDocument } from '../schema/document';
 import { schema } from '../schema/schema';
 import { countWords } from '../schema/words';
+import { t } from '../i18n';
 
 export interface DocumentInfo {
   id: string;
@@ -42,7 +43,7 @@ interface Database extends DBSchema {
 /** Another window has saved this document since it was opened here. */
 export class ConflictError extends Error {
   constructor() {
-    super('This document was changed in another window.');
+    super(t('This document was changed in another window.'));
   }
 }
 

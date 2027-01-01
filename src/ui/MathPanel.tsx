@@ -7,6 +7,8 @@ import { renderMath } from '../math/render';
 import { SYMBOLS } from '../math/symbols';
 import { fromWords } from '../math/words';
 import { useResize } from './useResize';
+import { sayMathError } from '../math/say';
+import { t } from '../i18n';
 
 interface Props {
   editor: ModuloEditor;
@@ -161,7 +163,7 @@ function Field({ editor, pos, latex: stored, display, numbered, frame }: {
       ref={panel}
       style={place ?? undefined}
       role="group"
-      aria-label={display ? 'Equation' : 'Formula'}
+      aria-label={display ? t('Equation') : t('Formula')}
       onKeyDown={(event) => {
         // Also from the symbols and the checkbox. The field stops its own keys before they get here.
         const isButton = (event.target as HTMLElement).tagName === 'BUTTON';
@@ -175,9 +177,9 @@ function Field({ editor, pos, latex: stored, display, numbered, frame }: {
         ref={field}
         value={latex}
         rows={1}
-        aria-label="Formula source"
+        aria-label={t('Formula source')}
         aria-invalid={error !== null}
-        placeholder="x^2, sqrt(a/b), or tap a symbol below"
+        placeholder={t('x^2, sqrt(a/b), or tap a symbol below')}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
@@ -187,7 +189,7 @@ function Field({ editor, pos, latex: stored, display, numbered, frame }: {
         onKeyDown={onKeyDown}
       />
       {suggestions && (
-        <div className="math-suggestions" role="listbox" aria-label="Suggestions">
+        <div className="math-suggestions" role="listbox" aria-label={t('Suggestions')}>
           {suggestions.items.map((item, i) => (
             <button
               key={item.name}
@@ -204,15 +206,15 @@ function Field({ editor, pos, latex: stored, display, numbered, frame }: {
           ))}
         </div>
       )}
-      <span className="visually-hidden" role="status">{suggestions ? `Suggestion: ${suggestions.items[Math.min(choice, suggestions.items.length - 1)]!.name}` : ''}</span>
+      <span className="visually-hidden" role="status">{suggestions ? `${t('Suggestion')}: ${suggestions.items[Math.min(choice, suggestions.items.length - 1)]!.name}` : ''}</span>
       <p className={error ? 'math-note is-error' : 'math-note'} role="status">
-        {error ?? `${nextGap(latex, cursor) === latex.length ? '' : 'Tab to the next gap. '}${display ? 'Return to finish, Shift Return for a new line' : 'Return to finish'}`}
+        {error !== null ? sayMathError(error) : `${nextGap(latex, cursor) === latex.length ? '' : `${t('Tab to the next gap.')} `}${display ? t('Return to finish, Shift Return for a new line') : t('Return to finish')}`}
       </p>
       <div className="symbols">
         <div className="symbol-groups">
           {SYMBOLS.map(({ label }, i) => (
             <button key={label} type="button" className="quiet" aria-pressed={i === symbols} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => setSymbols(i)}>
-              {label}
+              {t(label)}
             </button>
           ))}
           {display && (
@@ -222,13 +224,13 @@ function Field({ editor, pos, latex: stored, display, numbered, frame }: {
                 checked={numbered}
                 onChange={(event) => editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, 'numbered', event.target.checked))}
               />
-              Numbered
+              {t('Numbered')}
             </label>
           )}
         </div>
         <div className="symbol-row">
           {SYMBOLS[symbols]!.items.map(({ show, insert: text, name }) => (
-            <button key={name} type="button" aria-label={name} title={name} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(text)}>
+            <button key={name} type="button" aria-label={t(name)} title={t(name)} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(text)}>
               <Formula latex={show} />
             </button>
           ))}

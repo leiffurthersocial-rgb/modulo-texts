@@ -5,6 +5,8 @@ import { local } from '../storage/local';
 import { Store } from '../storage/store';
 import { EditorScreen } from './EditorScreen';
 import { Library, type OpenOptions } from './Library';
+import { usePreferences } from '../app/preferences';
+import { t } from '../i18n';
 
 /** Whether a document is open, here or in another window. If that can't be found out, one might be. */
 async function anyOpen(): Promise<boolean> {
@@ -15,6 +17,9 @@ async function anyOpen(): Promise<boolean> {
 const documentInAddress = () => /^#\/document\/([\w-]+)$/.exec(location.hash)?.[1] ?? null;
 
 export function App() {
+  // Draws everything anew when the language of the app changes.
+  const { appLanguage } = usePreferences();
+  useEffect(() => void (document.documentElement.lang = appLanguage), [appLanguage]);
   const [store, setStore] = useState<Store | null>(null);
   const [session, setSession] = useState<DocumentSession | null>(null);
   const [id, setId] = useState(documentInAddress);
@@ -32,11 +37,11 @@ export function App() {
         // Only housekeeping. If it fails, it runs again next time.
         void anyOpen().then((open) => opened.cleanUp({ drafts: allDrafts(local), open })).catch(() => {});
       },
-      () => setError('This browser doesn’t let Modulo Texts store documents. Private windows often don’t. Try a normal window.'),
+      () => setError(t('This browser doesn’t let Modulo Texts store documents. Private windows often don’t. Try a normal window.')),
     );
     const moved = () => {
       const open = current.current;
-      if (open && open.id !== documentInAddress() && !open.leaving() && !confirm('Your latest changes can’t be saved on this device and will be lost. Leave anyway?')) {
+      if (open && open.id !== documentInAddress() && !open.leaving() && !confirm(t('Your latest changes can’t be saved on this device and will be lost. Leave anyway?'))) {
         history.replaceState(null, '', `#/document/${open.id}`);
         return;
       }

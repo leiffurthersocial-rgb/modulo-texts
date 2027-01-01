@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
@@ -23,7 +24,7 @@ export interface Context {
   bibliography: string;
 }
 
-const PLACEHOLDERS: Record<string, string> = {
+export const PLACEHOLDERS: Record<string, string> = {
   title: 'Title',
   subtitle: 'Subtitle',
   authors: 'Authors',
@@ -61,7 +62,7 @@ function compute(doc: Node, { settings, bibliography }: Context): NumbersState {
     if (name === 'cross_ref') {
       const label = numbering.labels.get(String(node.attrs.target));
       const text = referenceText(label, node.attrs.form as 'full' | 'number', settings.language);
-      mark(pos, node, text === null ? { 'data-text': label ? 'no number' : 'missing reference', class: 'is-missing' } : { 'data-text': text });
+      mark(pos, node, text === null ? { 'data-text': label ? t('no number') : t('missing reference'), class: 'is-missing' } : { 'data-text': text });
     } else if (name === 'citation') {
       mark(pos, node, { 'data-text': citations.texts.get(pos)!, ...(citations.missing.has(String(node.attrs.key)) ? { class: 'is-missing' } : {}) });
     } else if (name === 'bibliography') {
@@ -75,7 +76,7 @@ function compute(doc: Node, { settings, bibliography }: Context): NumbersState {
     if (node.isTextblock && node.childCount === 0) {
       const first = parent === doc && textBlocks <= 2 && name === 'paragraph';
       const hint = parent?.type.name === 'abstract' && parent.childCount === 1 ? 'Write a summary' : first ? 'Start writing, or press / to insert something' : PLACEHOLDERS[name];
-      if (hint) mark(pos, node, { 'data-placeholder': hint });
+      if (hint) mark(pos, node, { 'data-placeholder': t(hint) });
     }
     return !node.isTextblock || node.childCount > 0;
   });

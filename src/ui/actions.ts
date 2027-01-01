@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { toggleMark } from 'prosemirror-commands';
 import { NodeSelection, type Command, type EditorState } from 'prosemirror-state';
 import { isInTable, mergeCells, setCellAttr, splitCell } from 'prosemirror-tables';
@@ -119,6 +120,15 @@ export const ACTIONS: Action[] = [
   { id: 'shortcuts', name: 'Keyboard shortcuts', group: 'Document', keys: 'Mod-/', also: 'Mod-Alt-k', words: 'cheat sheet help', host: (host) => host.open('shortcuts') },
   { id: 'library', name: 'All documents', group: 'Document', words: 'library close back', host: (host) => host.leave() },
 ];
+
+// Names are kept in English and shown in the language of the app. The search knows both.
+for (const action of ACTIONS) {
+  const { name, words } = action;
+  Object.defineProperties(action, {
+    name: { enumerable: true, get: () => t(name) },
+    words: { enumerable: true, get: () => [words, t(`search: ${name}`).replace(`search: ${name}`, ''), name.toLowerCase()].filter(Boolean).join(' ') },
+  });
+}
 
 export const actionById = (id: string): Action => {
   const action = ACTIONS.find((candidate) => candidate.id === id);

@@ -1,4 +1,5 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { t } from '../i18n';
 
 const DOCUMENT = 'document.json';
 const TEXT = 'document.md';
@@ -40,17 +41,17 @@ export function unpackModulo(bytes: Uint8Array): UnpackedModulo {
   try {
     entries = unzipSync(bytes);
   } catch {
-    throw new ModuloFileError('This is not a Modulo file.');
+    throw new ModuloFileError(t('This is not a Modulo file.'));
   }
   const json = entries[DOCUMENT];
-  if (!json) throw new ModuloFileError('This file has no document inside.');
+  if (!json) throw new ModuloFileError(t('This file has no document inside.'));
   let parsed: unknown;
   try {
     parsed = JSON.parse(strFromU8(json));
   } catch {
-    throw new ModuloFileError('The document inside this file is damaged.');
+    throw new ModuloFileError(t('The document inside this file is damaged.'));
   }
-  if (!isModulo(parsed)) throw new ModuloFileError('This is not a Modulo file.');
+  if (!isModulo(parsed)) throw new ModuloFileError(t('This is not a Modulo file.'));
   const sums = checksums(bytes);
   const damaged = new Set<string>();
   const assets: Record<string, Uint8Array> = {};

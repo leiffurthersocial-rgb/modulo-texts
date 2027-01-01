@@ -5,6 +5,7 @@ import { parseDocument, plainText, serializeDocument, type ModuloDocument, type 
 import { readableText, readDocumentFile } from '../storage/files';
 import { ModuloFileError } from '../storage/moduloFile';
 import type { StoredAsset } from '../storage/store';
+import { t } from '../i18n';
 
 export interface OpenedFile {
   saved: SavedDocument;
@@ -19,7 +20,7 @@ export interface OpenedFile {
 type PictureReader = (file: Blob) => Promise<StoredAsset>;
 
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
-const NOT_MODULO = 'This is not a Modulo file. Files that end in .modulo, .md, .tex or .txt can be opened. For a Word document, select everything in Word, copy it, and paste it into a new document here.';
+const notModulo = () => t('This is not a Modulo file. Files that end in .modulo, .md, .tex or .txt can be opened. For a Word document, select everything in Word, copy it, and paste it into a new document here.');
 
 /**
  * Opens every kind of file the app reads: its own, the text form written by hand or by an AI assistant, and a zip
@@ -35,16 +36,16 @@ export async function openFile(bytes: Uint8Array, readPicture: PictureReader): P
     }
     const texts = Object.keys(entries).filter((path) => /\.(md|txt|modulo)$/i.test(path) && !/(^|\/)(__MACOSX|\.)/.test(path));
     const main = texts.find((path) => /(^|\/)document\.\w+$/i.test(path)) ?? texts[0];
-    if (!main) throw new ModuloFileError(NOT_MODULO);
+    if (!main) throw new ModuloFileError(notModulo());
     return openText(strFromU8(entries[main]!), readPicture, entries, main.slice(0, main.lastIndexOf('/') + 1));
   }
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    throw new ModuloFileError(NOT_MODULO);
+    throw new ModuloFileError(notModulo());
   }
-  if (!text.trim() || text.includes('\u0000')) throw new ModuloFileError(text.trim() ? NOT_MODULO : 'This file is empty.');
+  if (!text.trim() || text.includes('\u0000')) throw new ModuloFileError(text.trim() ? notModulo() : t('This file is empty.'));
   return openText(text, readPicture);
 }
 
@@ -52,7 +53,7 @@ function unzipped(bytes: Uint8Array): Record<string, Uint8Array> {
   try {
     return unzipSync(bytes);
   } catch {
-    throw new ModuloFileError('This file is damaged and can’t be opened.');
+    throw new ModuloFileError(t('This file is damaged and can’t be opened.'));
   }
 }
 
@@ -90,13 +91,13 @@ async function openChanged(text: string, original: ModuloDocument, { assets, fil
     if (same) used.add(same);
     return same ?? node;
   });
-  const notes = ['The text inside this file was changed outside Modulo Texts. You see the changed version.', ...after.notes.filter((note) => !before.notes.includes(note))];
+  const notes = [t('The text inside this file was changed outside Modulo Texts. You see the changed version.'), ...after.notes.filter((note) => !before.notes.includes(note))];
   const hasMerged = (node: Node) => {
     let any = false;
     node.descendants((cell) => void (any ||= Number(cell.attrs.colspan) > 1 || Number(cell.attrs.rowspan) > 1));
     return any;
   };
-  if (exact.some((node) => !used.has(node) && node.type.name === 'table_figure' && hasMerged(node))) notes.push('A table with merged cells was changed too. Its cells are no longer merged.');
+  if (exact.some((node) => !used.has(node) && node.type.name === 'table_figure' && hasMerged(node))) notes.push(t('A table with merged cells was changed too. Its cells are no longer merged.'));
 
   const found = new Map(after.known);
   const added: StoredAsset[] = [];
@@ -120,7 +121,7 @@ async function pictureFrom(path: string, files: Record<string, Uint8Array>, fold
   } catch {
     // Said below.
   }
-  notes.push(blob ? `The picture “${short(path)}” can’t be read.` : `The picture “${short(path)}” isn’t in the file. Tap its frame to add it.`);
+  notes.push(t(blob ? 'The picture “{name}” can’t be read.' : 'The picture “{name}” isn’t in the file. Tap its frame to add it.', { name: short(path) }));
   return null;
 }
 
@@ -131,7 +132,7 @@ export async function openText(text: string, readPicture: PictureReader, files: 
     try {
       value = JSON.parse(text);
     } catch {
-      throw new ModuloFileError('This file is damaged and can’t be opened.');
+      throw new ModuloFileError(t('This file is damaged and can’t be opened.'));
     }
     const inner = typeof value === 'object' && value !== null && 'document' in value ? value.document : value;
     return { saved: serializeDocument(parseDocument(inner)), assets: [], damaged: false, notes: [] };

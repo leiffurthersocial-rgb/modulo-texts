@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Node } from 'prosemirror-model';
 import { plainLatex } from '../citations/bibtex';
 import { citationsOf, sourcesOf } from '../citations/citations';
@@ -49,7 +50,7 @@ export function checkDocument(document: ModuloDocument): Issue[] {
   });
 
   const title = body.children.find((node) => node.type.name === 'title');
-  if (!title || !plainText(title).trim()) add('no-title', 'The document has no title.', 1);
+  if (!title || !plainText(title).trim()) add('no-title', t('The document has no title.'), 1);
 
   const names = [...new Set([terms.figure, terms.table, terms.section, terms.equation, 'Figure', 'Fig.', 'Table', 'Section', 'Eq.', 'Equation', 'Abb.', 'Gleichung'])]
     .map((name) => name.replace('.', '\\.')).join('|');
@@ -60,8 +61,8 @@ export function checkDocument(document: ModuloDocument): Issue[] {
     const end = pos + node.nodeSize;
     switch (node.type.name) {
       case 'heading': {
-        if (!node.content.size) add('empty-heading', 'A heading is empty.', pos + 1);
-        else if (Number(node.attrs.level) > level + 1) add('skipped-level', `“${short(plainText(node))}” is a heading ${node.attrs.level}, but there is no heading ${Number(node.attrs.level) - 1} above it.`, pos + 1, end - 1);
+        if (!node.content.size) add('empty-heading', t('A heading is empty.'), pos + 1);
+        else if (Number(node.attrs.level) > level + 1) add('skipped-level', t('“{name}” is a heading {level}, but there is no heading {above} above it.', { name: short(plainText(node)), level: Number(node.attrs.level), above: Number(node.attrs.level) - 1 }), pos + 1, end - 1);
         level = Number(node.attrs.level);
         break;
       }
@@ -69,22 +70,22 @@ export function checkDocument(document: ModuloDocument): Issue[] {
       case 'table_figure': {
         const label = numbering.labels.get(String(node.attrs.id));
         const name = (label && referenceText(label, 'full', settings.language)) ?? '';
-        if (node.type.name === 'figure' && !node.attrs.asset) add('no-picture', `${name} has no picture.`, pos + 2);
-        if (!plainText(node.firstChild!).trim()) add('no-caption', `${name} has no caption.`, pos + 2);
-        else if (!mentioned.has(String(node.attrs.id))) add('not-mentioned', `${name} is never mentioned in the text. Type @ where you write about it.`, pos + 2);
+        if (node.type.name === 'figure' && !node.attrs.asset) add('no-picture', t('{name} has no picture.', { name }), pos + 2);
+        if (!plainText(node.firstChild!).trim()) add('no-caption', t('{name} has no caption.', { name }), pos + 2);
+        else if (!mentioned.has(String(node.attrs.id))) add('not-mentioned', t('{name} is never mentioned in the text. Type @ where you write about it.', { name }), pos + 2);
         break;
       }
       case 'cross_ref':
-        if (!numbering.labels.has(String(node.attrs.target))) add('missing-reference', 'A cross-reference points to something that was deleted.', pos, end);
+        if (!numbering.labels.has(String(node.attrs.target))) add('missing-reference', t('A cross-reference points to something that was deleted.'), pos, end);
         break;
       case 'citation':
-        if (citations.missing.has(String(node.attrs.key))) add('missing-source', `The source “${node.attrs.key}” is cited but isn’t in the list of sources.`, pos, end);
+        if (citations.missing.has(String(node.attrs.key))) add('missing-source', t('The source “{key}” is cited but isn’t in the list of sources.', { key: String(node.attrs.key) }), pos, end);
         break;
       case 'math_inline':
       case 'math_block': {
         const latex = String(node.attrs.latex);
         const display = node.type.name === 'math_block';
-        if (latex.trim() && (renderMath(latex, display).error !== null || 'error' in toTypstFormula(latex, display))) add('formula', `The formula “${short(latex)}” can’t be printed.`, pos, end);
+        if (latex.trim() && (renderMath(latex, display).error !== null || 'error' in toTypstFormula(latex, display))) add('formula', t('The formula “{source}” can’t be printed.', { source: short(latex) }), pos, end);
         break;
       }
       case 'code_block':
@@ -104,17 +105,17 @@ export function checkDocument(document: ModuloDocument): Issue[] {
     const each = (pattern: RegExp, found: (match: string, word: string | undefined, from: number, to: number) => void) => {
       for (const match of text.matchAll(pattern)) found(match[0], match[1], start + match.index, start + match.index + match[0].length);
     };
-    each(DOUBLED, (match, word, from, to) => TWICE.has(word!) || add('doubled-word', `“${match}” has the same word twice.`, from, to));
-    each(UNFINISHED, (match, _word, from, to) => add('unfinished', `“${match}” is still in the text.`, from, to));
-    each(typed, (match, _word, from, to) => add('typed-number', `“${match}” is typed by hand and won’t follow when numbers change. Type @ instead.`, from, to));
+    each(DOUBLED, (match, word, from, to) => TWICE.has(word!) || add('doubled-word', t('“{words}” has the same word twice.', { words: match }), from, to));
+    each(UNFINISHED, (match, _word, from, to) => add('unfinished', t('“{words}” is still in the text.', { words: match }), from, to));
+    each(typed, (match, _word, from, to) => add('typed-number', t('“{words}” is typed by hand and won’t follow when numbers change. Type @ instead.', { words: match }), from, to));
   }
 
   const { entries } = sourcesOf(bibliography);
-  if ([...cited].some((key) => entries.has(key)) && !hasList) add('no-source-list', 'Sources are cited, but the document has no list of sources.');
+  if ([...cited].some((key) => entries.has(key)) && !hasList) add('no-source-list', t('Sources are cited, but the document has no list of sources.'));
   for (const { key, fields } of entries.values()) {
-    if (cited.has(key) && /^\W*(retracted|withdrawn)\b/i.test(fields.title ?? '')) add('retracted', `The source “${short(plainLatex(fields.title!))}” was withdrawn by its publisher.`);
+    if (cited.has(key) && /^\W*(retracted|withdrawn)\b/i.test(fields.title ?? '')) add('retracted', t('The source “{title}” was withdrawn by its publisher.', { title: short(plainLatex(fields.title!)) }));
   }
-  for (const entry of entries.values()) if (!cited.has(entry.key)) add('not-cited', `${shortNames(entry, settings.language) || entry.key} is in your sources but never cited.`);
+  for (const entry of entries.values()) if (!cited.has(entry.key)) add('not-cited', t('{name} is in your sources but never cited.', { name: shortNames(entry, settings.language) || entry.key }));
 
   // What is wrong comes before what may be.
   return [...issues.filter(({ isMistake }) => isMistake), ...issues.filter(({ isMistake }) => !isMistake)];

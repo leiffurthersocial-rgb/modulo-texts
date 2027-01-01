@@ -1,3 +1,5 @@
+import { sayMathError } from '../math/say';
+import { t } from '../i18n';
 import { parseBibtex } from '../citations/bibtex';
 import createMarkdown from 'markdown-it';
 import type { MarkdownIt, StateBlock, StateInline, Token } from 'markdown-it';
@@ -318,7 +320,7 @@ class Reader {
   private id(wanted: string | null | undefined): string | null {
     if (!wanted) return null;
     if (this.ids.has(wanted)) {
-      this.note(`The name “${wanted}” is used more than once. References go to the first place.`);
+      this.note(t('The name “{name}” is used more than once. References go to the first place.', { name: wanted }));
       return null;
     }
     this.ids.add(wanted);
@@ -327,7 +329,7 @@ class Reader {
 
   private formula(latex: string, display: boolean): string {
     const { error } = latex ? renderMath(latex, display) : { error: null };
-    if (error) this.note(`This formula can’t be read (${error}): ${latex.length > 60 ? `${latex.slice(0, 59)}…` : latex}`);
+    if (error) this.note(t('This formula can’t be read ({error}): {source}', { error: sayMathError(error), source: latex.length > 60 ? `${latex.slice(0, 59)}…` : latex }));
     return latex;
   }
 
@@ -461,7 +463,7 @@ class Reader {
     const isPicture = /[/.:]/.test(source) && !/^(path|url|link)?\/?(to\/)?(placeholder|image|picture)?$/i.test(source);
     const asset = isPicture ? `picture-${this.pictures.size + 1}` : '';
     if (isPicture) this.pictures.set(asset, safeDecode(source));
-    else this.note(`A picture is still to be added: ${caption.map((node) => node.text ?? '').join('').trim() || 'without a caption'}`);
+    else this.note(t('A picture is still to be added: {caption}', { caption: caption.map((node) => node.text ?? '').join('').trim() || t('without a caption') }));
     return schema.node('figure', { id: this.id(meta?.id), asset, alt: String(token.attrGet('title') ?? ''), width: Math.min(100, Math.max(5, meta?.width ?? 70)) }, [schema.node('caption', null, withoutLabel(caption))]);
   }
 
@@ -571,9 +573,9 @@ class Reader {
 
   /** Called at the end: what was written but leads nowhere. */
   check(nodes: readonly Node[]): void {
-    for (const label of this.notesByLabel.keys()) if (!this.used.has(label)) this.note(`The footnote “${label}” isn’t used in the text and was left out.`);
-    for (const [label, tokens] of this.twice) this.note(`The footnote “${label}” is written twice. The second one was left out: ${this.noteText(tokens).map((node) => node.text ?? '').join('')}`);
-    for (const { href, title } of Object.values(this.env.references ?? {})) if (!this.addresses.has(href)) this.note(`This address isn’t used in the text and was left out: ${[href, title].filter(Boolean).join(' ')}`);
+    for (const label of this.notesByLabel.keys()) if (!this.used.has(label)) this.note(t('The footnote “{name}” isn’t used in the text and was left out.', { name: label }));
+    for (const [label, tokens] of this.twice) this.note(t('The footnote “{name}” is written twice. The second one was left out: {text}', { name: label, text: this.noteText(tokens).map((node) => node.text ?? '').join('') }));
+    for (const { href, title } of Object.values(this.env.references ?? {})) if (!this.addresses.has(href)) this.note(t('This address isn’t used in the text and was left out: {address}', { address: [href, title].filter(Boolean).join(' ') }));
     const present = new Set<string>();
     const targets = new Set<string>();
     for (const top of nodes) {
@@ -585,8 +587,8 @@ class Reader {
       top.descendants(visit);
     }
     const missing = [...targets].filter((target) => !present.has(target));
-    for (const key of this.cited) if (!this.sources.has(key)) this.note(`“${key}” is cited, but isn’t among the sources.`);
-    for (const name of missing) this.note(`Something refers to “${name}”, but nothing has that name.`);
+    for (const key of this.cited) if (!this.sources.has(key)) this.note(t('“{key}” is cited, but isn’t among the sources.', { key }));
+    for (const name of missing) this.note(t('Something refers to “{name}”, but nothing has that name.', { name }));
   }
 }
 
@@ -706,7 +708,7 @@ function prepared(text: string, note: (text: string) => void): string {
           const kept = cells.slice(0, columns);
           if (extra.some((cell) => cell.trim())) {
             kept[columns - 1] += `\\|${extra.join('\\|')}`;
-            note(`A row of a table has more cells than the first one. The rest is in its last cell: ${kept[columns - 1]!.replaceAll('\\|', '|').trim()}`);
+            note(t('A row of a table has more cells than the first one. The rest is in its last cell: {text}', { text: kept[columns - 1]!.replaceAll('\\|', '|').trim() }));
           }
           line = `|${kept.join('|')}|`;
         }
@@ -753,7 +755,7 @@ function settingsFrom(header: ReadonlyMap<string, string>, note: (text: string) 
   for (const name of SETTINGS) {
     const value = given(name);
     const isUsed = name === 'template' ? format : values[name] !== undefined && result[name as keyof DocumentSettings] === values[name];
-    if (value && !isUsed) note(`“${value}” isn’t a possible value of “${name}”. The usual one is used.`);
+    if (value && !isUsed) note(t('“{value}” isn’t a possible value of “{name}”. The usual one is used.', { value, name }));
   }
   return result;
 }
@@ -792,7 +794,7 @@ export function readText(source: string, { isPart = false } = {}): ImportedText 
   const settings = settingsFrom(header, (problem) => problems.push(problem));
   const reader = new Reader(settings.language);
   const note = (problem: string) => reader.note(problem);
-  for (const [name, value] of header) if (!KNOWN.has(name) && value) note(`“${names.get(name)}” in the header has no place in the document and was left out: ${value.replace(/\s+/g, ' ')}`);
+  for (const [name, value] of header) if (!KNOWN.has(name) && value) note(t('“{name}” in the header has no place in the document and was left out: {value}', { name: names.get(name)!, value: value.replace(/\s+/g, ' ') }));
   problems.forEach(note);
   let blocks = reader.blocks(prepared(body, note));
   const front: Node[] = [];

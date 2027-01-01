@@ -3,6 +3,7 @@ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { useEffect, useRef, useState } from 'react';
 import type { PdfResult, Typesetter } from '../app/typesetter';
 import type { ModuloDocument } from '../schema/document';
+import { counted, t } from '../i18n';
 
 const PAUSE = 700;
 
@@ -50,13 +51,13 @@ export function Preview({ document, typesetter, onClose }: { document: ModuloDoc
   }, [document, typesetter]);
 
   return (
-    <aside className="preview" aria-label="Page preview">
+    <aside className="preview" aria-label={t('Page preview')}>
       <header>
         <p role="status" data-testid="preview-status">
-          {error ? 'The preview could not be made' : pdf ? `${pdf.numPages} ${pdf.numPages === 1 ? 'page' : 'pages'}${busy ? ', updating' : ''}` : 'Typesetting'}
+          {error ? t('The preview could not be made') : pdf ? `${counted(pdf.numPages, '{n} page', '{n} pages')}${busy ? `, ${t('updating')}` : ''}` : t('Typesetting')}
         </p>
         <button type="button" className="quiet" onClick={onClose}>
-          Close
+          {t('Close')}
         </button>
       </header>
       {error && <p className="notice is-error">{error}</p>}

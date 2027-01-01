@@ -1,3 +1,4 @@
+import { counted } from '../i18n';
 import { dropCursor } from 'prosemirror-dropcursor';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { history, redo, undo } from 'prosemirror-history';
@@ -137,7 +138,7 @@ export class ModuloEditor {
         }
         const html = event.clipboardData?.getData('text/html') ?? '';
         const lost = lostPictures(html);
-        if (lost) onNotice(`${lost === 1 ? 'One picture' : `${lost} pictures`} could not come along with the text. Copy each picture on its own and paste it here, or save it and add it as a figure.`);
+        if (lost) onNotice(counted(lost, 'One picture could not come along with the text. Copy it on its own and paste it here, or save it and add it as a figure.', '{n} pictures could not come along with the text. Copy each one on its own and paste it here, or save it and add it as a figure.'));
         const files = imageFiles(event.clipboardData);
         // Word and Excel add a picture of the text they copy. The text is what people want.
         const text = event.clipboardData?.getData('text/plain') ?? '';
@@ -249,6 +250,14 @@ export class ModuloEditor {
   setBibliography(bibliography: string): void {
     if (bibliography === this.bibliography) return;
     this.bibliography = bibliography;
+    this.view.dispatch(this.view.state.tr.setMeta(numbersKey, true).setMeta('addToHistory', false));
+  }
+
+  /** Writes the hints and labels on the page again, in the language the app has now. */
+  relabel(): void {
+    // New functions make ProseMirror draw the parts they are for from scratch.
+    const views = Object.entries(this.view.props.nodeViews ?? {}).map(([name, view]) => [name, (...given: Parameters<typeof view>) => view(...given)]);
+    this.view.setProps({ nodeViews: Object.fromEntries(views) });
     this.view.dispatch(this.view.state.tr.setMeta(numbersKey, true).setMeta('addToHistory', false));
   }
 

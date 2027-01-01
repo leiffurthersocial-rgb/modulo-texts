@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { Source } from '../../citations/citations';
 import type { Segment } from '../../citations/format';
 import type { Node } from 'prosemirror-model';
@@ -86,7 +87,7 @@ const figureView = (images: ImageSource, onPictureWanted: () => void): NodeViewC
       const { from, to } = view.state.selection;
       if (from >= pos && to <= pos + node.nodeSize) view.dispatch(view.state.tr.scrollIntoView());
     }, { once: true });
-    frame.replaceChildren(url ? image : Object.assign(document.createElement('button'), { type: 'button', className: 'image-missing', textContent: asset ? 'Picture not found. Choose it again' : 'Add the picture' }));
+    frame.replaceChildren(url ? image : Object.assign(document.createElement('button'), { type: 'button', className: 'image-missing', textContent: asset ? t('Picture not found. Choose it again') : t('Add the picture') }));
   };
   void draw(true);
   return {
@@ -110,7 +111,7 @@ const figureView = (images: ImageSource, onPictureWanted: () => void): NodeViewC
 const tocView: NodeViewConstructor = (_node, view: EditorView, _getPos, initial) => {
   const dom = document.createElement('nav');
   dom.className = 'toc';
-  dom.setAttribute('aria-label', 'Table of contents');
+  dom.setAttribute('aria-label', t('Table of contents'));
   let key = '';
   const draw = (decorations: readonly Decoration[]) => {
     const spec = decorations.find((d) => 'entries' in (d.spec as object))?.spec as { title: string; entries: Label[] } | undefined;
@@ -131,7 +132,7 @@ const tocView: NodeViewConstructor = (_node, view: EditorView, _getPos, initial)
       line.addEventListener('click', () => view.dom.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }));
       return line;
     });
-    const empty = Object.assign(document.createElement('p'), { className: 'toc-empty', textContent: 'Headings will be listed here.' });
+    const empty = Object.assign(document.createElement('p'), { className: 'toc-empty', textContent: t('Headings will be listed here.') });
     dom.replaceChildren(title, ...(lines.length ? lines : [empty]));
   };
   draw(initial);
@@ -166,7 +167,7 @@ const bibliographyView: NodeViewConstructor = (_node, _view, _getPos, initial) =
       line.append(text);
       return line;
     });
-    const empty = Object.assign(document.createElement('p'), { className: 'toc-empty', textContent: 'The sources you cite will be listed here.' });
+    const empty = Object.assign(document.createElement('p'), { className: 'toc-empty', textContent: t('The sources you cite will be listed here.') });
     dom.replaceChildren(title, ...(lines.length ? lines : [empty]));
   };
   draw(initial);

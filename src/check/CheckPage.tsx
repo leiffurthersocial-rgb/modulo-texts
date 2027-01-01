@@ -26,7 +26,7 @@ export function CheckPage() {
     <main className="page">
       <h1>iPad check</h1>
       <p>
-        Five short checks that only a real iPad can answer. Do them in Safari, then add this page to your Home Screen
+        Four short checks that only a real iPad can answer. Do them in Safari, then add this page to your Home Screen
         and do them again there. Send me the report at the end.
       </p>
 

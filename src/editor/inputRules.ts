@@ -166,7 +166,13 @@ const dashRule = (pattern: RegExp, dash: string) =>
     return state.tr.insertText(dash + (match[2] ?? ''), start + match[1]!.length, end);
   });
 
-export function typingRules(language: () => Language): Plugin {
+/** A rule that can be switched off. */
+function onlyIf(wanted: () => boolean, rule: InputRule): InputRule {
+  const { handler, match: pattern } = rule as unknown as { handler: Handler; match: RegExp };
+  return new InputRule(pattern, (state, match, start, end) => (wanted() ? handler(state, match, start, end) : null), { inCodeMark: false });
+}
+
+export function typingRules(language: () => Language, improve: () => boolean = () => true): Plugin {
   const rules = [
     onlyInBody(textblockTypeInputRule(/^(#{1,3})\s$/, nodes.heading!, (match) => ({ level: match[1]!.length, id: newId() }))),
     onlyInBody(textblockTypeInputRule(/^```([\w+#-]*)\s$/, nodes.code_block!, (match) => ({ language: match[1] })), isPlainText),
@@ -187,12 +193,14 @@ export function typingRules(language: () => Language): Plugin {
     markRule('*', 'italic'),
     markRule('_', 'italic'),
     // "--help" keeps its hyphens: a dash needs a word or a space on both sides.
-    dashRule(/([^\s-])---$/, '—'),
-    dashRule(/([^\s–-])--$/, '–'),
-    dashRule(/([^\s])–-$/, '—'),
-    dashRule(/(\s)---(\s)$/, '—'),
-    dashRule(/(\s)--(\s)$/, '–'),
-    ...quoteRules(language),
+    ...[
+      dashRule(/([^\s-])---$/, '—'),
+      dashRule(/([^\s–-])--$/, '–'),
+      dashRule(/([^\s])–-$/, '—'),
+      dashRule(/(\s)---(\s)$/, '—'),
+      dashRule(/(\s)--(\s)$/, '–'),
+      ...quoteRules(language),
+    ].map((rule) => onlyIf(improve, rule)),
   ];
   return inputRules({ rules: rules.map(asOwnStep) });
 }

@@ -1,10 +1,11 @@
-import { Bold, ChevronDown, ChevronLeft, Ellipsis, Eye, EyeOff, Italic, List, ListOrdered, Plus, Share, Sigma } from 'lucide-react';
+import { Bold, ChevronDown, ChevronLeft, Ellipsis, Eye, EyeOff, Italic, List, ListOrdered, ListTree, Plus, Share, Sigma } from 'lucide-react';
 import { useDeferredValue, useMemo } from 'react';
 import type { EditorState } from 'prosemirror-state';
 import { isInTable } from 'prosemirror-tables';
 import { STYLES, activeStyle } from '../editor/commands';
 import type { ModuloEditor } from '../editor/editor';
 import { currentFigure } from '../editor/insert';
+import { numberingOf } from '../editor/plugins/numbers';
 import { countWords } from '../schema/words';
 import type { SaveState } from '../storage/autosave';
 import { ACTIONS, actionById, showKeys, type Action, type Host } from './actions';
@@ -63,6 +64,29 @@ function WordCount({ state }: { state: EditorState }) {
   );
 }
 
+/** The headings, to see the whole document at a glance and get around in it. */
+function Outline({ editor }: { editor: ModuloEditor }) {
+  const headings = numberingOf(editor.state).ordered.filter(({ kind }) => kind === 'heading');
+  const at = editor.state.selection.from;
+  const current = headings.findLast(({ pos }) => pos < at);
+  return (
+    <Menu label="Headings" className="outline-button" button={<ListTree aria-hidden />}>
+      {(close) => headings.length === 0
+        ? <p className="picker-empty">The headings of your document will be listed here.</p>
+        : headings.map(({ pos, level, number, text }) => (
+          <MenuItem key={pos} checked={pos === current?.pos} onPress={() => {
+            close();
+            editor.goTo(pos + 1);
+          }}>
+            <span className={`outline-${level}`}>{number && <b>{number}</b>}{text.trim() || 'Empty heading'}</span>
+          </MenuItem>
+        ))}
+    </Menu>
+  );
+}
+
+const MORE = [['settings', 'check', 'versions'], ['save', 'latex', 'markdown'], ['undo', 'redo'], ['palette', 'shortcuts', 'tutorials']];
+
 export function Bar({ editor, state, host, save, previewOpen }: Props) {
   const style = activeStyle(state);
   const toggle = (id: string, icon: React.ReactNode) => {
@@ -105,6 +129,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
         <BarButton label="All documents" onPress={host.leave}>
           <ChevronLeft aria-hidden />
         </BarButton>
+        <Outline editor={editor} />
         <span className={`save-state save-${save.kind}`} role={save.kind === 'failed' || save.kind === 'conflict' ? 'status' : undefined} title={save.kind === 'failed' ? save.message : undefined}>
           {SAVE_TEXT[save.kind]}
         </span>
@@ -157,7 +182,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
           <Share aria-hidden /> <span>PDF</span>
         </BarButton>
         <Menu label="More" align="right" button={<Ellipsis aria-hidden />}>
-          {(close) => items(['settings', 'versions', 'save', 'latex', 'markdown', 'undo', 'redo', 'palette', 'shortcuts'], close)}
+          {(close) => MORE.map((ids) => <div key={ids[0]} role="group" className="menu-group">{items(ids, close)}</div>)}
         </Menu>
       </div>
     </header>

@@ -12,6 +12,12 @@ const empty = () => {
 };
 const li = (...c: Parameters<typeof p>) => n('list_item', null, p(...c));
 
+test('improving quotes and dashes can be switched off, and nothing else with it', () => {
+  const d = doc(p());
+  const plain = EditorState.create({ doc: d, plugins: [typingRules(() => 'en-GB', () => false), mathField()], selection: TextSelection.create(d, 1) });
+  expect(type(plain, '"a" it\'s 1--2 **b**').doc.eq(doc(p('"a" it\'s 1--2 ', t('b', 'bold'))))).toBe(true);
+});
+
 describe('typing shortcuts', () => {
   test.each([
     ['# A', doc(h(1, null, 'A'))],

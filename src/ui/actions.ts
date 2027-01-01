@@ -8,7 +8,7 @@ import { clearFormatting } from '../editor/keymap';
 import { insertMath } from '../editor/mathField';
 import { schema } from '../schema/schema';
 
-export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference' | 'describe' | 'sources';
+export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference' | 'describe' | 'sources' | 'check' | 'tutorials';
 
 /** Things an action can ask the screen around the editor to do. */
 export interface Host {
@@ -101,7 +101,9 @@ export const ACTIONS: Action[] = [
   { id: 'save', name: 'Save a copy as a file', group: 'Document', keys: 'Mod-s', words: 'modulo backup download', host: (host) => host.saveFile() },
   { id: 'latex', name: 'Save as LaTeX', group: 'Document', words: 'tex export journal overleaf source', host: (host) => host.saveSource('latex') },
   { id: 'markdown', name: 'Save as Markdown', group: 'Document', words: 'md export text obsidian', host: (host) => host.saveSource('markdown') },
-  { id: 'settings', name: 'Document settings', group: 'Document', words: 'font size margins paper language template spacing', host: (host) => host.open('settings') },
+  { id: 'check', name: 'Check the document', group: 'Document', words: 'proofread problems mistakes errors missing references submit hand in', host: (host) => host.open('check') },
+  { id: 'tutorials', name: 'Tutorials', group: 'Document', words: 'help guide learn how manual explain', host: (host) => host.open('tutorials') },
+  { id: 'settings', name: 'Settings', group: 'Document', words: 'document font size margins paper language template format spacing columns dark light spelling', host: (host) => host.open('settings') },
   { id: 'versions', name: 'Earlier versions', group: 'Document', words: 'history restore backup', host: (host) => host.open('versions') },
   { id: 'undo', name: 'Undo', group: 'Document', keys: 'Mod-z', command: undo },
   { id: 'redo', name: 'Redo', group: 'Document', keys: 'Mod-Shift-z', command: redo },

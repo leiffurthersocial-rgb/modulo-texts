@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { updates } from '../app/offline';
 import { emptyDocument, serializeDocument } from '../schema/document';
 import { sampleBody } from '../schema/sample';
-import { DEFAULT_SETTINGS, TEMPLATE_SETTINGS, type DocumentSettings } from '../schema/settings';
+import { preferences } from '../app/preferences';
+import { DEFAULT_SETTINGS, FORMATS, type Format } from '../schema/settings';
 import { importImage } from '../app/images';
 import { openFile, type OpenedFile } from '../import/open';
 import type { DocumentInfo, Store } from '../storage/store';
+import { PageSample } from './controls';
+import { Settings } from './panels/Settings';
 
 export interface OpenOptions {
   isNew?: boolean;
@@ -43,6 +46,7 @@ export function Library({ store, notice, onOpen }: Props) {
   const [undo, setUndo] = useState<DocumentInfo | null>(null);
   const update = useSyncExternalStore(updates.subscribe, updates.get);
   const picker = useRef<HTMLInputElement>(null);
+  const [panel, setPanel] = useState<'writing' | 'tutorials' | null>(null);
 
   const refresh = useCallback(async () => {
     setDocuments(await store.list());
@@ -59,8 +63,8 @@ export function Library({ store, notice, onOpen }: Props) {
   const attempt = (work: () => Promise<void>) => () =>
     void work().catch((error: unknown) => setMessage(error instanceof Error ? error.message : String(error)));
 
-  const create = (template: DocumentSettings['template']) => attempt(async () => {
-    const settings = { ...DEFAULT_SETTINGS, template, ...TEMPLATE_SETTINGS[template] };
+  const create = (format: Format) => attempt(async () => {
+    const settings = { ...DEFAULT_SETTINGS, ...preferences.get().usual, ...FORMATS[format].settings };
     const info = await store.create(serializeDocument(emptyDocument(settings)));
     void navigator.storage?.persist?.();
     onOpen(info.id, { isNew: true });
@@ -106,18 +110,32 @@ export function Library({ store, notice, onOpen }: Props) {
     }}>
       <header>
         <h1>Modulo Texts</h1>
-        <div className="library-new">
-          <button type="button" className="primary" onClick={create('paper')}>New paper</button>
-          <button type="button" onClick={create('report')}>New report</button>
-          <button type="button" onClick={() => picker.current?.click()}>Open a file</button>
+        <div className="library-help">
+          <button type="button" className="quiet" onClick={() => setPanel('tutorials')}>Tutorials</button>
+          <button type="button" className="quiet" onClick={() => setPanel('writing')}>Settings</button>
+        </div>
+      </header>
+
+      <section className="library-new" aria-label="New document">
+        <div className="library-formats">
+          {(Object.keys(FORMATS) as Format[]).map((format) => (
+            <button key={format} type="button" aria-label={`New ${FORMATS[format].name.toLowerCase()}`} title={FORMATS[format].about} onClick={create(format)}>
+              <PageSample format={format} />
+              <b>{FORMATS[format].name}</b>
+              <small>{FORMATS[format].about}</small>
+            </button>
+          ))}
+        </div>
+        <p className="library-open">
+          You can change the format at any time. Already have a text? <button type="button" className="quiet" onClick={() => picker.current?.click()}>Open a file</button>
           {/* No file type filter: iPadOS greys out files whose type it doesn't know. */}
           <input ref={picker} type="file" multiple hidden aria-label="Choose a document" onChange={(event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = '';
             void openFiles(files);
           }} />
-        </div>
-      </header>
+        </p>
+      </section>
 
       {update && (
         <p className="notice" role="status">
@@ -137,8 +155,17 @@ export function Library({ store, notice, onOpen }: Props) {
 
       {documents?.length === 0 && (
         <section className="library-empty">
-          <p>Your documents will be listed here. They are kept on this device and nowhere else.</p>
-          <button type="button" className="quiet" onClick={openExample}>Open an example document</button>
+          <h2>You write, the page takes care of itself</h2>
+          <ul>
+            <li><b>Typeset, not just formatted.</b> The PDF has the spacing, word division and formulas of a printed journal.</li>
+            <li><b>Numbers that stay right.</b> Move a figure or an equation, and every mention of it follows.</li>
+            <li><b>Formulas as fast as text.</b> Type <code>$x^2$</code> and keep going.</li>
+            <li><b>Sources by DOI.</b> Paste the number. The citation and the list of sources are made for you.</li>
+            <li><b>One text, five formats.</b> Turn a manuscript with line numbers into a two-column article with one tap.</li>
+            <li><b>A last look before you hand it in.</b> Lost references, doubled words and forgotten notes are found for you.</li>
+          </ul>
+          <p>Your documents are kept on this device and nowhere else. They will be listed here.</p>
+          <p><button type="button" onClick={openExample}>Open an example document</button></p>
         </section>
       )}
       <ul className="documents">
@@ -176,6 +203,7 @@ export function Library({ store, notice, onOpen }: Props) {
           </p>
         </aside>
       )}
+      {panel && <Settings key={panel} start={panel} onClose={() => setPanel(null)} />}
     </main>
   );
 }

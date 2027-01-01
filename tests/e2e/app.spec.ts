@@ -257,9 +257,9 @@ test('actions and shortcuts can be found from the keyboard', async ({ page }) =>
 test('settings change the page and are kept', async ({ page }) => {
   await newPaper(page);
   await page.getByRole('button', { name: 'More', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Document settings' }).click();
-  await page.getByLabel('Font').selectOption('stix');
-  await page.getByLabel('Number the headings').uncheck();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await page.getByRole('radio', { name: 'STIX Two Text' }).check();
+  await page.getByRole('switch', { name: 'Number the headings' }).uncheck();
   await page.getByRole('button', { name: 'Close' }).click();
   await page.keyboard.type('# Plain');
   await expect(text(page).locator('h1[data-id]')).not.toHaveAttribute('data-number');

@@ -8,9 +8,11 @@ import './ui/base.css';
 import './ui/app.css';
 import './ui/sheet.css';
 import { workOffline } from './app/offline';
+import { applyAppearance } from './app/preferences';
 import { App } from './ui/App';
 import { followViewport } from './ui/viewport';
 
+applyAppearance();
 followViewport();
 workOffline();
 createRoot(document.getElementById('root')!).render(<App />);

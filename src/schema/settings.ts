@@ -32,7 +32,7 @@ export const TEMPLATES = { paper: 'Paper', report: 'Report' } as const;
 /** How paragraphs are told apart. */
 export const PARAGRAPHS = { indent: 'Indent', gap: 'Gap' } as const;
 export const FONT_SIZES = [9, 10, 10.5, 11, 12, 13, 14] as const;
-export const LINE_SPACINGS = [1.2, 1.35, 1.5, 1.75, 2] as const;
+
 
 export interface DocumentSettings {
   template: keyof typeof TEMPLATES;

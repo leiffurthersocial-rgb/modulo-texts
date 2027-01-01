@@ -4,7 +4,7 @@ import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
-import { EditorState, TextSelection, type Command } from 'prosemirror-state';
+import { EditorState, NodeSelection, Selection, TextSelection, type Command } from 'prosemirror-state';
 import { tableEditing } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { referenceText } from '../numbering/numbering';
@@ -30,6 +30,9 @@ interface Options {
   /** The document's sources, as BibTeX. */
   bibliography?: string;
   images: ImageSource;
+  /** Whether quotes and dashes are improved while typing. */
+  typography?: () => boolean;
+  spelling?: boolean;
   /** Asked for a picture for the selected figure, which has none. */
   onPictureWanted?: () => void;
   /** Called with image files that were pasted or dropped. */
@@ -52,14 +55,14 @@ export class ModuloEditor {
   /** Changes whenever a formula is opened, so that the field for it starts fresh. */
   fieldKey = 0;
 
-  constructor({ place, body, settings, bibliography = '', images, onPictureWanted, onImages, onChange, onNotice }: Options) {
+  constructor({ place, body, settings, bibliography = '', images, typography, spelling = true, onPictureWanted, onImages, onChange, onNotice }: Options) {
     this.settings = settings;
     this.bibliography = bibliography;
     const getSettings = () => this.settings;
     let state = EditorState.create({
       doc: body,
       plugins: [
-        typingRules(() => getSettings().language),
+        typingRules(() => getSettings().language, typography),
         suggest(),
         keymap(editorKeys),
         keymap(baseKeymap),
@@ -95,7 +98,7 @@ export class ModuloEditor {
         role: 'textbox',
         'aria-multiline': 'true',
         'aria-label': 'Document',
-        spellcheck: 'true',
+        spellcheck: String(spelling),
         autocapitalize: 'sentences',
         lang: settings.language,
       },
@@ -133,6 +136,7 @@ export class ModuloEditor {
         onImages(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null);
         return true;
       },
+      handleClick: (_view, _pos, event) => this.continueBelow(event.clientY),
       handleTextInput: (view, _from, _to, text) => typeOnSelectedNode(text)(view.state, view.dispatch),
       handleClickOn: (_view, _pos, node, _nodePos, event) => {
         if (node.type.name !== 'cross_ref' || !(event.metaKey || event.ctrlKey)) return false;
@@ -221,6 +225,10 @@ export class ModuloEditor {
     this.view.dispatch(this.view.state.tr.setMeta(numbersKey, true).setMeta('addToHistory', false));
   }
 
+  setSpelling(on: boolean): void {
+    this.view.dom.spellcheck = on;
+  }
+
   setEditable(editable: boolean): void {
     this.view.setProps({ editable: () => editable });
   }
@@ -230,6 +238,33 @@ export class ModuloEditor {
     const { doc, tr } = this.view.state;
     this.view.dispatch(tr.setSelection(TextSelection.near(doc.resolve(1))));
     this.view.focus();
+  }
+
+  /** Selects a place and brings it into view. One in a footnote opens it. */
+  goTo(from: number, to = from): void {
+    const { doc, tr } = this.view.state;
+    const $from = doc.resolve(Math.min(from, doc.content.size));
+    let note = $from.depth;
+    while (note > 0 && $from.node(note).type.name !== 'footnote') note--;
+    const selection = note > 0 ? NodeSelection.create(doc, $from.before(note))
+      : $from.nodeAfter?.isAtom && !$from.nodeAfter.isText && to > from ? NodeSelection.create(doc, from)
+      : TextSelection.between($from, doc.resolve(Math.min(to, doc.content.size)));
+    this.view.dispatch(tr.setSelection(selection));
+    this.view.focus();
+    const { node } = this.view.domAtPos(selection.from);
+    (node instanceof HTMLElement ? node : node.parentElement)?.scrollIntoView({ block: 'center' });
+  }
+
+  /** A click below the text goes on writing there, also when the document ends with a code box or a table. */
+  continueBelow(y: number): boolean {
+    const last = this.view.dom.lastElementChild;
+    if (!this.view.editable || !last || y <= last.getBoundingClientRect().bottom) return false;
+    const { doc, tr, schema } = this.view.state;
+    const ends = ['paragraph', 'heading', 'bullet_list', 'ordered_list'].includes(doc.lastChild!.type.name);
+    if (!ends) tr.insert(doc.content.size, schema.nodes.paragraph!.create());
+    this.view.dispatch(tr.setSelection(Selection.atEnd(tr.doc)).scrollIntoView());
+    this.view.focus();
+    return true;
   }
 
   /** Scrolls to a heading, equation, figure or table. */

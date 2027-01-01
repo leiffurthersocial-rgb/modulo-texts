@@ -3,11 +3,9 @@ import type { DocumentSession } from '../../app/session';
 import type { PdfResult, Typesetter } from '../../app/typesetter';
 import type { ModuloEditor } from '../../editor/editor';
 import { currentFigure, linkRange, setDescription, setLink, toAddress } from '../../editor/insert';
+import { checkDocument } from '../../checks/checks';
 import { downloadFile, shareFile } from '../../export/deliver';
 import { documentTitle, parseDocument } from '../../schema/document';
-import {
-  FONTS, FONT_SIZES, LANGUAGES, LINE_SPACINGS, MARGINS, PAPERS, TEMPLATES, TEMPLATE_SETTINGS, type DocumentSettings,
-} from '../../schema/settings';
 import { fileName } from '../../storage/files';
 import type { Store, Version } from '../../storage/store';
 import { ACTIONS, keysOf, searchActions, showKeys, usable, type Action } from '../actions';
@@ -83,65 +81,6 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
           </dl>
         </section>
       </div>
-    </Dialog>
-  );
-}
-
-function Choice<T extends string | number>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(options.find(([option]) => String(option) === event.target.value)![0])}>
-        {options.map(([option, name]) => (
-          <option key={option} value={option}>{name}</option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-const named = <K extends string>(record: Record<K, { name: string } | string>) =>
-  (Object.entries(record) as [K, { name: string } | string][]).map(([key, value]): [K, string] => [key, typeof value === 'string' ? value : value.name]);
-
-export function Settings({ settings, zoom, onChange, onZoom, onClose }: {
-  settings: DocumentSettings;
-  zoom: number;
-  onChange: (settings: DocumentSettings) => void;
-  onZoom: (zoom: number) => void;
-  onClose: () => void;
-}) {
-  const set = (change: Partial<DocumentSettings>) => onChange({ ...settings, ...change });
-  const withCurrent = (values: readonly number[], current: number) => [...new Set([...values, current])].sort((a, b) => a - b);
-  return (
-    <Dialog title="Document settings" className="side" onClose={onClose}>
-      <fieldset className="templates">
-        <legend>Template</legend>
-        {named(TEMPLATES).map(([key, name]) => (
-          <label key={key}>
-            <input type="radio" name="template" checked={settings.template === key} onChange={() => set({ template: key, ...TEMPLATE_SETTINGS[key] })} />
-            <span className={`template-sample template-${key}`} aria-hidden>
-              <b>Title</b>
-              <i /><i /><i />
-            </span>
-            {name}
-          </label>
-        ))}
-      </fieldset>
-      <Choice label="Font" value={settings.font} options={named(FONTS)} onChange={(font) => set({ font })} />
-      <Choice label="Text size" value={settings.fontSize} options={withCurrent(FONT_SIZES, settings.fontSize).map((n) => [n, `${n} pt`])} onChange={(fontSize) => set({ fontSize })} />
-      <Choice label="Line spacing" value={settings.lineSpacing} options={withCurrent(LINE_SPACINGS, settings.lineSpacing).map((n) => [n, String(n)])} onChange={(lineSpacing) => set({ lineSpacing })} />
-      <Choice label="Margins" value={settings.margins} options={named(MARGINS)} onChange={(margins) => set({ margins })} />
-      <Choice label="Paper" value={settings.paper} options={named(PAPERS)} onChange={(paper) => set({ paper })} />
-      <Choice label="Language" value={settings.language} options={named(LANGUAGES)} onChange={(language) => set({ language })} />
-      {([['numberHeadings', 'Number the headings'], ['runningHeader', 'Title at the top of each page'], ['pageNumbers', 'Page numbers']] as const).map(([key, name]) => (
-        <label className="check" key={key}>
-          <input type="checkbox" checked={settings[key]} onChange={(event) => set({ [key]: event.target.checked })} />
-          {name}
-        </label>
-      ))}
-      <hr />
-      <Choice label="Size on screen" value={zoom} options={[0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75].map((n) => [n, `${Math.round(n * 100)}%`])} onChange={onZoom} />
-      <p className="hint">Only changes how large the page looks here, not the PDF.</p>
     </Dialog>
   );
 }
@@ -232,12 +171,13 @@ export function LinkDialog({ editor, onClose }: { editor: ModuloEditor; onClose:
 }
 
 /** The PDF is made first, because Safari only opens the share sheet straight after a tap. */
-export function ExportDialog({ session, typesetter, onClose }: { session: DocumentSession; typesetter: Typesetter; onClose: () => void }) {
+export function ExportDialog({ session, typesetter, onClose, onCheck }: { session: DocumentSession; typesetter: Typesetter; onClose: () => void; onCheck: () => void }) {
   const [result, setResult] = useState<PdfResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const document = useRef(session.getState().document).current;
   const name = fileName(documentTitle(document.body), 'pdf');
+  const issues = useMemo(() => checkDocument(document).length, [document]);
 
   useEffect(() => {
     let stale = false;
@@ -272,6 +212,7 @@ export function ExportDialog({ session, typesetter, onClose }: { session: Docume
         <ul className="notice">{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>
       )}
       {message && <p className="notice is-error">{message}</p>}
+      {issues > 0 && <p className="export-check">{issues === 1 ? 'One thing is' : `${issues} things are`} worth checking before you hand this in. <button type="button" className="quiet" onClick={onCheck}>Show</button></p>}
       <div className="dialog-actions">
         {canShare && <button type="button" className={shareFirst ? 'primary' : ''} onClick={() => void share()}>Share</button>}
         <button type="button" className={shareFirst ? '' : 'primary'} disabled={!file} onClick={() => { downloadFile(file!); onClose(); }}>Download</button>

@@ -1,3 +1,5 @@
+import { Check } from './panels/Check';
+import { Settings } from './panels/Settings';
 import { Sources } from './panels/Sources';
 import { Selection } from 'prosemirror-state';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
@@ -15,22 +17,17 @@ import { downloadFile, shareFile } from '../export/deliver';
 import { Preview } from '../preview/Preview';
 import { documentTitle, serializeDocument } from '../schema/document';
 import { fileName, writeDocumentFile } from '../storage/files';
-import { local } from '../storage/local';
+import { preferences, usePreferences } from '../app/preferences';
 import type { Store } from '../storage/store';
 import { layoutFor, type Layout } from '../template/layout';
 import { ACTIONS, isShortcut, keysOf, type Host, type Panel } from './actions';
 import { Bar, StyleItems, runAction } from './Bar';
 import { MathPanel } from './MathPanel';
-import { DescribeDialog, ExportDialog, LinkDialog, Palette, Settings, Shortcuts, Versions } from './panels/Panels';
+import { DescribeDialog, ExportDialog, LinkDialog, Palette, Shortcuts, Versions } from './panels/Panels';
 import { Menu } from './parts';
+import { LeaveCode, SelectionBar } from './SelectionBar';
 import { SuggestMenu } from './SuggestMenu';
 import { useResize } from './useResize';
-
-const ZOOM_KEY = 'modulo-zoom';
-const storedZoom = () => {
-  const value = Number(local.getItem(ZOOM_KEY));
-  return value >= 0.5 && value <= 3 ? value : 1.2;
-};
 
 /** The same sizes the PDF uses, as CSS. The page on screen is built from nothing else. */
 function pageStyle(layout: Layout, zoom: number): CSSProperties {
@@ -87,7 +84,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
   const [editor, setEditor] = useState<ModuloEditor | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [zoom, setZoom] = useState(storedZoom);
+  const { zoom, spelling } = usePreferences();
   const [message, setMessage] = useState(session.notice ?? notice);
   const place = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -120,6 +117,8 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
       settings: start.settings,
       bibliography: start.bibliography,
       images: images.url,
+      typography: () => preferences.get().typography,
+      spelling: preferences.get().spelling,
       onPictureWanted: () => {
         filling.current = true;
         picker.current?.click();
@@ -141,6 +140,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
   useEffect(() => editor?.setSettings(current.settings), [editor, current.settings]);
   useEffect(() => editor?.setBibliography(current.bibliography), [editor, current.bibliography]);
   useEffect(() => editor?.setEditable(writable), [editor, writable]);
+  useEffect(() => editor?.setSpelling(spelling), [editor, spelling]);
 
   useEffect(() => {
     const hidden = () => document.visibilityState === 'hidden' && session.leaving();
@@ -224,10 +224,6 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
     flushSync(() => setPanel(null));
     editor?.focus();
   };
-  const changeZoom = (value: number) => {
-    setZoom(value);
-    try { local.setItem(ZOOM_KEY, String(value)); } catch { /* It just isn't remembered. */ }
-  };
   const [taking, setTaking] = useState(false);
   const takeOver = async () => {
     setTaking(true);
@@ -248,6 +244,8 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
     }
   };
 
+  // Beside the pages, so that both can be seen.
+  const beside = previewOpen ? 'is-left' : '';
   const layout = useMemo(() => layoutFor(current.settings), [current.settings]);
   return (
     <div
@@ -292,7 +290,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
       </div>
       <main className="desk">
         <div className="sheet-frame" ref={frame} style={pageStyle(layout, zoom)}>
-          <div className="sheet" ref={place} data-template={current.settings.template} />
+          <div className="sheet" ref={place} data-template={current.settings.template} onClick={(event) => event.target === place.current && editor?.continueBelow(event.clientY)} />
           {editor && writable && <OnPage editor={editor} frame={frame} host={host} session={session} />}
         </div>
       </main>
@@ -306,12 +304,13 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
 
       {editor && panel === 'palette' && <Palette editor={editor} onClose={closePanel} onRun={(action) => { closePanel(); runAction(action, editor, host); }} />}
       {panel === 'shortcuts' && <Shortcuts onClose={closePanel} />}
-      {panel === 'settings' && <Settings settings={current.settings} zoom={zoom} onZoom={changeZoom} onChange={(settings) => session.setSettings(settings)} onClose={closePanel} />}
+      {(panel === 'settings' || panel === 'tutorials') && <Settings key={panel} start={panel === 'tutorials' ? 'tutorials' : 'look'} className={beside} settings={current.settings} writable={writable} onChange={(settings) => session.setSettings(settings)} onClose={closePanel} />}
+      {editor && panel === 'check' && <Check document={current} editor={editor} className={beside} onClose={closePanel} />}
       {editor && panel === 'versions' && <Versions store={store} session={session} editor={editor} onClose={closePanel} />}
       {editor && panel === 'describe' && <DescribeDialog editor={editor} onClose={closePanel} />}
       {editor && panel === 'sources' && <Sources editor={editor} session={session} onClose={closePanel} />}
       {editor && panel === 'link' && <LinkDialog editor={editor} onClose={closePanel} />}
-      {panel === 'export' && <ExportDialog session={session} typesetter={typesetter} onClose={closePanel} />}
+      {panel === 'export' && <ExportDialog session={session} typesetter={typesetter} onClose={closePanel} onCheck={() => setPanel('check')} />}
     </div>
   );
 }
@@ -333,6 +332,8 @@ function OnPage({ editor, frame, host, session }: { editor: ModuloEditor; frame:
   return (
     <>
       {!mathOpen && <MarginMark editor={editor} frame={frame} host={host} />}
+      {!mathOpen && <SelectionBar editor={editor} frame={frame} host={host} />}
+      {!mathOpen && <LeaveCode editor={editor} frame={frame} />}
       <MathPanel editor={editor} state={state} frame={frame} />
       <SuggestMenu editor={editor} state={state} host={host} language={language} bibliography={bibliography} />
     </>

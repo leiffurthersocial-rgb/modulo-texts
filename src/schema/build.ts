@@ -24,3 +24,4 @@ export function table(id: string | null, caption: string, rows: string[][], head
   );
   return n('table_figure', { id }, n('caption', null, ...(caption ? [caption] : [])), n('table', null, ...cells));
 }
+export const cite = (key: string) => n('citation', { key });

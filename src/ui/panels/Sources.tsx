@@ -1,6 +1,7 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { DocumentSession } from '../../app/session';
 import { sourcesOf } from '../../citations/citations';
+import { addSources, findDois, lookUpDoi } from '../../citations/doi';
 import type { ModuloEditor } from '../../editor/editor';
 import { insertCitation } from '../../editor/insert';
 import { CITATION_STYLES, type DocumentSettings } from '../../schema/settings';
@@ -13,6 +14,9 @@ export function Sources({ editor, session, onClose }: { editor: ModuloEditor; se
   const { bibliography, settings } = current;
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
+  const [wanted, setWanted] = useState('');
+  const [added, setAdded] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const { problems } = sourcesOf(bibliography);
   const found = findSources(bibliography, '', settings.language);
 
@@ -24,6 +28,30 @@ export function Sources({ editor, session, onClose }: { editor: ModuloEditor; se
       setError('This file can’t be read.');
     }
   };
+  const addDois = async () => {
+    const dois = findDois(wanted);
+    setError(null);
+    setAdded(null);
+    if (!dois.length) return setError('There is no DOI in this. It starts with “10.” and is on the first page of most articles.');
+    setBusy(true);
+    const names: string[] = [];
+    const failed: string[] = [];
+    for (const doi of dois) {
+      try {
+        const entry = await lookUpDoi(doi);
+        // The sources may have changed in the meantime.
+        const result = addSources(session.getState().document.bibliography, entry);
+        session.setBibliography(result.bibliography);
+        names.push(...findSources(result.bibliography, '', settings.language).filter(({ key }) => result.keys.includes(key)).map(({ name }) => name));
+      } catch (reason) {
+        failed.push(reason instanceof Error ? reason.message : String(reason));
+      }
+    }
+    setBusy(false);
+    if (names.length) setAdded(`Added: ${names.join('; ')}.`);
+    if (failed.length) setError([...new Set(failed)].join(' '));
+    else setWanted('');
+  };
   const cite = (key: string) => {
     if (editor.run(insertCitation(key))) onClose();
     else setError('A citation can’t stand at the cursor’s place. Put the cursor into the text first.');
@@ -31,6 +59,17 @@ export function Sources({ editor, session, onClose }: { editor: ModuloEditor; se
 
   return (
     <Dialog title="Sources and citations" className="wide sources" onClose={onClose}>
+      <form className="doi" onSubmit={(event) => {
+        event.preventDefault();
+        void addDois();
+      }}>
+        <label className="field stacked">
+          <span>Add an article by its DOI</span>
+          <input type="text" inputMode="url" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} placeholder="10.1038/nature14539, or an address that contains it" value={wanted} disabled={!writable} onChange={(event) => setWanted(event.target.value)} />
+        </label>
+        <button type="submit" className="primary" disabled={!writable || busy || !wanted.trim()}>{busy ? 'Looking it up' : 'Add'}</button>
+      </form>
+      <div role="status">{added && <p className="notice">{added}</p>}</div>
       {error && <p className="notice is-error" role="alert">{error}</p>}
       {found.length > 0 ? (
         <>
@@ -41,7 +80,7 @@ export function Sources({ editor, session, onClose }: { editor: ModuloEditor; se
             ))}
           </ul>
         </>
-      ) : <p>Paste BibTeX here, or add a .bib file. Google Scholar, Zotero and most journals offer it under “Cite” or “Export”.</p>}
+      ) : <p>You can also paste BibTeX here, or add a .bib file. Google Scholar, Zotero and most journals offer it under “Cite” or “Export”.</p>}
       <label htmlFor="bibtex">BibTeX</label>
       <textarea id="bibtex" rows={9} spellCheck={false} autoCapitalize="off" autoCorrect="off" readOnly={!writable} value={bibliography} onChange={(event) => session.setBibliography(event.target.value)} />
       <div role="status">{problems.map((problem) => <p key={problem} className="notice is-error">{problem}</p>)}</div>

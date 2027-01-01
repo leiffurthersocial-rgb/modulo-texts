@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { unzipSync } from 'fflate';
 import { newPaper, saved, shortcut, text } from './helpers';
 
 let problems: string[] = [];
@@ -151,4 +153,39 @@ test('tutorials and settings open without a document', async ({ page }) => {
   await page.getByRole('tab', { name: 'Writing' }).click();
   await expect(page.getByRole('switch', { name: 'Check spelling' })).toBeChecked();
   await expect(page.getByText('This document')).toHaveCount(0);
+});
+
+test('a photo gets small, and a drawing keeps every pixel', async ({ page }) => {
+  await newPaper(page);
+  const draw = (photo: boolean) => page.evaluate((isPhoto) => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [1200, 900];
+    const context = canvas.getContext('2d')!;
+    const image = context.createImageData(1200, 900);
+    for (let i = 0; i < image.data.length; i += 4) {
+      const [x, y] = [(i / 4) % 1200, Math.floor(i / 4800)];
+      const grain = (Math.sin(i * 12.9898) * 43758.5453) % 6;
+      image.data.set(isPhoto ? [x / 6 + grain, y / 5 + grain, (x + y) / 12 + grain, 255] : (x >> 4) % 5 ? [255, 255, 255, 255] : [20, 90, 60, 255], i);
+    }
+    context.putImageData(image, 0, 0);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }, photo);
+  const sizes: Record<string, number> = {};
+  for (const name of ['photo', 'drawing']) {
+    const buffer = Buffer.from(await draw(name === 'photo'), 'base64');
+    sizes[name] = buffer.length;
+    const chooser = page.waitForEvent('filechooser');
+    await shortcut(page, 'Mod+k');
+    await page.keyboard.type('figure');
+    await page.keyboard.press('Enter');
+    await (await chooser).setFiles({ name: `${name}.png`, mimeType: 'image/png', buffer });
+    await expect(text(page).locator('figure img')).toHaveCount(name === 'photo' ? 1 : 2);
+  }
+  const download = page.waitForEvent('download');
+  await shortcut(page, 'Mod+s');
+  const files = unzipSync(readFileSync(await (await download).path()));
+  const names = Object.keys(files).filter((name) => name.startsWith('assets/')).sort();
+  expect(names).toEqual([expect.stringMatching(/figure-\d\.(jpg|png)/), expect.stringMatching(/figure-\d\.(jpg|png)/)]);
+  expect(files[names.find((name) => name.endsWith('.jpg'))!]!.length).toBeLessThan(sizes.photo! / 3);
+  expect(files[names.find((name) => name.endsWith('.png'))!]!.length).toBeLessThanOrEqual(sizes.drawing!);
 });

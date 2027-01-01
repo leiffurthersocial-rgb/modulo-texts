@@ -68,7 +68,7 @@ export const DEFAULT_SETTINGS: DocumentSettings = {
   numberHeadings: true,
   columns: 1,
   justify: true,
-  paragraphs: 'indent',
+  paragraphs: 'gap',
   lineNumbers: false,
   titlePage: false,
   runningHeader: true,
@@ -78,13 +78,13 @@ export const DEFAULT_SETTINGS: DocumentSettings = {
 type Look = Required<Pick<DocumentSettings, 'template' | 'font' | 'fontSize' | 'lineSpacing' | 'margins' | 'numberHeadings' | 'columns' | 'justify' | 'paragraphs' | 'lineNumbers' | 'titlePage'>>;
 const article: Look = {
   template: 'paper', font: 'libertinus', fontSize: 11, lineSpacing: 1.35, margins: 'normal', numberHeadings: true,
-  columns: 1, justify: true, paragraphs: 'indent', lineNumbers: false, titlePage: false,
+  columns: 1, justify: true, paragraphs: 'gap', lineNumbers: false, titlePage: false,
 };
 
 /** Ready-made looks. Everything stays adjustable afterwards, and the text never changes. */
 export const FORMATS = {
   paper: { name: 'Paper', about: 'A classic article', settings: article },
-  journal: { name: 'Journal', about: 'Two columns, compact', settings: { ...article, font: 'stix', fontSize: 10, lineSpacing: 1.2, margins: 'narrow', columns: 2 } },
+  journal: { name: 'Journal', about: 'Two columns, compact', settings: { ...article, font: 'stix', fontSize: 10, lineSpacing: 1.2, margins: 'narrow', columns: 2, paragraphs: 'indent' } },
   manuscript: { name: 'Manuscript', about: 'For reviewers: double spacing, line numbers', settings: { ...article, font: 'stix', fontSize: 12, lineSpacing: 2, justify: false, lineNumbers: true } },
   report: { name: 'Report', about: 'Airy, with large headings', settings: { ...article, template: 'report', font: 'source-serif', fontSize: 10.5, lineSpacing: 1.5, margins: 'wide', justify: false, paragraphs: 'gap' } },
   thesis: { name: 'Thesis', about: 'With a title page', settings: { ...article, fontSize: 12, lineSpacing: 1.5, margins: 'wide', titlePage: true } },
@@ -107,7 +107,6 @@ export function normalizeSettings(value: unknown): DocumentSettings {
   const flag = (key: keyof DocumentSettings, fallback: boolean) =>
     typeof given[key] === 'boolean' ? given[key] : fallback;
   const template = oneOf(TEMPLATES, 'template', d.template);
-  // Documents from before these could be chosen look as they did.
   const looks = FORMATS[template].settings;
   return {
     template,

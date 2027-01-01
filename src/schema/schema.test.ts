@@ -73,7 +73,7 @@ describe('saving and loading', () => {
 
   test('older documents keep the look they had', () => {
     expect(normalizeSettings({ template: 'report' })).toMatchObject({ justify: false, paragraphs: 'gap', columns: 1, lineNumbers: false });
-    expect(normalizeSettings({ template: 'paper' })).toMatchObject({ justify: true, paragraphs: 'indent' });
+    expect(normalizeSettings({ template: 'paper' })).toMatchObject({ justify: true, paragraphs: 'gap' });
   });
 
   test('a ready-made look is recognised until something of it changes', () => {

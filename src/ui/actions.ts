@@ -2,7 +2,7 @@ import { toggleMark } from 'prosemirror-commands';
 import { NodeSelection, type Command, type EditorState } from 'prosemirror-state';
 import { addColumnAfter, addRowAfter, isInTable, mergeCells, setCellAttr, splitCell } from 'prosemirror-tables';
 import { redo, undo } from 'prosemirror-history';
-import { STYLES, activeList, activeStyle, setStyle, toggleList, type Style } from '../editor/commands';
+import { STYLES, activeList, activeStyle, isIndented, setStyle, toggleIndent, toggleList, type Style } from '../editor/commands';
 import { currentFigure, headerRow, insertBlock, insertFootnote, insertTable, linkRange, onOwnLine, removeColumn, removeFigure, removeRow, setFigureWidth, toggleNumbered } from '../editor/insert';
 import { clearFormatting } from '../editor/keymap';
 import { insertMath } from '../editor/mathField';
@@ -77,6 +77,7 @@ export const ACTIONS: Action[] = [
   mark('smallcaps', 'Small caps', 'Mod-Shift-h'),
   mark('code', 'Code in the text', 'Mod-Shift-c', 'monospace', 'inline-code'),
   { id: 'link', name: 'Link', group: 'Format', keys: 'Mod-Shift-k', words: 'web address url', host: (host) => host.open('link'), isActive: (s) => s.selection.empty && linkRange(s) !== null },
+  { id: 'indent', name: 'Indent the first line', group: 'Format', keys: 'Tab', words: 'paragraph tab further in', command: toggleIndent, isActive: isIndented },
   { id: 'clear', name: 'Clear formatting', group: 'Format', keys: 'Mod-\\', words: 'remove plain', command: clearFormatting },
 
   { id: 'row-add', name: 'Add row below', group: 'Table', command: addRowAfter },

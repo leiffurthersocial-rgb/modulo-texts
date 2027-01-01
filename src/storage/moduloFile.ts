@@ -74,7 +74,7 @@ const CRC = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let i = 0; i < 8; i++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1;
   return n;
 });
-function crc32(data: Uint8Array): number {
+export function crc32(data: Uint8Array): number {
   let sum = ~0;
   for (const byte of data) sum = (sum >>> 8) ^ CRC[(sum ^ byte) & 255]!;
   return ~sum >>> 0;

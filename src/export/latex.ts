@@ -150,7 +150,8 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
 
   const paragraph = (node: Node) => {
     const text = inline(node).replace(/(\\\\\{\}\n)+$/, '');
-    return text.startsWith('\\\\') ? `\\leavevmode${text}` : text;
+    const indent = { true: '\\noindent\\hspace*{1.3em}', false: '\\noindent{}' }[String(node.attrs.indent)] ?? '';
+    return indent && text ? indent + text : text.startsWith('\\\\') ? `\\leavevmode${text}` : text;
   };
   const blocks = (node: Node, depth: Depth = TOP) => node.children.map((child) => block(child, depth)).filter(Boolean).join('\n\n');
 

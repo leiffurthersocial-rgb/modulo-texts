@@ -117,6 +117,8 @@
 )
 // Typst can put a note on the page before its mark when it moves a line to avoid a single one. It must not do that here.
 #let noted(body) = { set text(costs: (widow: 0%, orphan: 0%)); body }
+// A paragraph whose first line the writer moved in or out.
+#let first-line(moved, body) = par(first-line-indent: if moved { (amount: em(1.3), all: true) } else { 0pt }, body)
 // A list inside a list sits as close as its items do.
 #let nested(body) = { set block(above: leading(l.lineHeight), below: leading(l.lineHeight)); body }
 // STIX Two Text has no root sign, and the one of the math font hangs below the line.

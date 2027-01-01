@@ -2,6 +2,7 @@ import { EditorState, TextSelection } from 'prosemirror-state';
 import { expect, test } from 'vitest';
 import { doc, h, math, n, p } from '../schema/build';
 import { activeStyle, backspaceInEmptyCode, enterInFrontMatter, enterLeavesCode, leaveCode, setStyle, toggleList } from './commands';
+import { editorKeys } from './keymap';
 import { run, stateAt } from './testing';
 
 const li = (...c: Parameters<typeof p>) => n('list_item', null, p(...c));
@@ -145,4 +146,21 @@ test('leaving a box goes to the empty line below it, or makes one', () => {
 test('Backspace in an empty box turns it into text', () => {
   const s = EditorState.create({ doc: doc(code()), selection: TextSelection.create(doc(code()), 1) });
   expect(run(s, backspaceInEmptyCode).doc.eq(doc(p()))).toBe(true);
+});
+
+test('Tab moves the first line in, Shift+Tab and Backspace take that back', () => {
+  const indents = (state: EditorState) => state.doc.children.map((node) => node.attrs.indent);
+  const given = stateAt(doc(p('one'), p('two')), 'two');
+  const start = given.apply(given.tr.setSelection(TextSelection.create(given.doc, 6)));
+  const moved = run(start, editorKeys.Tab!);
+  expect(indents(moved)).toEqual([null, true]);
+  expect(indents(run(moved, editorKeys['Shift-Tab']!))).toEqual([null, null]);
+  const back = run(moved, editorKeys.Backspace!);
+  expect(indents(back)).toEqual([null, null]);
+  expect(back.doc.childCount).toBe(2);
+  // Without one, it is the settings' indent that goes.
+  expect(indents(run(start, editorKeys['Shift-Tab']!))).toEqual([null, false]);
+  // In the middle of a line nothing happens, and the next paragraph starts as usual.
+  const middle = moved.apply(moved.tr.setSelection(TextSelection.create(moved.doc, 9)));
+  expect(indents(run(run(middle, editorKeys.Tab!), editorKeys.Enter!))).toEqual([null, true, null]);
 });

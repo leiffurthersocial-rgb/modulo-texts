@@ -203,6 +203,30 @@ function selectedLines(lines: string[], from: number, to: number): [number, numb
 
 const isBlank = (line: string) => !line.trim();
 
+/** The paragraphs of the page itself that are selected, or the one with the cursor. */
+function selectedParagraphs({ doc, selection: { from, to } }: EditorState): { node: Node; pos: number }[] {
+  const found: { node: Node; pos: number }[] = [];
+  doc.forEach((node, pos) => void (node.type === nodes.paragraph && pos < to && pos + node.nodeSize > from && found.push({ node, pos })));
+  return found;
+}
+const setIndent = (change: (now: boolean | null) => boolean | null): Command => (state, dispatch) => {
+  const changed = selectedParagraphs(state).map(({ node, pos }) => ({ pos, was: node.attrs.indent as boolean | null, indent: change(node.attrs.indent as boolean | null) })).filter(({ was, indent }) => was !== indent);
+  if (!changed.length) return false;
+  const tr = state.tr;
+  for (const { pos, indent } of changed) tr.setNodeAttribute(pos, 'indent', indent);
+  dispatch?.(tr.scrollIntoView());
+  return true;
+};
+const atStart = ({ selection: { empty, $from } }: EditorState) => empty && $from.parentOffset === 0;
+/** Tab at the start of a paragraph, as in Word. */
+export const indentFirstLine: Command = (state, dispatch) => (atStart(state) || !state.selection.empty) && setIndent(() => true)(state, dispatch);
+/** Shift+Tab takes an indent away, be it typed or from the settings. */
+export const outdentFirstLine: Command = setIndent((now) => (now ? null : false));
+/** Backspace first takes the indent away, and only then joins the paragraph to the one before. */
+export const backspaceOverIndent: Command = (state, dispatch) => atStart(state) && state.selection.$from.parent.attrs.indent === true && setIndent(() => null)(state, dispatch);
+export const isIndented = (state: EditorState): boolean => selectedParagraphs(state).some(({ node }) => node.attrs.indent === true);
+export const toggleIndent: Command = (state, dispatch) => setIndent(() => (isIndented(state) ? null : true))(state, dispatch);
+
 /** Takes the selected lines out of their code boxes, as paragraphs. What isn't selected stays code. */
 const takeLinesOut: Command = (state, dispatch) => {
   const { tr, selection } = state;

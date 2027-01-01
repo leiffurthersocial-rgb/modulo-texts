@@ -26,6 +26,8 @@
 
 /* Body text: an indent or a gap, depending on the template */
 .sheet-text > p + p { text-indent: var(--indent); margin-top: calc(var(--paragraph-gap) * 1em); }
+.sheet-text.sheet-text > p[data-indent='true'] { text-indent: 1.3em; }
+.sheet-text.sheet-text > p[data-indent='false'] { text-indent: 0; }
 .sheet-text :is(li, blockquote) > p + p { margin-top: 0.4em; }
 
 .sheet-text > * + :is(ul, ol, blockquote, pre, figure, .math-block, .toc, [data-bibliography]) { margin-top: calc(var(--block-gap) * 1em); }

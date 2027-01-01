@@ -47,7 +47,14 @@ const listStart = (value: string | null) => {
 const nodes: Record<string, NodeSpec> = {
   doc: { content: 'title? subtitle? authors? affiliation? abstract? block+' },
 
-  paragraph: { content: 'inline*', group: 'block', parseDOM: [{ tag: 'p' }], toDOM: () => ['p', 0] },
+  paragraph: {
+    content: 'inline*',
+    group: 'block',
+    /** Whether the first line starts further in. Null leaves it to the document's settings. */
+    attrs: { indent: { default: null, validate: 'boolean|null' } },
+    parseDOM: [{ tag: 'p', getAttrs: (dom) => ({ indent: ({ true: true, false: false } as Record<string, boolean>)[dom.getAttribute('data-indent') ?? ''] ?? null }) }],
+    toDOM: ({ attrs }) => ['p', { 'data-indent': attrs.indent === null ? null : String(attrs.indent) }, 0],
+  },
 
   title: frontLine('title', 'h1'),
   subtitle: frontLine('subtitle'),

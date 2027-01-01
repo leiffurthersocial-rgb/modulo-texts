@@ -314,7 +314,11 @@ export function toTypst(
     // Empty lines are kept between blocks, as the writer sees them on the page. Before the first and after the last they mean nothing.
     if (isEmpty(node)) parts.push(index > firstText && index < last ? '#blank-line' : '');
     else if (node.type.name === 'page_break' && [index - 1, index + 1].some((i) => children[i]?.type.name === 'page_break')) parts.push('#pagebreak()');
-    else parts.push(block(node, offset));
+    else {
+      const made = block(node, offset);
+      const { indent } = node.attrs as { indent?: boolean | null };
+      parts.push(typeof indent === 'boolean' && made ? `#first-line(${indent}, [${made}])` : made);
+    }
   });
 
   const heading = head.filter(Boolean).join('\n\n');

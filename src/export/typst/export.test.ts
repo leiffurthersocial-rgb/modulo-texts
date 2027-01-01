@@ -32,7 +32,8 @@ async function open(data: Uint8Array) {
     const page = await pdf.getPage(i);
     const { items } = await page.getTextContent();
     const text = items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')).join('');
-    pages.push({ text, view: page.view, links: (await page.getAnnotations()).filter((a) => a.subtype === 'Link') });
+    const at = new Map(items.flatMap((item) => ('str' in item ? [[item.str, Number(item.transform[4])] as const] : [])));
+    pages.push({ text, at, view: page.view, links: (await page.getAnnotations()).filter((a) => a.subtype === 'Link') });
   }
   return { pages, text: pages.map((x) => x.text).join('\n'), outline: (await pdf.getOutline()) ?? [], meta: await pdf.getMetadata() };
 }
@@ -456,4 +457,15 @@ describe('ready-made looks', () => {
     expect(items.find((item) => item.text === 'Ada Example')!.page).toBe(1);
     expect(items.find((item) => item.text.includes('Start'))!.page).toBe(2);
   });
+});
+
+test('a first line starts where the writer put it', async () => {
+  const moved = (indent: boolean | null, text: string) => n('paragraph', { indent }, text);
+  const starts = async (settings: Partial<DocumentSettings>) => {
+    const { pages } = await exported(doc(moved(null, 'Alpha'), moved(null, 'Beta'), moved(true, 'Gamma'), moved(false, 'Delta'), moved(null, 'Omega')), settings);
+    const { at } = pages[0]!;
+    return ['Beta', 'Gamma', 'Delta', 'Omega'].map((word) => at.get(word)! - at.get('Alpha')! > 5);
+  };
+  expect(await starts({ paragraphs: 'gap' })).toEqual([false, true, false, false]);
+  expect(await starts({ paragraphs: 'indent' })).toEqual([true, true, false, true]);
 });

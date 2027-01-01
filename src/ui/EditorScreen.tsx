@@ -315,9 +315,16 @@ function MarginMark({ editor, frame, host }: { editor: ModuloEditor; frame: Reac
   const start = $from.depth ? $from.start() : null;
 
   useLayoutEffect(() => {
-    if (start === null || !frame.current) return setTop(null);
-    const line = emptyLine(editor.view)?.getBoundingClientRect() ?? editor.view.coordsAtPos(start);
-    setTop((line.top + line.bottom) / 2 - frame.current.getBoundingClientRect().top);
+    if (start === null || !frame.current) return void setTop(null);
+    const measure = () => {
+      if (editor.view.isDestroyed || !frame.current || editor.view.state !== state) return;
+      const line = emptyLine(editor.view)?.getBoundingClientRect() ?? editor.view.coordsAtPos(start);
+      setTop((line.top + line.bottom) / 2 - frame.current.getBoundingClientRect().top);
+    };
+    measure();
+    // The block that was left takes its estimated height until it has been drawn again, which moves everything below it.
+    let next = requestAnimationFrame(() => (next = requestAnimationFrame(measure)));
+    return () => cancelAnimationFrame(next);
   }, [editor, state, start, frame, resized]);
 
   if (top === null || !style || style === 'caption') return null;

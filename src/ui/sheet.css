@@ -69,7 +69,7 @@
 .math-block > .math-content { display: block; overflow-x: auto; overflow-y: hidden; }
 .math-block .katex-display { margin: 0; }
 /* The document counts its equations itself. */
-.math-block .eqn-num, .math-block[data-number] .tag { display: none; }
+.math-block .katex-tag:has(.eqn-num), .math-block[data-number] .katex-tag { display: none; }
 .math-block[data-number]::after { content: attr(data-number); position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 .sheet-text :is(.math-inline, .math-block):is(:hover, .ProseMirror-selectednode) { background: #e6efe8; outline: none; }
 .is-empty > .math-content { color: var(--faint); font-style: italic; }
@@ -85,15 +85,15 @@
 .sheet-text figure[data-table] figcaption { margin-bottom: 0.6em; }
 .tableWrapper { overflow-x: auto; }
 .sheet-text table { width: auto; min-width: 50%; margin: 0 auto; border-collapse: collapse; border-block: 0.09em solid #1a1d1a; table-layout: auto; text-align: left; }
-.sheet-text :is(td, th) { padding: 0.3em 0.7em; vertical-align: top; min-width: 3em; border: 0; border-inline: 1px dotted transparent; position: relative; }
-.sheet-text figure[data-table]:is(:hover, :focus-within) :is(td, th) { border-inline-color: #c4cdbf; }
+.sheet-text :is(td, th) { padding: 0.3em 0.7em; vertical-align: top; min-width: 5em; border: 0; position: relative; }
+.sheet-text figure[data-table]:is(:hover, .is-current) :is(td, th) { box-shadow: 0 0 0 0.5px #b4beb0; }
 .sheet-text tr:has(> th) { border-bottom: 0.05em solid #1a1d1a; }
 .sheet-text th { font-weight: 700; }
 .sheet-text .selectedCell::after { background: rgb(31 92 63 / 0.16); }
 
 /* References, footnotes, contents, page breaks */
 [data-ref]::after, [data-cite]::after { content: attr(data-text); }
-[data-ref], [data-cite] { border-radius: 2px; color: #1f5c3f; }
+[data-ref], [data-cite] { border-radius: 2px; color: #1f5c3f; overflow-wrap: normal; }
 :is([data-ref], [data-cite]).is-missing { color: #98301f; text-decoration: underline wavy; }
 .sheet-text :is([data-ref], [data-cite]).ProseMirror-selectednode { background: #d3e2d6; outline: none; }
 .footnote { position: relative; cursor: pointer; text-indent: 0; }
@@ -102,7 +102,7 @@
 .footnote-panel { position: absolute; top: 1.6em; z-index: 12; width: min(24rem, 80vw); padding: 0.6rem 0.8rem; border: 1px solid #c4cdbf; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgb(20 35 25 / 0.2); font-size: 0.94rem; line-height: 1.5; font-weight: 400; font-style: normal; text-align: left; cursor: text; white-space: normal; }
 .footnote-panel .ProseMirror { min-height: 1.5em; outline: none; white-space: pre-wrap; }
 .footnote-panel .ProseMirror::before { content: none; }
-.footnote-panel .ProseMirror[data-placeholder]::after { position: absolute; top: 0.6rem; }
+.footnote-panel .ProseMirror[data-placeholder]::after { position: absolute; inset: 0 auto auto 0; }
 .toc { cursor: default; }
 .toc-title { font-weight: 700; margin-bottom: 0.4em !important; }
 .toc p { cursor: pointer; }
@@ -124,6 +124,7 @@
 .sheet-text .bibliography-title { font-size: calc(var(--unit) * var(--h1-size)); font-weight: 700; margin: 1em 0 0.5em; }
 .sheet-text .source { margin: 0 0 0.45em; padding-left: 1.5em; text-indent: -1.5em; font-size: 0.93em; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
 .sheet-text .source.is-numbered { display: flex; gap: 0.6em; padding: 0; text-indent: 0; }
+.sheet-text .source.is-numbered > :first-child { flex: none; }
 .sheet-text .bibliography.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 6px; }
 /* Skipped blocks clip what sticks out of them, which would cut off an open footnote. */
 .sheet-text > :has(.footnote-panel) { content-visibility: visible; }

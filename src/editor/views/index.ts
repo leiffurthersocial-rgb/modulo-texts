@@ -79,6 +79,13 @@ const figureView = (images: ImageSource, onPictureWanted: () => void): NodeViewC
     const url = await images(asset);
     if (asset !== node.attrs.asset) return;
     if (url) image.src = url;
+    // A new picture takes its room only now, and would push the caption with the cursor off the screen.
+    image.addEventListener('load', () => {
+      const pos = getPos();
+      if (pos === undefined || view.isDestroyed || !view.hasFocus()) return;
+      const { from, to } = view.state.selection;
+      if (from >= pos && to <= pos + node.nodeSize) view.dispatch(view.state.tr.scrollIntoView());
+    }, { once: true });
     frame.replaceChildren(url ? image : Object.assign(document.createElement('button'), { type: 'button', className: 'image-missing', textContent: asset ? 'Picture not found. Choose it again' : 'Add the picture' }));
   };
   void draw(true);

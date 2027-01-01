@@ -114,3 +114,15 @@ describe('what other programs write', () => {
     expect((performance.now() - start) / 5).toBeLessThan(25);
   });
 });
+
+describe('details of a source', () => {
+  const line = (bibtex: string, language: 'en-GB' | 'de-DE' | 'fr' = 'en-GB') =>
+    formatEntry([...parseBibtex(bibtex).entries.values()][0]!, 'numeric', language).map(({ text }) => text).join('');
+  test.each([['2', 'en-GB', '2nd ed.'], ['Third', 'en-GB', '3rd ed.'], ['11', 'en-GB', '11th ed.'], ['2nd', 'de-DE', '2. Aufl.'], ['1', 'fr', '1re éd.'], ['Revised', 'en-GB', 'Revised ed.']] as const)('edition %s in %s', (edition, language, expected) => {
+    expect(line(`@book{a, title={T}, author={A B}, year=2000, edition={${edition}}}`, language)).toContain(expected);
+  });
+  test('a journal is named without its publisher, a book with it', () => {
+    expect(line('@article{a, title={T}, author={A B}, year=2000, journal={J}, publisher={Wiley}}')).not.toContain('Wiley');
+    expect(line('@book{a, title={T}, author={A B}, year=2000, publisher={Wiley}}')).toContain('Wiley');
+  });
+});

@@ -39,8 +39,10 @@ const withSpaces = (code: string) => code.split('\n').map((line) => line.split('
 const unbroken = (word: string): string[] =>
   word.length <= 24 ? [word].filter(Boolean) : (word.match(/[^/\\.,;:_?&=%+@#-]*[/\\.,;:_?&=%+@#-]?/g) ?? []).filter(Boolean).map((part) => (part.length <= 24 || (part.length <= 40 && /^\p{L}+$/u.test(part)) ? part : part.slice(0, 12)));
 
+/** "m/s" stays on one line. "kinetic/potential" may be divided. */
+const UNIT = /(?<![\p{L}/])(\p{L}{1,3})\/(?=\p{L}{1,3}(?![\p{L}/]))/gu;
 /** Text in a paragraph. Typst would turn a tab into a plain space. */
-const words = (text: string) => text.split(/([\t√])/).map((part) => (part === '\t' ? '#h(2em)' : part === '√' ? '#root-sign' : part ? `#${str(part)}` : '')).join('');
+const words = (text: string) => text.replace(UNIT, '$1/\u2060').split(/([\t√])/).map((part) => (part === '\t' ? '#h(2em)' : part === '√' ? '#root-sign' : part ? `#${str(part)}` : '')).join('');
 
 const WRAP: Record<string, (content: string, mark: Mark) => string> = {
   link: (content, mark) => `#link(${str(String(mark.attrs.href))})[${content}]`,
@@ -196,7 +198,9 @@ export function toTypst(
     const columns = rows[0]!.children.reduce((sum, cell) => sum + Number(cell.attrs.colspan), 0);
     const isHeader = (row: Node) => row.childCount > 0 && row.children.every((cell) => cell.type.name === 'table_header');
     const firstRow = rows.findIndex((row) => !isHeader(row));
-    const header = Math.max(firstRow, 0);
+    // A header cell that reaches into the next row takes that row with it.
+    let header = Math.max(firstRow, 0);
+    for (let y = 0; y < header; y++) rows[y]!.forEach((cell) => void (header = Math.max(header, Math.min(rows.length, y + Number(cell.attrs.rowspan)))));
     const taken: number[] = Array(columns).fill(0);
     const placed = rows.map((row, y) => {
       let x = 0;
@@ -280,14 +284,16 @@ export function toTypst(
   const front = (name: string) => children.find((node) => node.type.name === name);
   const readable = (node: Node | undefined) => (node ? textParts(node).map((part) => (part.math ? formulaText(part.text) : part.text)).join('').replace(/\s+/g, ' ').trim() : '');
   const title = readable(front('title'));
-  const authors = readable(front('authors'));
+  // Without the raised numbers that lead to the affiliations.
+  const names = front('authors')?.children.filter((node) => !isNote(node) && !node.marks.some((mark) => mark.type.name === 'superscript')).map((node) => (node.type.name === 'hard_break' ? ', ' : node.textContent)).join('') ?? '';
+  const authors = names.replace(/[\u00b9\u00b2\u00b3\u2070-\u2079*†‡]/g, '').split(/\s*[,;]\s*(?:(?:and|und|et)\s+)?|\s+(?:and|und|et|&)\s+/).map((name) => name.replace(/\s+/g, ' ').trim()).filter(Boolean);
   /** The title word by word, so that it can be shortened at the top of the pages. */
   const headerPieces = (node: Node): string[] =>
     node.isText ? (node.text!.match(/\s*\S+\s*/g) ?? [node.text!]).map((word) => marked([node.type.schema.text(word, node.marks)], 0)) : isNote(node) ? [] : node.type.name === 'hard_break' ? [words(' ')] : [marked([node], 0)];
   const [lang, region] = settings.language.split('-');
   const info = [
     `title: ${title ? str(title) : 'none'}`,
-    `authors: (${authors ? `${str(authors)},` : ''})`,
+    `authors: (${authors.map((name) => `${str(name)},`).join('')})`,
     `lang: ${str(lang!)}`,
     `region: ${region ? str(region) : 'none'}`,
     `header: ${settings.runningHeader && title ? `(${front('title')!.children.flatMap(headerPieces).map((piece) => `[${piece}],`).join('')})` : 'none'}`,

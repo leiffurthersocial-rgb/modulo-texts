@@ -59,10 +59,10 @@
   let has-lines = formulas.at(i).source.contains("\\ ")
   // An equation that is larger than the page is made smaller.
   layout(area => {
-    let free = area.width - if number != none { 2 * measure(number).width + 1em.to-absolute() } else { 0pt }
+    let free = area.width - if number != none { 2 * measure(number).width + 2.4em.to-absolute() } else { 0pt }
     let (width, height) = measure(math.equation(block: true, numbering: none, formula(i)))
     let size = calc.min(1, if width > free { free / width } else { 1 }, if not has-lines and height > area.height { 0.99 * area.height / height } else { 1 })
-    if size < 0.7 [#metadata("equation")<small>]
+    if size < 0.8 [#metadata("equation")<small>]
     set text(size: size * 1em)
     if has-lines and height * size > area.height / 2 {
       // Typst would repeat the number on every page.
@@ -312,6 +312,9 @@
   set columns(gutter: l.columnGapMm * 1mm)
   set par.line(numbering: n => text(size: em(0.7), fill: luma(110), str(n))) if l.lineNumbers
   set block(above: em(l.blockGap), below: em(l.blockGap))
+  // Fonts have raised figures, but no raised comma, and two sizes next to each other look like a mistake.
+  set super(typographic: false)
+  set sub(typographic: false)
 
   show heading: it => {
     let h = l.headings.at(calc.min(it.level, 3) - 1)

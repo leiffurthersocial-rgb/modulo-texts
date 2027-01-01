@@ -16,6 +16,15 @@ export interface Segment {
 interface Words { and: string; etAl: string; volume: string; issue: string; pages: string; page: string; edition: string; editors: string; in: string; noDate: string; thesis: string; masters: string }
 const english: Words = { and: 'and', etAl: 'et al.', volume: 'vol.', issue: 'no.', pages: 'pp.', page: 'p.', edition: 'ed.', editors: 'Ed.', in: 'in', noDate: 'n.d.', thesis: 'Ph.D. thesis', masters: 'Master’s thesis' };
 const german: Words = { and: 'und', etAl: 'et al.', volume: 'Bd.', issue: 'Nr.', pages: 'S.', page: 'S.', edition: 'Aufl.', editors: 'Hrsg.', in: 'in', noDate: 'o. J.', thesis: 'Dissertation', masters: 'Masterarbeit' };
+/** "2nd" from "2", "Second" and "2nd". */
+function edition(given: string, language: Language, words: Words): string {
+  const n = Number(/^\d+/.exec(given)?.[0] ?? ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'].indexOf(given.toLowerCase()) + 1);
+  if (!n || (/^\d/.test(given) && !/^\d+\s*(st|nd|rd|th|\.|e|ère|ème)?$/i.test(given))) return /\bed\b|Aufl|éd\b/i.test(given) ? given : `${given} ${words.edition}`;
+  if (language.startsWith('de')) return `${n}. ${words.edition}`;
+  if (language === 'fr') return `${n}${n === 1 ? 're' : 'e'} ${words.edition}`;
+  const ending = n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
+  return `${n}${ending} ${words.edition}`;
+}
 const WORDS: Record<Language, Words> = {
   'en-GB': english, 'en-US': english, 'de-DE': german, 'de-CH': german,
   fr: { and: 'et', etAl: 'et al.', volume: 'vol.', issue: 'nº', pages: 'p.', page: 'p.', edition: 'éd.', editors: 'dir.', in: 'dans', noDate: 's. d.', thesis: 'thèse de doctorat', masters: 'mémoire de master' },
@@ -119,10 +128,11 @@ function format(entry: Entry, style: CitationStyle, language: Language, suffix: 
     const issue = text('number') || text('issue');
     place.push([{ text: text('volume'), italic: true }, ...(issue ? [{ text: `(${issue})` }] : [])]);
   }
-  if (text('edition')) place.push([{ text: `${text('edition')} ${words.edition}` }]);
+  if (text('edition')) place.push([{ text: edition(text('edition'), language, words) }]);
   if (type === 'phdthesis' || (type === 'thesis' && !/master/i.test(f.type ?? ''))) place.push([{ text: words.thesis }]);
   if (type === 'mastersthesis' || (type === 'thesis' && /master/i.test(f.type ?? ''))) place.push([{ text: words.masters }]);
-  const publisher = text('publisher') || text('school') || text('institution') || text('organization') || text('howpublished').replace(/^https?:\S+$/i, '');
+  // A journal is found without the company behind it, which DOI services always name.
+  const publisher = (type === 'article' && container ? '' : text('publisher')) || text('school') || text('institution') || text('organization') || text('howpublished').replace(/^https?:\S+$/i, '');
   const town = text('address') || text('location');
   if (publisher) place.push([{ text: town && !publisher.includes(town) ? `${town}: ${publisher}` : publisher }]);
   const pages = text('pages').replace(/\s*[-–—]+\s*/g, '–');

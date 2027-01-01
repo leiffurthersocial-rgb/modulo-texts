@@ -64,3 +64,26 @@ test('an @ from the menu leaves no trace when nothing is chosen', async ({ page 
   await page.keyboard.press('Escape');
   await expect(text(page).locator('> p').last()).toHaveText('See');
 });
+
+test('the view goes along with a new picture', async ({ page }) => {
+  await newPaper(page);
+  for (let i = 0; i < 12; i++) { await page.keyboard.type('A line'); await page.keyboard.press('Enter'); }
+  const bytes = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 800, height: 700 });
+    canvas.getContext('2d')!.fillRect(50, 50, 600, 500);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await insert(page, 'Figure');
+  await (await chooser).setFiles({ name: 'plot.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') });
+  await expect(page.locator('figure img')).toBeVisible();
+  await expect(page.locator('figcaption, figure [data-number]').last()).toBeInViewport();
+});
+
+test('equations of several lines have one number', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('$$ ');
+  await page.keyboard.type('\\begin{align} a &= b \\\\ c &= d \\end{align}');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.math-block .katex-tag')).toBeHidden();
+});

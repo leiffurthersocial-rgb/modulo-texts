@@ -6,7 +6,7 @@ import { NodeSelection, type Command } from 'prosemirror-state';
 import { addRowAfter, goToNextCell, isInTable } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { schema } from '../schema/schema';
-import { enterInFrontMatter, enterOverSelection, protectFromCode, setStyle, toggleList } from './commands';
+import { backspaceInEmptyCode, downLeavesCode, enterInFrontMatter, enterLeavesCode, enterOverSelection, leaveCode, protectFromCode, setStyle, toggleList } from './commands';
 import { exitCaption, insertFootnote, safeBackspace } from './insert';
 import { insertMath, openMath } from './mathField';
 
@@ -104,10 +104,11 @@ export const editorKeys: Record<string, Command> = {
   'Mod-z': always(chainCommands(undoInputRule, undo)),
   'Mod-Shift-z': always(redo),
   'Mod-y': always(redo),
-  'Mod-Enter': lineBreak,
+  'Mod-Enter': chainCommands(leaveCode, lineBreak),
+  ArrowDown: downLeavesCode,
   'Shift-Enter': lineBreak,
-  Enter: chainCommands(editSelectedMath, protectFromCode('back'), enterOverSelection, enterInFrontMatter, enterCodeFence, exitCaption, splitListItem(nodes.list_item!), baseKeymap.Enter!),
-  Backspace: chainCommands(undoInputRule, safeBackspace, protectFromCode('back'), baseKeymap.Backspace!),
+  Enter: chainCommands(editSelectedMath, protectFromCode('back'), enterOverSelection, enterInFrontMatter, enterCodeFence, enterLeavesCode, exitCaption, splitListItem(nodes.list_item!), baseKeymap.Enter!),
+  Backspace: chainCommands(undoInputRule, backspaceInEmptyCode, safeBackspace, protectFromCode('back'), baseKeymap.Backspace!),
   'Mod-Backspace': chainCommands(protectFromCode('back'), baseKeymap['Mod-Backspace']!),
   Delete: chainCommands(protectFromCode('forward'), baseKeymap.Delete!),
   Tab: chainCommands(tabInTable, sinkListItem(nodes.list_item!), indentCode, () => true),

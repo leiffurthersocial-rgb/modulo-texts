@@ -78,6 +78,8 @@ export function activeList(state: EditorState): ListType | null {
   return null;
 }
 
+const sizeOf = (list: readonly Node[]) => list.reduce((sum, node) => sum + node.nodeSize, 0);
+
 /** Replaces the document's top-level elements, touching only the part that differs. */
 function replaceChildren(tr: Transaction, children: Node[]): void {
   const old = tr.doc.children;
@@ -85,8 +87,7 @@ function replaceChildren(tr: Transaction, children: Node[]): void {
   while (start < old.length && start < children.length && old[start] === children[start]) start++;
   let end = 0;
   while (end < old.length - start && end < children.length - start && old.at(-1 - end) === children.at(-1 - end)) end++;
-  const size = (list: readonly Node[]) => list.reduce((sum, node) => sum + node.nodeSize, 0);
-  tr.replaceWith(size(old.slice(0, start)), tr.doc.content.size - size(end ? old.slice(-end) : []), children.slice(start, children.length - end));
+  tr.replaceWith(sizeOf(old.slice(0, start)), tr.doc.content.size - sizeOf(end ? old.slice(-end) : []), children.slice(start, children.length - end));
 }
 
 /** Puts the cursor into `target`, at the same distance from the end of its text as before. */
@@ -185,6 +186,79 @@ const leaveContainers: Command = (state, dispatch) => {
   return false;
 };
 
+/** The lines of a code box that are selected, as the first and the one after the last. */
+function selectedLines(lines: string[], from: number, to: number): [number, number] {
+  const touched: number[] = [];
+  let at = 0;
+  lines.forEach((line, i) => {
+    const end = at + line.length;
+    // A line counts once something in it is selected, not where a selection only ends at its edge.
+    if (from === to ? at <= from && from <= end : (at < to || i === 0) && (end > from || i === lines.length - 1)) touched.push(i);
+    at = end + 1;
+  });
+  // Only a line break is selected.
+  if (!touched.length) touched.push(lines.join('\n').slice(0, from).split('\n').length - 1);
+  return [touched[0]!, touched.at(-1)! + 1];
+}
+
+const isBlank = (line: string) => !line.trim();
+
+/** Takes the selected lines out of their code boxes, as paragraphs. What isn't selected stays code. */
+const takeLinesOut: Command = (state, dispatch) => {
+  const { tr, selection } = state;
+  let { anchor, head } = selection;
+  const boxes: [Node, number][] = [];
+  state.doc.nodesBetween(selection.from, selection.to, (node, pos) => void (node.type === nodes.code_block && boxes.push([node, pos])));
+  // From the last to the first, so that the places of the others stay right.
+  for (const [box, pos] of boxes.reverse()) {
+    const lines = box.textContent.split('\n');
+    const start = pos + 1;
+    const inside = (place: number) => place >= start && place <= start + box.content.size;
+    const [first, end] = selectedLines(lines, Math.max(selection.from - start, 0), Math.min(selection.to - start, box.content.size));
+    const code = (part: string[]) => (part.length ? [box.copy(Fragment.from(schema.text(part.join('\n'))))] : []);
+    // Empty lines next to the cut go.
+    const before = code(lines.slice(0, lines.slice(0, first).findLastIndex((line) => !isBlank(line)) + 1));
+    const next = lines.slice(end).findIndex((line) => !isBlank(line));
+    const after = code(next < 0 ? [] : lines.slice(end + next));
+    const written = lines.flatMap((line, i) => (i < first || i >= end || isBlank(line) ? [] : [i]));
+    const kept = written.length ? written : [first];
+    const paragraphs = kept.map((i) => nodes.paragraph!.create(null, lines[i] ? schema.text(lines[i]) : null));
+    const place = (old: number) => {
+      const offsetIn = old - start;
+      let line = 0;
+      let lineStart = 0;
+      while (line < lines.length - 1 && offsetIn > lineStart + lines[line]!.length) lineStart += lines[line++]!.length + 1;
+      const following = kept.findIndex((i) => i >= line);
+      const index = following < 0 ? kept.length - 1 : following;
+      const offset = kept[index] === line ? offsetIn - lineStart : following < 0 ? paragraphs[index]!.content.size : 0;
+      return pos + sizeOf([...before, ...paragraphs.slice(0, index)]) + 1 + offset;
+    };
+    const all = [...before, ...paragraphs, ...after];
+    const grown = sizeOf(all) - box.nodeSize;
+    tr.replaceWith(pos, pos + box.nodeSize, all);
+    const moved = (old: number) => (inside(old) ? place(old) : old > pos ? old + grown : old);
+    [anchor, head] = [moved(anchor), moved(head)];
+  }
+  if (boxes.length) tr.setSelection(TextSelection.between(tr.doc.resolve(anchor), tr.doc.resolve(head)));
+  dispatch?.(tr);
+  return true;
+};
+
+/** Code boxes that were selected together become a single one. */
+const joinCode: Command = (state, dispatch) => {
+  const { tr } = state;
+  const { from, to } = state.selection;
+  const edges: number[] = [];
+  state.doc.forEach((node, offset, index) => {
+    const before = index ? state.doc.child(index - 1) : null;
+    if (offset <= from || offset >= to || node.type !== nodes.code_block || before?.type !== nodes.code_block) return;
+    if (!node.attrs.language || node.attrs.language === before.attrs.language) edges.push(offset);
+  });
+  for (const edge of edges.reverse()) tr.insertText('\n', edge - 1).join(edge + 1);
+  dispatch?.(tr);
+  return true;
+};
+
 /** Changes every selected line of text. Equations, figures and tables in between stay as they are. */
 const setBlock = (name: 'paragraph' | 'heading' | 'code_block', level?: number): Command => (state, dispatch) => {
   const type = nodes[name]!;
@@ -258,21 +332,27 @@ const toFrontMatter = (name: (typeof FRONT_MATTER)[number]): Command => (state, 
 };
 
 export function setStyle(style: Style): Command {
-  const plain = [leaveFrontMatter, leaveContainers];
+  const plain = [takeLinesOut, leaveFrontMatter, leaveContainers];
   const commands: Record<Style, Command[]> = {
     body: [...plain, setBlock('paragraph')],
     heading1: [...plain, setBlock('heading', 1)],
     heading2: [...plain, setBlock('heading', 2)],
     heading3: [...plain, setBlock('heading', 3)],
     quote: [...plain, setBlock('paragraph'), wrapIn(nodes.quote!)],
-    code: [...plain, sourceForCode, setBlock('code_block')],
-    title: [leaveContainers, toFrontMatter('title')],
-    subtitle: [leaveContainers, toFrontMatter('subtitle')],
-    authors: [leaveContainers, toFrontMatter('authors')],
-    affiliation: [leaveContainers, toFrontMatter('affiliation')],
-    abstract: [leaveContainers, toFrontMatter('abstract')],
+    code: [leaveFrontMatter, leaveContainers, sourceForCode, setBlock('code_block'), joinCode],
+    title: [takeLinesOut, leaveContainers, toFrontMatter('title')],
+    subtitle: [takeLinesOut, leaveContainers, toFrontMatter('subtitle')],
+    authors: [takeLinesOut, leaveContainers, toFrontMatter('authors')],
+    affiliation: [takeLinesOut, leaveContainers, toFrontMatter('affiliation')],
+    abstract: [takeLinesOut, leaveContainers, toFrontMatter('abstract')],
   };
-  return (state, dispatch) => (state.doc.type !== nodes.doc || isAll(state, style) ? false : sequence(selectText, ...commands[style])(state, dispatch));
+  return (state, dispatch) => {
+    if (state.doc.type !== nodes.doc || isAll(state, style)) return false;
+    const { $from, $to } = state.selection;
+    // Code in a list item becomes text of the same item.
+    const inList = style === 'body' && $from.parent.type === nodes.code_block && $from.sameParent($to) && $from.depth > 1;
+    return sequence(selectText, ...(inList ? [takeLinesOut] : commands[style]))(state, dispatch);
+  };
 }
 
 /** Some library commands say they apply and then do nothing. This finds out by trying. */
@@ -296,7 +376,7 @@ export function toggleList(type: ListType): Command {
       return true;
     }
     if ($from.depth && isFront($from.node(1))) return false;
-    return sequence(selectText, leaveContainers, setBlock('paragraph'), wrapInList(nodes[type]!))(state, dispatch);
+    return sequence(selectText, takeLinesOut, leaveContainers, setBlock('paragraph'), wrapInList(nodes[type]!))(state, dispatch);
   };
 }
 
@@ -327,6 +407,48 @@ export const enterInFrontMatter: Command = (state, dispatch) => {
 };
 
 const isCode = ($pos: ResolvedPos) => $pos.parent.type === nodes.code_block;
+
+/** Goes on below a code box: on the empty line that is there, or on a new one. */
+export const leaveCode: Command = (state, dispatch) => {
+  const { $from, $to } = state.selection;
+  if (!isCode($from) || !$from.sameParent($to)) return false;
+  if (!dispatch) return true;
+  const { tr } = state;
+  const after = $from.after();
+  const next = tr.doc.resolve(after).nodeAfter;
+  if (!next || next.type !== nodes.paragraph || next.childCount) tr.insert(after, nodes.paragraph!.create());
+  dispatch(closeHistory(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView()));
+  return true;
+};
+
+/** Return on a second empty line at the end of a box. A single empty line is common in code. */
+export const enterLeavesCode: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  const blank = /(?:^|\n)[ \t]*\n[ \t]*$/.exec($from.parent.textContent)?.[0];
+  if (!empty || !isCode($from) || $from.parentOffset < $from.parent.content.size || !blank) return false;
+  if (!dispatch) return true;
+  const shorter = state.apply(state.tr.delete($from.pos - blank.length, $from.pos));
+  const tr = state.tr.delete($from.pos - blank.length, $from.pos);
+  leaveCode(shorter, (step) => {
+    for (const s of step.steps) tr.step(s);
+    dispatch(closeHistory(tr.setSelection(Selection.fromJSON(tr.doc, step.selection.toJSON())).scrollIntoView()));
+  });
+  return true;
+};
+
+/** Arrow down at the very end of the document, where there is no line to go to yet. */
+export const downLeavesCode: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  if (!empty || !isCode($from) || $from.depth !== 1 || $from.index(0) < state.doc.childCount - 1) return false;
+  return $from.parent.textBetween($from.parentOffset, $from.parent.content.size).includes('\n') ? false : leaveCode(state, dispatch);
+};
+
+export const backspaceInEmptyCode: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  if (!empty || !isCode($from) || $from.parent.childCount) return false;
+  dispatch?.(state.tr.setBlockType($from.pos, $from.pos, nodes.paragraph!).scrollIntoView());
+  return true;
+};
 const hasObjects = (node: Node) => node.children.some((child) => !child.isText);
 
 /**

@@ -6,7 +6,7 @@ import { CellSelection } from 'prosemirror-tables';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import type { Language } from '../numbering/terms';
 import { schema } from '../schema/schema';
-import { STYLES, enterInFrontMatter, setStyle, toggleList, type ListType, type Style } from './commands';
+import { STYLES, enterInFrontMatter, setStyle, toggleList, type ListType, type Style, leaveCode } from './commands';
 import { uniqueIds } from './ids';
 import { editorKeys } from './keymap';
 import { typingRules } from './inputRules';
@@ -172,7 +172,8 @@ function contents(doc: Node, withMarks = false): string[] {
   const found: string[] = [];
   doc.descendants((node) => {
     const { name } = node.type;
-    if (node.isTextblock) found.push(blockText(node, withMarks));
+    // Line by line, as lines can leave a code box and paragraphs can share one.
+    if (node.isTextblock) found.push(...node.children.map((child) => inlineText(child, withMarks)).join('').split(/(?:<[^>]*>)?\n/));
     else if (['math_block', 'figure', 'toc', 'page_break', 'bibliography', 'table', 'table_cell', 'table_header'].includes(name)) {
       found.push(`[${name}:${JSON.stringify(node.attrs)}]`);
     }
@@ -190,14 +191,28 @@ function styles(doc: Node, from = 0, to = doc.content.size): { style: string; te
     if (!node.isTextblock) return true;
     const own = node.type.name === 'heading' ? `heading${node.attrs.level}` : node.type.name === 'code_block' ? 'code' : node.type.name;
     const style = own !== 'paragraph' ? own : parent!.type.name === 'quote' || parent!.type.name === 'abstract' ? parent!.type.name : 'body';
-    found.push({ style, text: blockText(node) });
+    const text = blockText(node);
+    if (style !== 'code') text.split('\n').forEach((line) => found.push({ style, text: line }));
+    else {
+      let at = pos + 1;
+      const lines = text.split('\n');
+      lines.forEach((line, i) => {
+        const end = at + line.length;
+        // Lines that the selection only touches stay in the box.
+        const touched = from === to ? at <= from && from <= end : (at < to || i === 0) && (end > from || i === lines.length - 1);
+        if (touched) found.push({ style, text: line });
+        at = end + 1;
+      });
+    }
     return pos < 0;
   });
   return found;
 }
 
-/** The text before the cursor in its block. */
-const beforeCursor = ({ $from }: Selection) => blockText($from.parent.copy($from.parent.content.cut(0, $from.parentOffset)));
+/** The text before the cursor in its line. */
+const beforeCursor = ({ $from }: Selection) => blockText($from.parent.copy($from.parent.content.cut(0, $from.parentOffset))).split('\n').at(-1)!;
+/** The line the cursor is in. */
+const cursorLine = (selection: Selection) => beforeCursor(selection) + blockText(selection.$from.parent.copy(selection.$from.parent.content.cut(selection.$from.parentOffset))).split('\n')[0]!;
 
 /** Every letter in the document, wherever it is stored, and every special element. */
 function letters(doc: Node): Map<string, number> {
@@ -302,8 +317,8 @@ function playRound(seed: number): void {
         const missed = styles(before.doc, from, to).filter(({ text }) => text && !reached.includes(text));
         if (missed.length) report('styled', `${result}\n  not reached: ${JSON.stringify(missed)}`);
       }
-      if (empty && state.selection.$from.parent.isTextblock && blockText(before.selection.$from.parent) !== '') {
-        if (beforeCursor(before.selection) !== beforeCursor(state.selection) || blockText(before.selection.$from.parent) !== blockText(state.selection.$from.parent)) {
+      if (empty && state.selection.$from.parent.isTextblock && cursorLine(before.selection) !== '') {
+        if (beforeCursor(before.selection) !== beforeCursor(state.selection) || cursorLine(before.selection) !== cursorLine(state.selection)) {
           report('cursor', `${result}\n  cursor at ${state.selection.from}`);
         }
       }
@@ -340,7 +355,7 @@ function playRound(seed: number): void {
         log.push(`${where} insertText ${text}\n    in ${before.doc}`);
         state = state.apply(state.tr.insertText(text));
       } else if (kind === 11) plainCommand(enterInFrontMatter, 'enterInFrontMatter');
-      else if (kind === 12) plainCommand(editorKeys.Enter!, 'Enter');
+      else if (kind === 12) plainCommand(r.chance(0.7) ? editorKeys.Enter! : leaveCode, 'Enter or leaveCode');
       else if (kind === 13) plainCommand(r.pick([liftEmptyBlock, joinBackward]), 'liftEmptyBlock or joinBackward');
       else if (kind === 14) plainCommand(deleteSelection, 'deleteSelection');
       else if (r.chance(0.6)) plainCommand(undo, 'undo');

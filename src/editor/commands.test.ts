@@ -1,6 +1,7 @@
+import { EditorState, TextSelection } from 'prosemirror-state';
 import { expect, test } from 'vitest';
 import { doc, h, math, n, p } from '../schema/build';
-import { activeStyle, enterInFrontMatter, setStyle, toggleList } from './commands';
+import { activeStyle, backspaceInEmptyCode, enterInFrontMatter, enterLeavesCode, leaveCode, setStyle, toggleList } from './commands';
 import { run, stateAt } from './testing';
 
 const li = (...c: Parameters<typeof p>) => n('list_item', null, p(...c));
@@ -89,4 +90,59 @@ test('Return in the title goes to the next line of the document', () => {
   expect(s.selection.$from.index(0)).toBe(1);
   const split = run(stateAt(doc(n('title', null, 'ab'), p('x')), 'a'), enterInFrontMatter);
   expect(split.doc.eq(doc(n('title', null, 'a'), p('b'), p('x')))).toBe(true);
+});
+
+const code = (text?: string, language = '') => n('code_block', { language }, ...(text ? [text] : []));
+
+test('a style only takes the selected lines out of a code box', () => {
+  const box = doc(code('one\ntwo\nthree\nfour', 'r'), p('x'));
+  const s = run(stateAt(box, 'wo\nthr', [], true), setStyle('body'));
+  expect(s.doc.eq(doc(code('one', 'r'), p('two'), p('three'), code('four', 'r'), p('x')))).toBe(true);
+  expect(s.doc.textBetween(s.selection.from, s.selection.to, '|')).toBe('wo|thr');
+  expect(run(stateAt(box, 'thr'), setStyle('heading1')).doc.eq(doc(code('one\ntwo', 'r'), h(1, null, 'three'), code('four', 'r'), p('x')))).toBe(true);
+  expect(run(stateAt(box, 'one\ntwo', [], true), toggleList('bullet_list')).doc.eq(doc(n('bullet_list', null, li('one'), li('two')), code('three\nfour', 'r'), p('x')))).toBe(true);
+  expect(run(stateAt(box, 'one\ntwo\nthree\nfour', [], true), setStyle('quote')).doc.firstChild!.childCount).toBe(4);
+  expect(run(stateAt(box, 'one'), setStyle('title')).doc.eq(doc(n('title', null, 'one'), code('two\nthree\nfour', 'r'), p('x')))).toBe(true);
+});
+
+test('a line the selection only touches stays in the box', () => {
+  const s = run(stateAt(doc(code('one\ntwo\nthree')), 'two\n', [], true), setStyle('body'));
+  expect(s.doc.eq(doc(code('one'), p('two'), code('three')))).toBe(true);
+});
+
+test('choosing a style on the empty last line ends the box', () => {
+  const s = run(stateAt(doc(code('one\n\n')), 'one\n\n'), setStyle('body'));
+  expect(s.doc.eq(doc(code('one'), p()))).toBe(true);
+  expect(s.selection.$from.index(0)).toBe(1);
+});
+
+test('code in a list item leaves the box but not the list', () => {
+  const item = (...rest: Parameters<typeof doc>) => doc(n('bullet_list', null, n('list_item', null, p('a'), ...rest)));
+  expect(run(stateAt(item(code('b\nc')), 'c'), setStyle('body')).doc.eq(item(code('b'), p('c')))).toBe(true);
+});
+
+test('several paragraphs become one code box', () => {
+  const s = stateAt(doc(p('a'), p('b'), p('c')), 'a');
+  const all = s.apply(s.tr.setSelection(TextSelection.create(s.doc, 1, 8)));
+  expect(run(all, setStyle('code')).doc.eq(doc(code('a\nb\nc')))).toBe(true);
+  expect(run(run(all, setStyle('code')), setStyle('body')).doc.childCount).toBe(3);
+});
+
+test('Return on a second empty line leaves the box, one empty line doesn’t', () => {
+  expect(enterLeavesCode(stateAt(doc(code('one\n')), 'one\n'))).toBe(false);
+  const s = run(stateAt(doc(code('one\n\n'), p('x')), 'one\n\n'), enterLeavesCode);
+  expect(s.doc.eq(doc(code('one'), p(), p('x')))).toBe(true);
+  expect(s.selection.$from.index(0)).toBe(1);
+});
+
+test('leaving a box goes to the empty line below it, or makes one', () => {
+  const there = run(stateAt(doc(code('one'), p(), p('x')), 'on'), leaveCode);
+  expect([there.doc.childCount, there.selection.$from.index(0)]).toEqual([3, 1]);
+  const made = run(stateAt(doc(code('one'), p('x')), 'on'), leaveCode);
+  expect([made.doc.childCount, made.selection.$from.index(0)]).toEqual([3, 1]);
+});
+
+test('Backspace in an empty box turns it into text', () => {
+  const s = EditorState.create({ doc: doc(code()), selection: TextSelection.create(doc(code()), 1) });
+  expect(run(s, backspaceInEmptyCode).doc.eq(doc(p()))).toBe(true);
 });

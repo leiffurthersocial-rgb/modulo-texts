@@ -7,7 +7,7 @@ import { renderMath } from '../math/render';
 import { termsFor } from '../numbering/terms';
 import type { ModuloDocument } from '../schema/document';
 import { isSafeLink, schema } from '../schema/schema';
-import { DEFAULT_SETTINGS, FONTS, LANGUAGES, TEMPLATES, TEMPLATE_SETTINGS, normalizeSettings, type DocumentSettings } from '../schema/settings';
+import { DEFAULT_SETTINGS, FONTS, FORMATS, LANGUAGES, normalizeSettings, type Format, type DocumentSettings } from '../schema/settings';
 import { readHeader } from './header';
 
 /**
@@ -698,7 +698,7 @@ function prepared(text: string, note: (text: string) => void): string {
 }
 
 const HEADER = ['modulo', 'title', 'subtitle', 'authors', 'author', 'affiliation', 'affiliations', 'institution', 'abstract', 'lang'];
-const SETTINGS = ['template', 'font', 'language', 'paper', 'citationStyle', 'margins', 'fontSize', 'lineSpacing', 'numberHeadings', 'runningHeader', 'pageNumbers'];
+const SETTINGS = ['template', 'font', 'language', 'paper', 'citationStyle', 'margins', 'fontSize', 'lineSpacing', 'columns', 'lineNumbers', 'titlePage', 'justify', 'numberHeadings', 'runningHeader', 'pageNumbers'];
 const KNOWN = new Set([...HEADER, ...SETTINGS].map((name) => name.toLowerCase()));
 
 function settingsFrom(header: ReadonlyMap<string, string>, note: (text: string) => void): DocumentSettings {
@@ -709,8 +709,8 @@ function settingsFrom(header: ReadonlyMap<string, string>, note: (text: string) 
   };
   const exact = (options: Record<string, { name: string } | string>, value: string) =>
     Object.entries(options).find(([key, option]) => [key, typeof option === 'string' ? option : option.name].some((name) => name.toLowerCase() === value.toLowerCase()))?.[0];
-  const template = (exact(TEMPLATES, given('template')) ?? DEFAULT_SETTINGS.template) as DocumentSettings['template'];
-  const settings: Record<string, unknown> = { ...DEFAULT_SETTINGS, template, ...TEMPLATE_SETTINGS[template] };
+  const format = exact(FORMATS, given('template')) as Format | undefined;
+  const settings: Record<string, unknown> = { ...DEFAULT_SETTINGS, ...FORMATS[format ?? 'paper'].settings };
   const flag = (value: string) => (/^(true|yes|on)$/i.test(value) ? true : /^(false|no|off)$/i.test(value) ? false : undefined);
   const values: Record<string, unknown> = {
     font: exact(FONTS, given('font')),
@@ -720,13 +720,15 @@ function settingsFrom(header: ReadonlyMap<string, string>, note: (text: string) 
     margins: given('margins').toLowerCase() || undefined,
     fontSize: Number.parseFloat(given('fontSize')) || undefined,
     lineSpacing: Number.parseFloat(given('lineSpacing')) || undefined,
+    columns: { '1': 1, '2': 2 }[given('columns')],
+    lineNumbers: flag(given('lineNumbers')), titlePage: flag(given('titlePage')), justify: flag(given('justify')),
     numberHeadings: flag(given('numberHeadings')), runningHeader: flag(given('runningHeader')), pageNumbers: flag(given('pageNumbers')),
   };
   for (const [key, value] of Object.entries(values)) if (value !== undefined) settings[key] = value;
   const result = normalizeSettings(settings);
   for (const name of SETTINGS) {
     const value = given(name);
-    const isUsed = name === 'template' ? exact(TEMPLATES, value) : values[name] !== undefined && result[name as keyof DocumentSettings] === values[name];
+    const isUsed = name === 'template' ? format : values[name] !== undefined && result[name as keyof DocumentSettings] === values[name];
     if (value && !isUsed) note(`“${value}” isn’t a possible value of “${name}”. The usual one is used.`);
   }
   return result;

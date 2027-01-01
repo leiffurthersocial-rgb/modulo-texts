@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { doc, equation, figure, footnote, h, math, n, p, ref, t, table } from './build';
 import { ModuloDocumentError, documentTitle, emptyDocument, parseDocument, serializeDocument } from './document';
 import { schema } from './schema';
-import { DEFAULT_SETTINGS, normalizeSettings } from './settings';
+import { DEFAULT_SETTINGS, FORMATS, formatOf, normalizeSettings, type Format } from './settings';
 
 const everything = doc(
   n('title', null, 'On ', math('x^2')),
@@ -69,6 +69,19 @@ describe('saving and loading', () => {
   test('a file from a newer version says so', () => {
     const saved = { ...serializeDocument(emptyDocument()), schemaVersion: 99 };
     expect(() => parseDocument(saved)).toThrow(/newer version/);
+  });
+
+  test('older documents keep the look they had', () => {
+    expect(normalizeSettings({ template: 'report' })).toMatchObject({ justify: false, paragraphs: 'gap', columns: 1, lineNumbers: false });
+    expect(normalizeSettings({ template: 'paper' })).toMatchObject({ justify: true, paragraphs: 'indent' });
+  });
+
+  test('a ready-made look is recognised until something of it changes', () => {
+    for (const format of Object.keys(FORMATS) as Format[]) {
+      const settings = normalizeSettings({ ...DEFAULT_SETTINGS, ...FORMATS[format].settings, language: 'fr' });
+      expect(formatOf(settings)).toBe(format);
+      expect(formatOf({ ...settings, fontSize: 13 })).toBeNull();
+    }
   });
 
   test('bad settings fall back to sensible ones', () => {

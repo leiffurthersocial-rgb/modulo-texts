@@ -296,7 +296,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
   const source = [
     `% ${escape(plainText(body.firstChild!)).slice(0, 80)}`,
     '% Made with Modulo Texts. Works with pdfLaTeX, XeLaTeX and LuaLaTeX.',
-    `\\documentclass[${size}pt]{article}`,
+    `\\documentclass[${[`${size}pt`, ...(settings.columns === 2 ? ['twocolumn'] : []), ...(settings.titlePage ? ['titlepage'] : [])].join(',')}]{article}`,
     `\\usepackage[paperwidth=${layout.paper.widthMm}mm,paperheight=${layout.paper.heightMm}mm,hmargin=${layout.margin.xMm}mm,vmargin=${layout.margin.yMm}mm]{geometry}`,
     '\\usepackage{iftex}',
     '\\ifpdftex\n  \\usepackage[utf8]{inputenc}\n  \\usepackage[T1]{fontenc}\n  \\usepackage{lmodern}\n  \\usepackage{textcomp}\n\\fi',
@@ -307,6 +307,8 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
     ...used(/\\multirow\{/, 'multirow'),
     ...used(/\\b?cancel\{|\\xcancel\{/, 'cancel'),
     ...used(/\\bm\{/, 'bm'),
+    ...(settings.lineSpacing >= 1.5 ? [`\\usepackage{setspace}\n\\setstretch{${(settings.lineSpacing / 1.2).toFixed(2)}}`] : []),
+    ...(settings.lineNumbers ? ['\\usepackage{lineno}\n\\linenumbers'] : []),
     ...(layout.paragraph.gap ? ['\\usepackage{parskip}'] : []),
     '\\usepackage[hidelinks]{hyperref}',
     ...(settings.numberHeadings ? [] : ['\\setcounter{secnumdepth}{0}']),

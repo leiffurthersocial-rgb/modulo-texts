@@ -88,6 +88,8 @@ export function toTypst(
     // An equation's own number comes first, as references use it. \\tag is for equations without one.
     return display ? `#display-math(${formulas.get(key)}, ${number || made.tag === null ? numbered : `from-math(${str(made.tag)})`})` : `#inline-math(${formulas.get(key)})`;
   }
+  /** Collects the notes of a title that goes across both columns. */
+  let frontNotes: string[] | null = null;
   const linkTo = (id: string | undefined, content: string) => (id ? `#link(label(${str(id)}))[${content}]` : content);
   const segment = ({ text, italic, math, href }: Segment) => {
     const content = math ? formula(text, false) : italic ? `#emph[${words(text)}]` : words(text);
@@ -104,7 +106,7 @@ export function toTypst(
       case 'math_inline':
         return String(node.attrs.latex).trim() ? formula(String(node.attrs.latex), false) : '';
       case 'footnote':
-        return `#note[${inline(node)}]`;
+        return frontNotes && frontNotes.push(inline(node)) ? `#note-mark(${frontNotes.length})` : `#note[${inline(node)}]`;
       case 'citation':
         return linkTo(sourceIds.get(String(node.attrs.key)), words(citations.byNode.get(node)!));
       case 'cross_ref': {
@@ -154,6 +156,22 @@ export function toTypst(
     return nested ? `#nested(${call}(${items.join(', ')}))` : `#${call}(${items.join(', ')})`;
   }
 
+  /** Whether a figure or table needs the room of both columns. */
+  function isWide(node: Node): boolean {
+    if (layout.columns === 1) return false;
+    // Typst drops footnotes in what goes across both columns.
+    let hasNote = false;
+    node.descendants((part) => void (hasNote ||= isNote(part)));
+    if (hasNote) return false;
+    if (node.type.name === 'figure') return Number(node.attrs.width) >= 100;
+    const rows = node.child(1).children;
+    // Long ones stay in their column, where they can go on over a page break.
+    if (rows.length > 20) return false;
+    const widest: number[] = [];
+    for (const row of rows) row.forEach((cell, _offset, i) => (widest[i] = Math.max(widest[i] ?? 0, Math.min(28, plainText(cell).length))));
+    return widest.reduce((sum, width) => sum + width + 3, 0) * layout.fontSizePt * 0.17 > layout.textWidthMm;
+  }
+
   function image(node: Node): string {
     const asset = assets.get(String(node.attrs.asset));
     const extension = asset && EXTENSIONS[asset.type];
@@ -165,7 +183,7 @@ export function toTypst(
     const known = [...files].find(([, bytes]) => bytes === asset.bytes)?.[0];
     if (!known) files.set(path, asset.bytes);
     // A tall image is made narrower so that it fits on a page together with its caption.
-    const textWidth = layout.paper.widthMm - 2 * layout.margin.xMm;
+    const textWidth = isWide(node) ? layout.paper.widthMm - 2 * layout.margin.xMm : layout.textWidthMm;
     const maxHeight = (layout.paper.heightMm - 2 * layout.margin.yMm) * 0.82;
     const widest = asset.height > 0 ? ((maxHeight * asset.width) / asset.height / textWidth) * 100 : 100;
     const width = Math.min(Number(node.attrs.width), widest).toFixed(2);
@@ -245,7 +263,7 @@ export function toTypst(
         const content = isTable ? table(node.child(1)) : image(node);
         const number = numberAt.get(pos)!.number;
         const name = isTable ? terms.table : terms.figure;
-        return `#captioned(${str(isTable ? 'table' : 'image')}, ${str(name)}, ${str(number)}, [${inline(node.firstChild!)}], ${content})${label(node)}`;
+        return `#captioned(${str(isTable ? 'table' : 'image')}, ${str(name)}, ${str(number)}, [${inline(node.firstChild!)}], ${content}${isWide(node) ? ', wide: true' : ''})${label(node)}`;
       }
       case 'toc':
         return `#contents(${str(terms.contents)})`;
@@ -277,21 +295,30 @@ export function toTypst(
   ].join(', ');
 
   const isFront = (node: Node) => ['title', 'subtitle', 'authors', 'affiliation', 'abstract'].includes(node.type.name);
-  let frontOpen = children.some((node) => isFront(node) && node.textContent + node.childCount !== '0');
+  const head: string[] = [];
+  const notes: string[] = [];
+  const acrossColumns = layout.columns === 2 && !layout.titlePage;
+  let abstract = '';
   const parts: string[] = [];
   const isEmpty = (node: Node) => node.type.name === 'paragraph' && node.childCount === 0;
   const last = children.findLastIndex((node) => !isEmpty(node));
   const firstText = children.findIndex((node) => !isFront(node) && !isEmpty(node));
   body.forEach((node, offset, index) => {
-    if (frontOpen && !isFront(node)) {
-      parts.push(`#v(${layout.front.after * layout.fontSizePt}pt, weak: true)`);
-      frontOpen = false;
+    if (node.type.name === 'abstract') return void (abstract = block(node, offset));
+    if (isFront(node)) {
+      frontNotes = acrossColumns ? notes : null;
+      head.push(block(node, offset));
+      frontNotes = null;
+      return;
     }
     // Empty lines are kept between blocks, as the writer sees them on the page. Before the first and after the last they mean nothing.
     if (isEmpty(node)) parts.push(index > firstText && index < last ? '#blank-line' : '');
     else if (node.type.name === 'page_break' && [index - 1, index + 1].some((i) => children[i]?.type.name === 'page_break')) parts.push('#pagebreak()');
     else parts.push(block(node, offset));
   });
+
+  const heading = head.filter(Boolean).join('\n\n');
+  if (heading || abstract) parts.unshift(`#front-matter(${heading ? `[${heading}]` : 'none'}, ${abstract ? `[${abstract}]` : 'none'}${notes.length ? `, notes: (${notes.map((note) => `[${note}],`).join('')})` : ''})`);
 
   return {
     source: `#import "/template.typ": *\n#show: modulo.with((${info}))\n\n${parts.filter(Boolean).join('\n\n')}\n`,

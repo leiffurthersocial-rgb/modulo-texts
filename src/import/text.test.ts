@@ -195,8 +195,8 @@ describe('nothing is lost, however it is written', () => {
   test('header lines that are not indented, or not known', () => {
     expect(words('---\nmodulo: 1\nabstract: |\nWe show\nthis.\n---\nx')).toBe('abstract(paragraph: We show this.)\nparagraph: x');
     expect(words('---\nmodulo: 1\nabstract: We show\nthis.\ntitle: T\n---\nx')).toBe('title: T\nabstract(paragraph: We show this.)\nparagraph: x');
-    expect(notes('---\nmodulo: 1\nkeywords: a, b\ntemplate: thesis\nlanguage: es\n---\nx')).toEqual([
-      '“keywords” in the header has no place in the document and was left out: a, b', '“thesis” isn’t a possible value of “template”. The usual one is used.', '“es” isn’t a possible value of “language”. The usual one is used.',
+    expect(notes('---\nmodulo: 1\nkeywords: a, b\ntemplate: booklet\nlanguage: es\n---\nx')).toEqual([
+      '“keywords” in the header has no place in the document and was left out: a, b', '“booklet” isn’t a possible value of “template”. The usual one is used.', '“es” isn’t a possible value of “language”. The usual one is used.',
     ]);
   });
   test('a header without its end', () => {

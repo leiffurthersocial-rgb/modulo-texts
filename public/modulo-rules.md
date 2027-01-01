@@ -65,11 +65,12 @@ Only `modulo: 1` is required. Leave out what you don't need.
 |------|--------|
 | `title`, `subtitle`, `authors`, `affiliation` | One line each. Formulas and *italics* are allowed |
 | `abstract` | One paragraph in the same line. For more, write a vertical bar behind the colon and then indented lines, as in the example. An empty line starts a new paragraph. Only text and formulas in the text, no tables or pictures |
-| `template` | `paper` (default, for articles) or `report` (airier, for longer texts) |
+| `template` | `paper` (default, for articles), `journal` (two columns), `manuscript` (double spacing and line numbers, for reviewers), `report` (airier, for longer texts) or `thesis` (with a title page) |
 | `language` | `en-GB` (default), `en-US`, `de-CH`, `de-DE`, `fr`, `it`. It decides words such as “Figure” and the hyphenation |
 | `paper` | `a4` (default) or `us-letter` |
 | `citationStyle` | `numeric` (default, [1]) or `author-year` |
 | `numberHeadings` | `true` (default) or `false` |
+| `columns`, `lineNumbers`, `titlePage`, `justify` | `1` or `2`; the others `true` or `false`. The template sets them. Only if the writer asks for something else |
 | `font` | `libertinus`, `stix`, `source-serif`, `source-sans`. Only if the writer asks for one |
 | `fontSize`, `lineSpacing`, `margins` | 9 to 14; 1 to 2.5; `narrow`, `normal`, `wide`. Only if the writer asks |
 

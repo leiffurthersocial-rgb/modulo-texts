@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import { doc, equation, footnote, h, math, n, p, ref, t, table } from '../schema/build';
 import { schema } from '../schema/schema';
 import { sampleBody } from '../schema/sample';
-import { DEFAULT_SETTINGS, TEMPLATE_SETTINGS, type DocumentSettings } from '../schema/settings';
+import { DEFAULT_SETTINGS, FORMATS, type DocumentSettings } from '../schema/settings';
 import type { Node } from 'prosemirror-model';
 import { readText } from '../import/text';
 import { toLatex } from './latex';
@@ -77,7 +77,7 @@ describe.skipIf(!hasLatex)('LaTeX compiles', () => {
     expect(result.notes).toHaveLength(3);
   });
   test.each(['en-US', 'de-CH', 'de-DE', 'fr'] as const)('the example as a report in %s', { timeout: 30_000 }, (language) => {
-    const text = compile(toLatex(model(sampleBody(), { language, template: 'report', ...TEMPLATE_SETTINGS.report }), ASSETS));
+    const text = compile(toLatex(model(sampleBody(), { language, ...FORMATS.report.settings }), ASSETS));
     expect(text).toContain('Clockmakers keep the swing below');
     expect(text).not.toContain('??');
   });

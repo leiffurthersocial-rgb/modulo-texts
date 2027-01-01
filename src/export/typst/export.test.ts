@@ -4,7 +4,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { doc, equation, figure, footnote, h, math, n, p, ref, t, table } from '../../schema/build';
 import { schema } from '../../schema/schema';
-import { DEFAULT_SETTINGS, FONTS, type DocumentSettings } from '../../schema/settings';
+import { DEFAULT_SETTINGS, FONTS, FORMATS, type Format, type DocumentSettings } from '../../schema/settings';
 import { createEngine, type Engine } from './engine';
 import { FONT_FILES } from './fonts';
 import { toTypst, type ExportAsset } from './serialize';
@@ -399,5 +399,61 @@ describe('document settings', () => {
     const names = new TextDecoder('latin1').decode(pdf).match(/\/FontName\s*\/[A-Z]{6}\+[\w-]+/g)!.map((m) => m.split('+')[1]!);
     expect(new Set(names).size).toBe(5);
     expect(names.filter((name) => name.replaceAll('-', '').toLowerCase().startsWith(FONTS[font].name.replaceAll(' ', '').toLowerCase()))).toHaveLength(4);
+  });
+});
+
+describe('ready-made looks', () => {
+  const cell = (text: string) => n('table_cell', null, p(text));
+  const wide = n('table_figure', { id: 'wide' }, n('caption', null, 'Wide one'), n('table', null, n('table_row', null, ...['first column here', 'second column here', 'third column here', 'fourth column here'].map(cell))));
+  const article = () => doc(
+    n('title', null, 'A title over everything', footnote('Title note')), n('authors', null, 'Ada Example'), n('abstract', null, p('In short, it works.')),
+    h(1, 'a', 'Start'), p('Words ', ref('wide'), ' and ', ref('eq'), ' ', 'and more words '.repeat(60), footnote('Body note')), equation('eq', 'a^2 + b^2 = c^2'),
+    wide, n('figure', { id: 'fig', asset: 'pic', width: 100 }, n('caption', null, 'Across')), n('toc', null), p('even more words '.repeat(400)),
+  );
+  const pic = { id: 'pic', bytes: PIXEL, type: 'image/png', width: 400, height: 200 };
+
+  test.each(Object.keys(FORMATS) as Format[])('%s has everything in it, and references work', async (format) => {
+    const { text, pages, broken, warnings } = await exported(article(), FORMATS[format].settings, [pic]);
+    for (const part of ['A title over everything', 'Ada Example', 'In short, it works.', 'Title note', 'Body note', 'fourth column here', 'Across']) expect(flat(text)).toContain(part);
+    expect([broken, warnings]).toEqual([[], []]);
+    expect(pages.flatMap((page) => page.links).length).toBeGreaterThan(5);
+  });
+
+  const places = async (format: Format) => {
+    const own = await startEngine(FORMATS[format].settings.font);
+    const { warnings: _, ...request } = toTypst({ body: article(), settings: { ...DEFAULT_SETTINGS, ...FORMATS[format].settings }, bibliography: '' }, new Map([['pic', pic]]));
+    const pdf = await getDocument({ data: (await own.typeset(request)).pdf.slice(), verbosity: 0 }).promise;
+    const items = [];
+    for (let i = 1; i <= pdf.numPages; i++) for (const item of (await (await pdf.getPage(i)).getTextContent()).items) if ('str' in item && item.str.trim()) items.push({ page: i, text: item.str, x: item.transform[4] as number, y: item.transform[5] as number });
+    return items;
+  };
+
+  test('a journal has two columns below one title, and wide tables go across', async () => {
+    const items = await places('journal');
+    const lines = items.filter((item) => item.text.includes('more words'));
+    const edges = (from: number, to: number) => Math.min(...lines.filter(({ x }) => x >= from && x < to).map(({ x }) => x));
+    expect(edges(0, 250)).toBeLessThan(75);
+    expect(edges(300, 600)).toBeLessThan(320);
+    const columns = items.filter((item) => /(first|fourth) column here/.test(item.text)).map((item) => item.x);
+    expect(columns[1]! - columns[0]!).toBeGreaterThan(200);
+  });
+
+  test('a manuscript counts its lines, but not in the title', async () => {
+    const items = await places('manuscript');
+    const numbers = items.filter((item) => /^\d+$/.test(item.text) && item.x < 70).map((item) => Number(item.text));
+    expect(numbers.slice(0, 4)).toEqual([1, 2, 3, 4]);
+    expect(numbers.length).toBeGreaterThan(40);
+    // Nothing in tables and footnotes is counted.
+    const beside = (text: string) => items.find((item) => item.text.includes(text))!;
+    for (const text of ['first column here', 'Body note']) {
+      const { page, y } = beside(text);
+      expect(numbers.length && items.filter((item) => item.page === page && Math.abs(item.y - y) < 4 && /^\d+$/.test(item.text) && item.x < 70)).toEqual([]);
+    }
+  });
+
+  test('a thesis has its title on a page of its own', async () => {
+    const items = await places('thesis');
+    expect(items.find((item) => item.text === 'Ada Example')!.page).toBe(1);
+    expect(items.find((item) => item.text.includes('Start'))!.page).toBe(2);
   });
 });

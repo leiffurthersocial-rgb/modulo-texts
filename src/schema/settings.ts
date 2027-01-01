@@ -29,7 +29,9 @@ export const LANGUAGES = {
 
 export const CITATION_STYLES = { numeric: 'Numbers, [1]', 'author-year': 'Author and year, (Noether, 1918)' } as const;
 export const TEMPLATES = { paper: 'Paper', report: 'Report' } as const;
-export const FONT_SIZES = [10, 10.5, 11, 12, 13, 14] as const;
+/** How paragraphs are told apart. */
+export const PARAGRAPHS = { indent: 'Indent', gap: 'Gap' } as const;
+export const FONT_SIZES = [9, 10, 10.5, 11, 12, 13, 14] as const;
 export const LINE_SPACINGS = [1.2, 1.35, 1.5, 1.75, 2] as const;
 
 export interface DocumentSettings {
@@ -42,6 +44,14 @@ export interface DocumentSettings {
   language: keyof typeof LANGUAGES;
   citationStyle: keyof typeof CITATION_STYLES;
   numberHeadings: boolean;
+  /** Columns in the PDF. On screen there is always one. */
+  columns: 1 | 2;
+  justify: boolean;
+  paragraphs: keyof typeof PARAGRAPHS;
+  /** A number beside every line, for reviewers. */
+  lineNumbers: boolean;
+  /** Title, authors and abstract on a page of their own. */
+  titlePage: boolean;
   runningHeader: boolean;
   pageNumbers: boolean;
 }
@@ -56,15 +66,35 @@ export const DEFAULT_SETTINGS: DocumentSettings = {
   language: 'en-GB',
   citationStyle: 'numeric',
   numberHeadings: true,
+  columns: 1,
+  justify: true,
+  paragraphs: 'indent',
+  lineNumbers: false,
+  titlePage: false,
   runningHeader: true,
   pageNumbers: true,
 };
 
-/** What changes when a template is chosen. Everything stays adjustable afterwards. */
-export const TEMPLATE_SETTINGS: Record<DocumentSettings['template'], Partial<DocumentSettings>> = {
-  paper: { font: 'libertinus', fontSize: 11, lineSpacing: 1.35, margins: 'normal', numberHeadings: true },
-  report: { font: 'source-serif', fontSize: 10.5, lineSpacing: 1.5, margins: 'wide', numberHeadings: true },
+type Look = Required<Pick<DocumentSettings, 'template' | 'font' | 'fontSize' | 'lineSpacing' | 'margins' | 'numberHeadings' | 'columns' | 'justify' | 'paragraphs' | 'lineNumbers' | 'titlePage'>>;
+const article: Look = {
+  template: 'paper', font: 'libertinus', fontSize: 11, lineSpacing: 1.35, margins: 'normal', numberHeadings: true,
+  columns: 1, justify: true, paragraphs: 'indent', lineNumbers: false, titlePage: false,
 };
+
+/** Ready-made looks. Everything stays adjustable afterwards, and the text never changes. */
+export const FORMATS = {
+  paper: { name: 'Paper', about: 'A classic article', settings: article },
+  journal: { name: 'Journal', about: 'Two columns, compact', settings: { ...article, font: 'stix', fontSize: 10, lineSpacing: 1.2, margins: 'narrow', columns: 2 } },
+  manuscript: { name: 'Manuscript', about: 'For reviewers: double spacing, line numbers', settings: { ...article, font: 'stix', fontSize: 12, lineSpacing: 2, justify: false, lineNumbers: true } },
+  report: { name: 'Report', about: 'Airy, with large headings', settings: { ...article, template: 'report', font: 'source-serif', fontSize: 10.5, lineSpacing: 1.5, margins: 'wide', justify: false, paragraphs: 'gap' } },
+  thesis: { name: 'Thesis', about: 'With a title page', settings: { ...article, fontSize: 12, lineSpacing: 1.5, margins: 'wide', titlePage: true } },
+} as const satisfies Record<string, { name: string; about: string; settings: Look }>;
+export type Format = keyof typeof FORMATS;
+
+/** Which ready-made look a document has, if nothing of it was changed. */
+export const formatOf = (settings: DocumentSettings): Format | null =>
+  (Object.keys(FORMATS) as Format[]).find((format) =>
+    Object.entries(FORMATS[format].settings).every(([key, value]) => settings[key as keyof DocumentSettings] === value)) ?? null;
 
 /** Turns anything into valid settings. Unknown values fall back to the defaults. */
 export function normalizeSettings(value: unknown): DocumentSettings {
@@ -76,8 +106,11 @@ export function normalizeSettings(value: unknown): DocumentSettings {
     typeof given[key] === 'number' && Number.isFinite(given[key]) ? Math.min(high, Math.max(low, given[key])) : fallback;
   const flag = (key: keyof DocumentSettings, fallback: boolean) =>
     typeof given[key] === 'boolean' ? given[key] : fallback;
+  const template = oneOf(TEMPLATES, 'template', d.template);
+  // Documents from before these could be chosen look as they did.
+  const looks = FORMATS[template].settings;
   return {
-    template: oneOf(TEMPLATES, 'template', d.template),
+    template,
     font: oneOf(FONTS, 'font', d.font),
     fontSize: between('fontSize', 9, 14, d.fontSize),
     lineSpacing: between('lineSpacing', 1, 2.5, d.lineSpacing),
@@ -86,6 +119,11 @@ export function normalizeSettings(value: unknown): DocumentSettings {
     language: oneOf(LANGUAGES, 'language', d.language),
     citationStyle: oneOf(CITATION_STYLES, 'citationStyle', d.citationStyle),
     numberHeadings: flag('numberHeadings', d.numberHeadings),
+    columns: given.columns === 2 ? 2 : 1,
+    justify: flag('justify', looks.justify),
+    paragraphs: oneOf(PARAGRAPHS, 'paragraphs', looks.paragraphs),
+    lineNumbers: flag('lineNumbers', d.lineNumbers),
+    titlePage: flag('titlePage', d.titlePage),
     runningHeader: flag('runningHeader', d.runningHeader),
     pageNumbers: flag('pageNumbers', d.pageNumbers),
   };

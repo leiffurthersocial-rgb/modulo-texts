@@ -18,6 +18,12 @@ export interface Layout {
   paper: { widthMm: number; heightMm: number };
   margin: { xMm: number; yMm: number };
   justify: boolean;
+  columns: 1 | 2;
+  columnGapMm: number;
+  /** Width of a line of text: the page without margins, or one column. */
+  textWidthMm: number;
+  lineNumbers: boolean;
+  titlePage: boolean;
   /** Paragraphs are told apart either by an indent or by a gap. */
   paragraph: { indent: number; gap: number };
   /** Distance around figures, tables, equations, lists and quotes. */
@@ -38,8 +44,6 @@ export interface Layout {
 
 const TEMPLATES = {
   paper: {
-    justify: true,
-    paragraph: { indent: 1.3, gap: 0 },
     blockGap: 1.1,
     front: {
       align: 'center',
@@ -56,8 +60,6 @@ const TEMPLATES = {
     ],
   },
   report: {
-    justify: false,
-    paragraph: { indent: 0, gap: 0.8 },
     blockGap: 1.25,
     front: {
       align: 'left',
@@ -75,6 +77,9 @@ const TEMPLATES = {
   },
 } as const;
 
+const PARAGRAPH = { indent: { indent: 1.3, gap: 0 }, gap: { indent: 0, gap: 0.8 } } as const;
+const COLUMN_GAP = 7;
+
 export function layoutFor(settings: DocumentSettings): Layout {
   const paper = PAPERS[settings.paper];
   const margin = MARGINS[settings.margins];
@@ -82,6 +87,15 @@ export function layoutFor(settings: DocumentSettings): Layout {
   return {
     ...template,
     headings: [...template.headings],
+    // In a narrow column there is no room to set the abstract in.
+    front: settings.columns === 2 && !settings.titlePage ? { ...template.front, abstract: { ...template.front.abstract, inset: 0 } } : template.front,
+    justify: settings.justify,
+    paragraph: PARAGRAPH[settings.paragraphs],
+    columns: settings.columns,
+    columnGapMm: COLUMN_GAP,
+    textWidthMm: (paper.width - 2 * margin.x - (settings.columns - 1) * COLUMN_GAP) / settings.columns,
+    lineNumbers: settings.lineNumbers,
+    titlePage: settings.titlePage,
     font: FONTS[settings.font].name,
     fontSizePt: settings.fontSize,
     lineHeight: settings.lineSpacing,

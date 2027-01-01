@@ -38,7 +38,7 @@
 })
 #let hidden(body) = hide($body$)
 #let raised(d, body) = exactly(context box(baseline: depth(body) - d, $body$))
-#let text-width = (l.paper.widthMm - 2 * l.margin.xMm) * 1mm
+#let text-width = l.textWidthMm * 1mm
 // Made smaller if it is wider than a line.
 #let fitting(body) = exactly(context {
   let w = measure($body$).width
@@ -127,7 +127,10 @@
 
 #let picture(path, width, alt) = if path in bad-images { missing-image } else { image(path, width: width, alt: alt) }
 
-#let captioned(kind, name, number, caption, body) = {
+// A wide one goes across both columns, to the top or bottom of a page.
+#let captioned(kind, name, number, caption, body, wide: false) = {
+  // Only the text itself is counted.
+  set par.line(numbering: none)
   let whole = figure(
     body,
     kind: kind,
@@ -135,6 +138,7 @@
     numbering: (..n) => number,
     caption: figure.caption(caption, position: if kind == "table" { top } else { bottom }),
   )
+  if wide { return place(auto, scope: "parent", float: true, clearance: em(l.blockGap + 0.6), block(width: 100%, align(center, whole))) }
   if kind != "table" { return whole }
   // Only a table that is long goes on over a page break.
   layout(area => {
@@ -230,6 +234,30 @@
 
 // Page
 
+// Title, authors and abstract. The space below them is part of this.
+// Typst drops the footnotes of what stands across both columns, so their marks are drawn by hand and the notes come from the text below.
+#let note-mark(n) = super[#n]
+#let front-matter(head, abstract, notes: ()) = {
+  set par.line(numbering: none)
+  let after = em(l.front.after)
+  if l.titlePage {
+    page(columns: 1, footer: none, header: none, {
+      v(1fr)
+      head
+      abstract
+      v(1.7fr)
+    })
+  } else if l.columns == 2 {
+    if head != none { place(top + center, scope: "parent", float: true, clearance: after, block(width: 100%, head)) }
+    for body in notes { place(top, hide(footnote(body))) }
+    if abstract != none { abstract; v(after * 0.7, weak: true) }
+  } else {
+    head
+    abstract
+    v(after, weak: true)
+  }
+}
+
 #let running-header(pieces, words) = layout(area => {
   let line(body) = emph(body)
   if measure(line(pieces.join())).width <= area.width { return line(pieces.join()) }
@@ -266,6 +294,7 @@
     width: l.paper.widthMm * 1mm,
     height: l.paper.heightMm * 1mm,
     margin: (x: l.margin.xMm * 1mm, y: l.margin.yMm * 1mm),
+    columns: l.columns,
     header: if info.header != none {
       context if counter(page).get().first() > 1 {
         set text(size: em(0.88))
@@ -278,6 +307,8 @@
       align(center, text(size: em(0.88), context counter(page).display("1")))
     },
   )
+  set columns(gutter: l.columnGapMm * 1mm)
+  set par.line(numbering: n => text(size: em(0.7), fill: luma(110), str(n))) if l.lineNumbers
   set block(above: em(l.blockGap), below: em(l.blockGap))
 
   show heading: it => {
@@ -322,6 +353,7 @@
 
   set footnote.entry(separator: line(length: 24%, stroke: 0.4pt), gap: 0.45em, indent: 0pt)
   show footnote.entry: set text(size: em(l.footnoteSize))
+  show footnote.entry: set par.line(numbering: none)
   show footnote.entry: set par(leading: leading(1.3), justify: false)
 
   body

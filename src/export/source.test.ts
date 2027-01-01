@@ -1,0 +1,99 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { doc, equation, footnote, h, math, n, p, ref, t, table } from '../schema/build';
+import { schema } from '../schema/schema';
+import { sampleBody } from '../schema/sample';
+import { DEFAULT_SETTINGS, TEMPLATE_SETTINGS, type DocumentSettings } from '../schema/settings';
+import type { Node } from 'prosemirror-model';
+import { toLatex } from './latex';
+import { toMarkdown } from './markdown';
+
+const PIXEL = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+const ASSETS = new Map([['pic', { id: 'pic', bytes: PIXEL, type: 'image/png', width: 1, height: 1 }]]);
+const model = (body: Node, settings: Partial<DocumentSettings> = {}) => ({ body, settings: { ...DEFAULT_SETTINGS, ...settings }, bibliography: '' });
+const item = (...children: Node[]) => n('list_item', null, ...children);
+const NASTY = '#1 50% & $5_000 {a}^~ \\x <b> "q" `c` *s* [l] |p| -- --- 1. µ α ≈ → °';
+
+/** Everything a document can contain, with characters that mean something in LaTeX and Markdown. */
+const everything = () => doc(
+  n('title', null, `Title ${NASTY}`, footnote('In the title')),
+  n('subtitle', null, 'Sub & sub'),
+  n('authors', null, 'A. Author & B. Author'),
+  n('affiliation', null, 'University #1'),
+  n('abstract', null, p(`Abstract ${NASTY}`), p('Second')),
+  n('toc', null),
+  h(1, 'one', 'One ', math('x_1'), ' ] ', footnote('In a heading')),
+  p(NASTY, footnote('Note ', t('bold', 'bold'), ' 50%'), ' and ', t('code_{x}', 'code'), n('hard_break', null), '[after a break]'),
+  p(n('hard_break', null), 'starts with a break', n('hard_break', null)),
+  p(ref('one'), ', ', ref('eq'), ', ', ref('eq', 'number'), ', ', ref('fig'), ', ', ref('tab'), ', ', ref('gone')),
+  p(t('a link', schema.mark('link', { href: 'https://example.org/a_b?x=1&y=50%25#z' }))),
+  equation('eq', 'a &= b \\\\\n\n c &= d'),
+  equation(null, 'a = b \\\\ c = d'),
+  equation(null, '\\begin{align} a &= b \\\\ c &= d \\end{align}'),
+  equation(null, '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}', false),
+  equation(null, '\\frac{a}{'),
+  equation(null, ''),
+  n('bullet_list', null, item(p('[bracket] first'), n('ordered_list', { start: 3 }, item(p('three')), item(p('four'), p('more'))))),
+  n('quote', null, p('Quoted'), p('twice')),
+  n('code_block', { language: 'js' }, 'if (a < b) {\n\treturn "``` %";\n}'),
+  n('figure', { id: 'fig', asset: 'pic', width: 40 }, n('caption', null, 'A pixel & ', math('y'), footnote('In a caption'))),
+  n('figure', { id: null, asset: 'gone', width: 40 }, n('caption', null)),
+  table('tab', 'Numbers | and pipes', [['A', '[B]'], ['1', '2 | 3'], ['a much longer cell that has to be broken into lines', '']]),
+  n('page_break', null),
+  h(3, null, 'Deep'),
+  p('End.'),
+);
+
+const hasLatex = spawnSync('pdflatex', ['--version']).status === 0;
+/** Runs LaTeX twice, so that references are filled in, and returns the PDF's text. */
+function compile({ source, files }: ReturnType<typeof toLatex>): string {
+  const folder = mkdtempSync(join(tmpdir(), 'modulo-'));
+  for (const [path, bytes] of files) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), bytes);
+  }
+  writeFileSync(join(folder, 'paper.tex'), source);
+  for (let i = 0; i < 2; i++) {
+    const { status, stdout } = spawnSync('pdflatex', ['-halt-on-error', '-interaction=nonstopmode', 'paper.tex'], { cwd: folder });
+    if (status !== 0) throw new Error(stdout.toString().split('\n').filter((line) => /^!|^l\.\d/.test(line)).join('\n'));
+  }
+  return execFileSync('pdftotext', ['-layout', 'paper.pdf', '-'], { cwd: folder }).toString();
+}
+
+describe.skipIf(!hasLatex)('LaTeX compiles', () => {
+  test('a document with every element and awkward characters', { timeout: 30_000 }, () => {
+    const result = toLatex(model(everything()), ASSETS);
+    const text = compile(result);
+    expect(text).toContain('#1 50% & $5_000 {a}^~ \\x <b> "q" `c` *s* [l] |p| -- --- 1.');
+    expect(text).toMatch(/Section 1, Eq\. \(1\), \(1\), Figure 1, Table 1, \?\?/);
+    expect(text).toMatch(/3\. three/);
+    for (const note of ['In a heading', 'Note bold 50%', 'In a caption']) expect(text).toContain(note);
+    expect([...result.files.keys()]).toEqual(['images/figure-1.png']);
+    // Two formulas with errors and one missing picture.
+    expect(result.notes).toHaveLength(3);
+  });
+  test.each(['en-US', 'de-CH', 'de-DE', 'fr'] as const)('the example as a report in %s', { timeout: 30_000 }, (language) => {
+    const text = compile(toLatex(model(sampleBody(), { language, template: 'report', ...TEMPLATE_SETTINGS.report }), ASSETS));
+    expect(text).toContain('Clockmakers keep the swing below');
+    expect(text).not.toContain('??');
+  });
+});
+
+test('merged cells in LaTeX keep the columns in line', () => {
+  const cell = (text: string, attrs = {}) => n('table_cell', attrs, p(...(text ? [text] : [])));
+  const body = doc(p('x'), n('table_figure', { id: 't' }, n('caption', null, 'C'), n('table', null,
+    n('table_row', null, cell('tall', { rowspan: 2 }), cell('wide', { colspan: 2 })),
+    n('table_row', null, cell('b'), cell('c')))));
+  const { source } = toLatex(model(body), new Map());
+  expect(source).toContain('\\multirow{2}{*}{tall} & \\multicolumn{2}{l}{wide} \\\\');
+  expect(source).toContain(' & b & c \\\\');
+  if (hasLatex) expect(compile({ source, files: new Map(), notes: [] })).toMatch(/wide[\s\S]*b\s+c/);
+});
+
+test('Markdown keeps every element', () => {
+  expect(toMarkdown(model(everything()), ASSETS).source).toMatchSnapshot();
+  expect(toMarkdown(model(sampleBody()), ASSETS).source).toMatchSnapshot();
+});

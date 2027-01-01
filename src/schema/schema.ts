@@ -38,7 +38,11 @@ const tables = tableNodes({
   },
 });
 
-const numeric = (value: string | null) => Number.parseInt(value ?? '', 10) || 1;
+/** Where a pasted list starts. Anything unusual starts at 1. */
+const listStart = (value: string | null) => {
+  const start = Number.parseInt(value ?? '1', 10);
+  return start >= 0 && start <= 1e6 ? start : 1;
+};
 
 const nodes: Record<string, NodeSpec> = {
   doc: { content: 'title? subtitle? authors? affiliation? abstract? block+' },
@@ -99,7 +103,7 @@ const nodes: Record<string, NodeSpec> = {
     content: 'list_item+',
     group: 'block',
     attrs: { start: { default: 1, validate: range(0, 1e6, 'list start') } },
-    parseDOM: [{ tag: 'ol', getAttrs: (dom) => ({ start: numeric(dom.getAttribute('start')) }) }],
+    parseDOM: [{ tag: 'ol', getAttrs: (dom) => ({ start: listStart(dom.getAttribute('start')) }) }],
     toDOM: ({ attrs }) => ['ol', attrs.start === 1 ? {} : { start: attrs.start }, 0],
   },
   list_item: {

@@ -17,21 +17,40 @@ export function writeDocumentFile(saved: SavedDocument, assets: StoredAsset[]): 
 function isEntry(value: unknown): value is { id: string; type: string; width: number; height: number; file: string } {
   if (typeof value !== 'object' || value === null) return false;
   const { id, type, width, height, file } = value as Record<string, unknown>;
-  return typeof id === 'string' && typeof type === 'string' && type in IMAGE_TYPES && typeof file === 'string' &&
+  return typeof id === 'string' && typeof type === 'string' && Object.hasOwn(IMAGE_TYPES, type) && typeof file === 'string' &&
     Number.isFinite(width) && Number.isFinite(height);
 }
 
-/** Reads and fully checks a `.modulo` file. Throws an error with a message for people. */
-export function readDocumentFile(bytes: Uint8Array): { saved: SavedDocument; assets: StoredAsset[] } {
-  const { document, assets } = unpackModulo(bytes);
+/** An image's id is made from its contents. */
+export async function identify(bytes: Uint8Array): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+  return Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Reads and fully checks a `.modulo` file. Throws an error with a message for people. `damaged` means that it
+ * can be read but isn't what was once written, so the text may contain mistakes.
+ */
+export async function readDocumentFile(bytes: Uint8Array): Promise<{ saved: SavedDocument; assets: StoredAsset[]; damaged: boolean }> {
+  const { document, assets, damaged } = unpackModulo(bytes);
   const saved = serializeDocument(parseDocument(document));
   const listed = (document as { assets?: unknown }).assets;
-  const found = (Array.isArray(listed) ? listed : []).flatMap((entry: unknown) => {
-    const data = isEntry(entry) ? assets[entry.file] : undefined;
-    return isEntry(entry) && data ? [{ id: entry.id, bytes: data, type: entry.type, width: entry.width, height: entry.height }] : [];
-  });
-  return { saved, assets: found };
+  const found: StoredAsset[] = [];
+  const renamed = new Map<string, string>();
+  for (const entry of (Array.isArray(listed) ? listed : []) as unknown[]) {
+    if (!isEntry(entry) || !Object.hasOwn(assets, entry.file) || damaged.has(entry.file)) continue;
+    const data = assets[entry.file]!;
+    // Somebody may have replaced the image inside the file. Then it is a different image.
+    const id = await identify(data);
+    if (id !== entry.id) renamed.set(entry.id, id);
+    found.push({ id, bytes: data, type: entry.type, width: entry.width, height: entry.height });
+  }
+  if (renamed.size) saved.body = rename(saved.body, renamed);
+  return { saved, assets: found, damaged: damaged.size > 0 };
 }
+
+const rename = (body: unknown, names: Map<string, string>): unknown =>
+  JSON.parse(JSON.stringify(body), (key, value: unknown) => (key === 'asset' && typeof value === 'string' ? (names.get(value) ?? value) : value));
 
 export function fileName(title: string, extension: string): string {
   const clean = title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim();

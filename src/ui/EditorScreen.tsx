@@ -3,6 +3,7 @@ import { Selection, type Command } from 'prosemirror-state';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { ImageCache, importImage } from '../app/images';
+import { sourceFile } from '../app/sourceFile';
 import type { DocumentSession } from '../app/session';
 import { Typesetter, usedAssets } from '../app/typesetter';
 import { STYLES, activeStyle } from '../editor/commands';
@@ -13,6 +14,7 @@ import { downloadFile, shareFile } from '../export/deliver';
 import { Preview } from '../preview/Preview';
 import { documentTitle, serializeDocument } from '../schema/document';
 import { fileName, writeDocumentFile } from '../storage/files';
+import { local } from '../storage/local';
 import type { Store } from '../storage/store';
 import { layoutFor, type Layout } from '../template/layout';
 import { ACTIONS, type Host, type Panel } from './actions';
@@ -24,7 +26,7 @@ import { SuggestMenu } from './SuggestMenu';
 
 const ZOOM_KEY = 'modulo-zoom';
 const storedZoom = () => {
-  const value = Number(localStorage.getItem(ZOOM_KEY));
+  const value = Number(local.getItem(ZOOM_KEY));
   return value >= 0.5 && value <= 3 ? value : 1.2;
 };
 
@@ -60,6 +62,15 @@ function pageStyle(layout: Layout, zoom: number): CSSProperties {
   } as CSSProperties;
 }
 
+/** On a touch device, files go through the share sheet, which also offers Files. */
+async function deliver(file: File): Promise<void> {
+  if (navigator.maxTouchPoints > 0) {
+    const { status } = await shareFile(file);
+    if (status === 'shared' || status === 'cancelled') return;
+  }
+  downloadFile(file);
+}
+
 interface Props {
   store: Store;
   session: DocumentSession;
@@ -73,7 +84,7 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [zoom, setZoom] = useState(storedZoom);
-  const [message, setMessage] = useState<string | null>(session.recovered ? 'Text from your last visit that hadn’t been saved yet was brought back.' : null);
+  const [message, setMessage] = useState(session.notice);
   const place = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -120,9 +131,14 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
 
   useEffect(() => {
     const hidden = () => document.visibilityState === 'hidden' && session.leaving();
+    const closing = (event: BeforeUnloadEvent) => {
+      if (!session.leaving()) event.preventDefault();
+    };
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', session.leaving);
+    window.addEventListener('beforeunload', closing);
     return () => {
+      window.removeEventListener('beforeunload', closing);
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', session.leaving);
     };
@@ -136,12 +152,14 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
     const { document: now } = session.getState();
     const assets = [...(await store.assets(usedAssets(now.body))).values()];
     const bytes = writeDocumentFile(serializeDocument(now), assets);
-    const file = new File([bytes], fileName(documentTitle(now.body), 'modulo'), { type: 'application/octet-stream' });
-    if (navigator.maxTouchPoints > 0) {
-      const { status } = await shareFile(file);
-      if (status === 'shared' || status === 'cancelled') return;
-    }
-    downloadFile(file);
+    await deliver(new File([bytes], fileName(documentTitle(now.body), 'modulo'), { type: 'application/octet-stream' }));
+  }, [session, store]);
+
+  const saveSource = useCallback(async (format: 'latex' | 'markdown') => {
+    const { document: now } = session.getState();
+    const file = await sourceFile(now, format, await store.assets(usedAssets(now.body)));
+    await deliver(file.file);
+    setMessage(file.notes.length ? file.notes.join(' ') : null);
   }, [session, store]);
 
   const host = useMemo<Host>(() => ({
@@ -157,8 +175,9 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
     togglePreview: () => setPreviewOpen((open) => !open),
     pickImage: () => picker.current?.click(),
     saveFile: () => void saveFile(),
+    saveSource: (format) => void saveSource(format),
     leave: onLeave,
-  }), [editor, saveFile, onLeave]);
+  }), [editor, saveFile, saveSource, onLeave]);
 
   // Shortcuts of the screen also work while the cursor is in a field or a menu.
   useEffect(() => {
@@ -179,50 +198,60 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
     editor?.view.focus();
   };
   const changeZoom = (value: number) => {
-    localStorage.setItem(ZOOM_KEY, String(value));
     setZoom(value);
+    try { local.setItem(ZOOM_KEY, String(value)); } catch { /* It just isn't remembered. */ }
   };
+  const [taking, setTaking] = useState(false);
   const takeOver = async () => {
+    setTaking(true);
     try {
       const fresh = await session.takeOver();
-      editor?.replaceBody(fresh.body);
+      editor?.reset(fresh.body);
+      setMessage(session.notice);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     }
+    setTaking(false);
   };
   const copyElsewhere = async () => {
-    const info = await store.create(serializeDocument(session.getState().document));
-    location.hash = `#/document/${info.id}`;
+    try {
+      location.hash = `#/document/${await session.moveToNew()}`;
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
   };
 
   const layout = useMemo(() => layoutFor(current.settings), [current.settings]);
   return (
     <div className={`screen ${previewOpen ? 'with-preview' : ''}`}>
       {editor && <LiveBar editor={editor} host={host} save={save} previewOpen={previewOpen} />}
-      {!writable && save.kind !== 'conflict' && (
-        <div className="banner" role="alert">
-          <p>This document is open in another window. You can read it here.</p>
-          <button type="button" onClick={() => void takeOver()}>Edit here instead</button>
-        </div>
-      )}
-      {save.kind === 'conflict' && (
-        <div className="banner" role="alert">
-          <p>This document was changed somewhere else, so your latest changes can’t be saved over it.</p>
-          <button type="button" onClick={() => void copyElsewhere()}>Keep mine as a new document</button>
-        </div>
-      )}
-      {save.kind === 'failed' && (
-        <div className="banner" role="alert">
-          <p>Your changes can’t be saved on this device right now: {save.message} Saving is tried again every few seconds.</p>
-          <button type="button" onClick={() => void saveFile()}>Save a copy as a file</button>
-        </div>
-      )}
-      {message && (
-        <div className="banner is-calm" role="status">
-          <p>{message}</p>
-          <button type="button" onClick={() => setMessage(null)}>OK</button>
-        </div>
-      )}
+      <div className="banners">
+        {!writable && save.kind !== 'conflict' && (
+          <div className="banner" role="alert">
+            <p>{save.kind === 'failed' ? 'This document is now open in another window, but your last changes here could not be saved.' : 'This document is open in another window. You can read it here.'}</p>
+            {save.kind === 'failed' && <button type="button" onClick={() => void saveFile()}>Save a copy as a file</button>}
+            <button type="button" disabled={taking} onClick={() => void takeOver()}>{taking ? 'One moment…' : 'Edit here instead'}</button>
+          </div>
+        )}
+        {save.kind === 'conflict' && (
+          <div className="banner" role="alert">
+            <p>This document was changed somewhere else, so your latest changes can’t be saved over it.</p>
+            <button type="button" onClick={() => void copyElsewhere()}>Keep mine as a new document</button>
+          </div>
+        )}
+        {writable && save.kind === 'failed' && (
+          <div className="banner" role="alert">
+            <p>Your changes can’t be saved on this device right now: {save.message} Saving is tried again every few seconds.</p>
+            <button type="button" onClick={() => void saveFile()}>Save a copy as a file</button>
+          </div>
+        )}
+        {message && (
+          <div className="banner is-calm" role="status">
+            <p>{message}</p>
+            <button type="button" onClick={() => setMessage(null)}>OK</button>
+          </div>
+        )}
+      </div>
       <main className="desk">
         <div className="sheet-frame" ref={frame} style={pageStyle(layout, zoom)}>
           <div className="sheet" ref={place} data-template={current.settings.template} />

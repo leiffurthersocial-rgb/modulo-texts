@@ -108,7 +108,8 @@ ul.notice { padding-left: 2rem; }
 .style-heading3, .style-quote, .style-affiliation { font-style: italic; }
 .style-code { font-family: 'DejaVu Sans Mono', monospace; font-size: 0.9rem; }
 
-.banner { grid-area: banner; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.5rem 1rem; background: light-dark(#f6ded8, #4a2a24); }
+.banners { grid-area: banner; }
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.5rem 1rem; background: light-dark(#f6ded8, #4a2a24); }
 .banner.is-calm { background: var(--tint); }
 .banner p { margin: 0; flex: 1 1 18rem; }
 

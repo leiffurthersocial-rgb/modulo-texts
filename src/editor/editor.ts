@@ -135,15 +135,22 @@ export class ModuloEditor {
     this.view.dispatch(tr.replaceWith(0, doc.content.size, body.content));
   }
 
+  /** Shows other contents, for example from another window. Nothing before this can be undone. */
+  reset(body: Node): void {
+    this.view.updateState(EditorState.create({ doc: body, plugins: this.view.state.plugins }));
+    this.notify();
+  }
+
   /** Runs a command and returns the cursor to the text. */
   run(command: Command): boolean {
+    if (!this.view.editable) return false;
     const done = command(this.view.state, this.view.dispatch, this.view);
     if (mathFieldKey.getState(this.view.state)!.pos === null) this.view.focus();
     return done;
   }
 
   can(command: Command): boolean {
-    return command(this.view.state, undefined, this.view);
+    return this.view.editable && command(this.view.state, undefined, this.view);
   }
 
   setSettings(settings: DocumentSettings): void {

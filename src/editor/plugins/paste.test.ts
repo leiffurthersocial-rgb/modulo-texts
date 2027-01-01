@@ -40,3 +40,11 @@ test('Google Docs text is not all bold', () => {
 test('Word lists and its empty office tags do not break anything', () => {
   expect(pasted('<p class="MsoNormal">A<o:p></o:p></p><p class="MsoListParagraph">1. B</p>').childCount).toBe(2);
 });
+
+test.each([['-3', 1], ['99999999', 1], ['x', 1], ['0', 0], ['4', 4]])('a pasted list that starts at %s', (start, expected) => {
+  const holder = document.createElement('div');
+  holder.innerHTML = `<ol start="${start}"><li>a</li></ol>`;
+  const list = DOMParser.fromSchema(schema).parse(holder).firstChild!;
+  expect(list.attrs.start).toBe(expected);
+  expect(() => list.check()).not.toThrow();
+});

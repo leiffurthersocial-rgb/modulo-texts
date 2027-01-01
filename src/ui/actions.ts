@@ -16,6 +16,7 @@ export interface Host {
   togglePreview: () => void;
   pickImage: () => void;
   saveFile: () => void;
+  saveSource: (format: 'latex' | 'markdown') => void;
   leave: () => void;
 }
 
@@ -85,6 +86,8 @@ export const ACTIONS: Action[] = [
   { id: 'preview', name: 'Page preview', group: 'Document', keys: 'Mod-p', words: 'print pages view', host: (host) => host.togglePreview() },
   { id: 'export', name: 'Export PDF', group: 'Document', keys: 'Mod-Shift-e', words: 'share download print save', host: (host) => host.open('export') },
   { id: 'save', name: 'Save a copy as a file', group: 'Document', keys: 'Mod-s', words: 'modulo backup download', host: (host) => host.saveFile() },
+  { id: 'latex', name: 'Save as LaTeX', group: 'Document', words: 'tex export journal overleaf source', host: (host) => host.saveSource('latex') },
+  { id: 'markdown', name: 'Save as Markdown', group: 'Document', words: 'md export text obsidian', host: (host) => host.saveSource('markdown') },
   { id: 'settings', name: 'Document settings', group: 'Document', words: 'font size margins paper language template spacing', host: (host) => host.open('settings') },
   { id: 'versions', name: 'Earlier versions', group: 'Document', words: 'history restore backup', host: (host) => host.open('versions') },
   { id: 'undo', name: 'Undo', group: 'Document', keys: 'Mod-z', command: undo },

@@ -159,6 +159,7 @@ export function Versions({ store, session, editor, onClose }: { store: Store; se
       const version = await store.loadVersion(key);
       if (!version) throw new Error('This version is no longer stored.');
       const { body, settings } = parseDocument(version.saved);
+      await session.keepVersion();
       editor.replaceBody(body);
       session.setSettings(settings);
       onClose();
@@ -168,14 +169,14 @@ export function Versions({ store, session, editor, onClose }: { store: Store; se
   };
   return (
     <Dialog title="Earlier versions" className="side" onClose={onClose}>
-      <p className="hint">A version is kept about every ten minutes while you write. Restoring one can be undone.</p>
+      <p className="hint">A version is kept about every ten minutes while you write. Before you restore one, the current text is kept as a version too.</p>
       {error && <p className="notice is-error">{error}</p>}
       {versions?.length === 0 && <p>No earlier versions yet.</p>}
       <ul className="versions">
         {versions?.map(({ key, at, words }) => (
           <li key={key}>
             <span>{when(at)}<small>{words} words</small></span>
-            <button type="button" onClick={() => void restore(key)}>Restore</button>
+            <button type="button" disabled={!session.getState().writable} onClick={() => void restore(key)}>Restore</button>
           </li>
         ))}
       </ul>

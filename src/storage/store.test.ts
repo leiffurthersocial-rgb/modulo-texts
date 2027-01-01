@@ -64,7 +64,50 @@ describe('documents', () => {
   });
 });
 
+describe('when things go wrong', () => {
+  test('writing in a document that was deleted in another window brings it back', async () => {
+    const { id } = await store.create(saved('A'));
+    await store.remove(id);
+    await store.save(id, saved('B'), 1);
+    expect((await store.list()).map((d) => d.title)).toEqual(['B']);
+  });
+
+  test('a database connection closed by the browser is opened again', async () => {
+    const { id } = await store.create(saved('A'));
+    store.close();
+    expect(await store.save(id, saved('B'), 1)).toBe(2);
+    store.close();
+    expect((await store.list()).map((d) => d.title)).toEqual(['B']);
+  });
+
+  test('a clock that was wrong for a while doesn’t stop or delete versions', async () => {
+    const { id } = await store.create(saved('v1'));
+    for (let i = 1; i < 5; i++) {
+      await store.save(id, saved(`v${i + 1}`), i);
+      clock += 11 * 60_000;
+    }
+    const right = clock;
+    clock += 400 * 24 * HOUR;
+    await store.save(id, saved('v6'), 5);
+    expect((await store.versions(id)).length).toBeGreaterThanOrEqual(3);
+    clock = right + 11 * 60_000;
+    await store.save(id, saved('v7'), 6);
+    clock += 11 * 60_000;
+    await store.save(id, saved('v8'), 7);
+    expect((await store.versions(id)).map((v) => v.title)).toContain('v7');
+  });
+});
+
 describe('earlier versions', () => {
+  test('the current text can be kept at any time, but not twice', async () => {
+    const { id } = await store.create(saved('A'));
+    await store.save(id, saved('B'), 1);
+    clock += 1000;
+    await store.keepVersion(id, saved('C'));
+    await store.keepVersion(id, saved('C'));
+    expect((await store.versions(id)).map((v) => v.title)).toEqual(['C', 'A']);
+  });
+
   test('a version is kept when editing starts and then every ten minutes', async () => {
     const { id } = await store.create(saved('v1'));
     await store.save(id, saved('v2'), 1);
@@ -87,6 +130,23 @@ describe('earlier versions', () => {
 
 describe('images', () => {
   const asset = { id: 'img', bytes: new Uint8Array([1, 2]), type: 'image/png', width: 1, height: 1 };
+
+  test('the bytes of a stored image never change', async () => {
+    await store.addAsset(asset);
+    await store.addAsset({ ...asset, bytes: new Uint8Array([9]) });
+    expect((await store.assets(['img'])).get('img')!.bytes).toEqual(asset.bytes);
+  });
+
+  test('stay while a draft needs them or a document is open', async () => {
+    await store.addAsset(asset);
+    await store.addAsset({ ...asset, id: 'undo' });
+    clock += 48 * HOUR;
+    const drafts = [saved('draft', [figure('f', 'img', '')])];
+    await store.cleanUp({ drafts, open: true });
+    expect((await store.assets(['img', 'undo'])).size).toBe(2);
+    await store.cleanUp({ drafts, open: false });
+    expect([...(await store.assets(['img', 'undo'])).keys()]).toEqual(['img']);
+  });
 
   test('are kept while a document or version uses them, then cleaned up', async () => {
     await store.addAsset(asset);

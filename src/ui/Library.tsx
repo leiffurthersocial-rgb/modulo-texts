@@ -59,9 +59,11 @@ export function Library({ store, notice, onOpen }: Props) {
     let last: string | null = null;
     for (const file of files) {
       try {
-        const { saved, assets } = readDocumentFile(new Uint8Array(await file.arrayBuffer()));
+        const { saved, assets, damaged } = await readDocumentFile(new Uint8Array(await file.arrayBuffer()));
         for (const asset of assets) await store.addAsset(asset);
-        last = (await store.create(saved)).id;
+        const { id } = await store.create(saved);
+        if (damaged) setMessage(`${file.name} is damaged. It was added to your documents, but words or pictures in it may be wrong. Use another copy if you have one.`);
+        else last = id;
       } catch (error) {
         setMessage(`${file.name}: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -102,7 +104,11 @@ export function Library({ store, notice, onOpen }: Props) {
 
       {update && (
         <p className="notice" role="status">
-          A new version of Modulo Texts is ready. <button type="button" className="quiet" onClick={update}>Update now</button>
+          A new version of Modulo Texts is ready. <button type="button" className="quiet" onClick={attempt(async () => {
+            const { held } = await navigator.locks.query();
+            if (held?.some(({ name }) => name?.startsWith('modulo-document-'))) throw new Error('Close the other windows of Modulo Texts first. The update reloads all of them.');
+            update();
+          })}>Update now</button>
         </p>
       )}
       {message && <p className="notice is-error" role="alert">{message}</p>}

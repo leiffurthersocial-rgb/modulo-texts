@@ -1,14 +1,9 @@
-import { IMAGE_TYPES } from '../storage/files';
+import { IMAGE_TYPES, identify } from '../storage/files';
 import type { Store, StoredAsset } from '../storage/store';
 
 /** Enough for 300 dots per inch across an A4 page. Larger photos only make files big and iPads run out of memory. */
 const MAX_PIXELS = 2480;
 const KEEP_BELOW = 4 * 1024 * 1024;
-
-async function identify(bytes: Uint8Array): Promise<string> {
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
-  return Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
 
 async function decode(blob: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(blob);
@@ -33,7 +28,7 @@ export async function importImage(file: Blob): Promise<StoredAsset> {
   }
   const scale = Math.min(1, MAX_PIXELS / Math.max(width, height, 1));
   const fits = scale === 1 && file.size <= KEEP_BELOW;
-  if (file.type === 'image/svg+xml' || (file.type in IMAGE_TYPES && fits)) {
+  if (file.type === 'image/svg+xml' || (Object.hasOwn(IMAGE_TYPES, file.type) && fits)) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     return { id: await identify(bytes), bytes, type: file.type, width: width || 400, height: height || 300 };
   }

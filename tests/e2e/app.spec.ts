@@ -1,7 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Download } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { insert, newPaper, picture, saved, shortcut, text } from './helpers';
+
+/** Playwright's WebKit on Linux reports spaces in file names as underscores. */
+const nameOf = (file: Download) => file.suggestedFilename().replaceAll('_', ' ');
 
 let problems: string[] = [];
 test.beforeEach(({ page }) => {
@@ -199,7 +203,7 @@ test('the exported PDF holds the document', async ({ page }) => {
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download' }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe('On pendulums.pdf');
+  expect(nameOf(file)).toBe('On pendulums.pdf');
   const pdf = await getDocument({ data: new Uint8Array(await readFile(await file.path())) }).promise;
   const { items } = await (await pdf.getPage(1)).getTextContent();
   const words = items.map((item) => ('str' in item ? item.str : '')).join('');
@@ -213,7 +217,7 @@ test('a document saved as a file opens again', async ({ page }) => {
   const download = page.waitForEvent('download');
   await shortcut(page, 'Mod+s');
   const file = await download;
-  expect(file.suggestedFilename()).toBe('Kept in a file.modulo');
+  expect(nameOf(file)).toBe('Kept in a file.modulo');
   const buffer = await readFile(await file.path());
   await page.getByRole('button', { name: 'All documents' }).click();
   const chooser = page.waitForEvent('filechooser');
@@ -280,4 +284,22 @@ test('works without a connection, including the PDF', async ({ page, context, br
     await page.keyboard.type('Written on a train');
     await saved(page);
   }
+});
+
+test('a paper leaves as LaTeX with its pictures', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('Energy $E=mc^2$ for 50% of cases');
+  await page.keyboard.press('Enter');
+  const chooser = page.waitForEvent('filechooser');
+  await insert(page, 'Figure');
+  await (await chooser).setFiles(await picture(page));
+  await expect(text(page).locator('figure img')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.locator('.menu-item > span', { hasText: 'Save as LaTeX' }).click();
+  const file = await download;
+  expect(nameOf(file)).toBe('On pendulums LaTeX.zip');
+  const files = unzipSync(new Uint8Array(await readFile(await file.path())));
+  expect(Object.keys(files).sort()).toEqual(['On pendulums.tex', 'images/figure-1.png']);
+  expect(strFromU8(files['On pendulums.tex']!)).toContain('Energy $E=mc^2$ for 50\\% of cases');
 });

@@ -175,7 +175,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
           <Share aria-hidden /> <span>PDF</span>
         </BarButton>
         <Menu label="More" align="right" button={<Ellipsis aria-hidden />}>
-          {(close) => items(['settings', 'versions', 'save', 'undo', 'redo', 'palette', 'shortcuts'], close)}
+          {(close) => items(['settings', 'versions', 'save', 'latex', 'markdown', 'undo', 'redo', 'palette', 'shortcuts'], close)}
         </Menu>
       </div>
     </header>

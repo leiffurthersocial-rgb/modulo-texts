@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`hundreds of formulas > all of them compile 1`] = `[]`;
+
+exports[`hundreds of formulas > only a few of those the editor can show can’t be printed 1`] = `
+[
+  "\\begin{CD}A@>a>>B\\\\@VVbV@VVcV\\\\C@>d>>D\\end{CD}",
+  "\\href{https://a.org}{x}",
+  "\\utilde{x}\\overgroup{ab}\\undergroup{ab}",
+  "\\href{https://a.org}{x}",
+  "\\utilde{x}\\overgroup{ab}\\undergroup{ab}",
+]
+`;

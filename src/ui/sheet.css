@@ -40,7 +40,7 @@
 /* Front matter */
 .sheet-text [data-front] { text-align: var(--front-align); margin: 0 0 calc(var(--unit) * var(--front-gap)); }
 .sheet-text [data-front='title'] { font-size: calc(var(--unit) * var(--title-size)); line-height: var(--title-line); font-weight: 700; }
-.sheet-text [data-front='subtitle'] { font-size: calc(var(--unit) * var(--subtitle-size)); line-height: 1.3; }
+.sheet-text [data-front='subtitle'] { font-size: calc(var(--unit) * var(--subtitle-size)); line-height: 1.3; font-style: var(--front-italic); }
 .sheet-text [data-front='affiliation'] { font-style: var(--front-italic); color: #444; }
 .sheet-text [data-front='abstract'] { text-align: left; font-size: calc(var(--unit) * var(--abstract-size)); margin: calc(var(--unit) * 1.2) var(--abstract-inset) 0; }
 .sheet-text [data-front='abstract']::before { content: attr(data-label); display: block; font-weight: 700; text-align: var(--front-align); margin-bottom: 0.3em; }
@@ -52,7 +52,7 @@
 .sheet-text li + li { margin-top: 0.2em; }
 .sheet-text li { position: relative; }
 .sheet-text blockquote { margin: 0; padding-inline: 1.8em; }
-.sheet-text pre { margin: 0; padding: 0.8em 1em; overflow-x: auto; background: #f3f5f2; border-radius: 3px; font-size: calc(var(--unit) * var(--code-size)); line-height: 1.45; white-space: pre-wrap; }
+.sheet-text pre { margin: 0; padding: 0.8em 1em; overflow-x: auto; background: #f3f5f2; border-radius: 3px; font-size: calc(var(--unit) * var(--code-size)); line-height: 1.45; white-space: pre-wrap; tab-size: 4; }
 .sheet-text :is(pre code, code) { font-family: 'DejaVu Sans Mono', monospace; font-variant-ligatures: none; }
 .sheet-text :not(pre) > code { font-size: var(--code-scale, 0.86em); background: #f0f3ef; border-radius: 3px; padding: 0.08em 0.25em; }
 .small-caps { font-variant-caps: small-caps; }
@@ -65,6 +65,8 @@
 .math-block { position: relative; margin: 0; padding: 0.3em 3em; text-align: center; cursor: pointer; border-radius: 4px; }
 .math-block > .math-content { display: block; overflow-x: auto; overflow-y: hidden; }
 .math-block .katex-display { margin: 0; }
+/* The document counts its equations itself. */
+.math-block .eqn-num, .math-block[data-number] .tag { display: none; }
 .math-block[data-number]::after { content: attr(data-number); position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 .sheet-text :is(.math-inline, .math-block):is(:hover, .ProseMirror-selectednode) { background: #e6efe8; outline: none; }
 .is-empty > .math-content { color: var(--faint); font-style: italic; }
@@ -73,7 +75,7 @@
 /* Figures and tables */
 .sheet-text figure { margin: 0; text-align: center; }
 .figure-image img { display: block; margin: 0 auto 0.7em; max-width: 100%; height: auto; }
-.image-missing { padding: 2em 1em; border: 1px dashed #a5ada3; color: var(--faint); }
+.sheet-text .image-missing { display: block; width: 70%; margin: 0 auto 0.7em; padding: 2.5em 1em; border: 1px dashed #8d978b; border-radius: 4px; background: #f6f8f5; color: #1f5c3f; font: 600 1rem/1.4 'Source Sans 3', sans-serif; cursor: pointer; }
 .sheet-text figure.is-selected .figure-image img { outline: 3px solid var(--accent); outline-offset: 3px; }
 .sheet-text figcaption { font-size: calc(var(--unit) * var(--caption-size)); line-height: 1.4; max-width: 90%; margin: 0 auto; }
 .sheet-text figcaption::before { content: attr(data-number) '. '; font-weight: 700; }
@@ -110,6 +112,7 @@
 .sheet-text hr::after { content: 'Page break'; position: relative; top: -0.8em; padding: 0 0.7em; background: #fff; color: var(--faint); font: 0.85rem/1.4 'Source Sans 3', sans-serif; }
 
 /* Hints in empty lines */
+[data-placeholder] { scroll-margin: 0.6rem; }
 [data-placeholder]::after { content: attr(data-placeholder); color: #6a7368; pointer-events: none; font-weight: inherit; }
 [data-placeholder] > br.ProseMirror-trailingBreak { display: none; }
 .ProseMirror-gapcursor::after { border-top-color: #1f5c3f; width: 2em; border-top-width: 2px; }

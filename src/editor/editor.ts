@@ -19,6 +19,7 @@ import { numberingOf, numbers, numbersKey } from './plugins/numbers';
 import { copiedText } from './plugins/copy';
 import { cleanPastedHtml } from './plugins/paste';
 import { suggest } from './plugins/suggest';
+import { emptyLine } from './emptyLine';
 import { nodeViews, type ImageSource } from './views';
 
 interface Options {
@@ -26,6 +27,8 @@ interface Options {
   body: Node;
   settings: DocumentSettings;
   images: ImageSource;
+  /** Asked for a picture for the selected figure, which has none. */
+  onPictureWanted?: () => void;
   /** Called with image files that were pasted or dropped. */
   onImages: (files: File[], pos: number | null) => void;
   /** Called after every change to the document's contents. */
@@ -45,7 +48,7 @@ export class ModuloEditor {
   /** Changes whenever a formula is opened, so that the field for it starts fresh. */
   fieldKey = 0;
 
-  constructor({ place, body, settings, images, onImages, onChange, onNotice }: Options) {
+  constructor({ place, body, settings, images, onPictureWanted, onImages, onChange, onNotice }: Options) {
     this.settings = settings;
     const getSettings = () => this.settings;
     let state = EditorState.create({
@@ -71,7 +74,7 @@ export class ModuloEditor {
     const imageFiles = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((file) => file.type.startsWith('image/'));
     this.view = new EditorView(place, {
       state,
-      nodeViews: nodeViews(images, {
+      nodeViews: nodeViews(images, () => onPictureWanted?.(), {
         language: () => this.settings.language,
         referenceTo: (node) => this.referenceTo(node),
         onWriting: (note) => {
@@ -97,6 +100,12 @@ export class ModuloEditor {
         this.view.updateState(next.state);
         if (next.transactions.some((t) => t.docChanged)) onChange(next.state.doc);
         this.notify();
+      },
+      // An empty line that shows a hint has no measurable text in it, and Firefox would scroll to the top instead.
+      handleScrollToSelection: (view) => {
+        const line = emptyLine(view);
+        line?.scrollIntoView({ block: 'nearest' });
+        return line !== null;
       },
       handleKeyDown: (_view, event) => !event.isComposing && (this.keyHandler?.(event) ?? false),
       // Copies from this editor already have the right shape.

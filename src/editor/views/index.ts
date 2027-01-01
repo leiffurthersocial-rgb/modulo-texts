@@ -52,18 +52,19 @@ function mathView(display: boolean): NodeViewConstructor {
   };
 }
 
-const figureView = (images: ImageSource): NodeViewConstructor => (initial, view, getPos) => {
+const figureView = (images: ImageSource, onPictureWanted: () => void): NodeViewConstructor => (initial, view, getPos) => {
   const dom = document.createElement('figure');
   const frame = dom.appendChild(document.createElement('div'));
   frame.className = 'figure-image';
   frame.contentEditable = 'false';
   const image = document.createElement('img');
   image.draggable = false;
-  frame.addEventListener('click', () => {
+  frame.addEventListener('click', (event) => {
     const pos = getPos();
     if (pos === undefined) return;
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
     view.focus();
+    if (view.editable && (event.target as HTMLElement).closest('.image-missing')) onPictureWanted();
   });
   const caption = dom.appendChild(document.createElement('div'));
   let node = initial;
@@ -75,7 +76,7 @@ const figureView = (images: ImageSource): NodeViewConstructor => (initial, view,
     const url = await images(asset);
     if (asset !== node.attrs.asset) return;
     if (url) image.src = url;
-    frame.replaceChildren(url ? image : Object.assign(document.createElement('p'), { className: 'image-missing', textContent: 'Image not found' }));
+    frame.replaceChildren(url ? image : Object.assign(document.createElement('button'), { type: 'button', className: 'image-missing', textContent: asset ? 'Picture not found. Choose it again' : 'Add the picture' }));
   };
   void draw(true);
   return {
@@ -127,10 +128,10 @@ const tocView: NodeViewConstructor = (_node, view: EditorView, _getPos, initial)
   return { dom, update: (next, decorations) => next.type.name === 'toc' && (draw(decorations), true), ignoreMutation: () => true };
 };
 
-export const nodeViews = (images: ImageSource, footnotes: FootnoteContext): Record<string, NodeViewConstructor> => ({
+export const nodeViews = (images: ImageSource, onPictureWanted: () => void, footnotes: FootnoteContext): Record<string, NodeViewConstructor> => ({
   math_inline: mathView(false),
   math_block: mathView(true),
-  figure: figureView(images),
+  figure: figureView(images, onPictureWanted),
   toc: tocView,
   footnote: footnoteView(footnotes),
 });

@@ -56,6 +56,14 @@ export function insertTable(rows: number, columns: number): Command {
 export const insertFigure = (attrs: { asset: string; width: number }): Command =>
   insertNode(nodes.figure!.create(attrs, nodes.caption!.create()), 'inside');
 
+/** Puts a picture into the selected figure, in place of the one that is missing. */
+export const fillFigure = (attrs: { asset: string; width: number }): Command => (state, dispatch) => {
+  const { selection } = state;
+  if (!(selection instanceof NodeSelection) || selection.node.type !== nodes.figure) return false;
+  dispatch?.(state.tr.setNodeAttribute(selection.from, 'asset', attrs.asset));
+  return true;
+};
+
 function insertInline(node: Node): Command {
   return (state, dispatch) => {
     const { $from, $to, to } = state.selection;

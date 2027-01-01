@@ -13,7 +13,10 @@ const paste = (page: Page, html: string, plain = 'x') => page.evaluate(([html, p
   const data = new DataTransfer();
   data.setData('text/html', html!);
   data.setData('text/plain', plain!);
-  document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+  // Firefox gives events made by a page an empty clipboard.
+  Object.defineProperty(event, 'clipboardData', { value: data });
+  document.activeElement!.dispatchEvent(event);
 }, [html, plain]);
 
 test('opening a formula far down keeps it in view', async ({ page }) => {
@@ -172,6 +175,23 @@ test('the style name stays beside its line when the page changes', async ({ page
   await shortcut(page, 'Mod+p');
   await expect(page.locator('.preview')).toBeVisible();
   await expect.poll(off).toBeLessThan(6);
+});
+
+test('an empty line far down keeps the cursor in view and the style name beside it', async ({ page }, { project }) => {
+  await newPaper(page);
+  await paste(page, `${'<p>Some words to fill the page with text.</p>'.repeat(60)}<p>End</p>`);
+  await text(page).locator('> p').last().click();
+  await page.keyboard.press('End');
+  const before = await page.locator('.desk').evaluate((desk) => desk.scrollTop);
+  expect(before).toBeGreaterThan(300);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('## ');
+  const line = text(page).locator('h2');
+  await expect(line).toBeInViewport({ ratio: 1 });
+  expect(await page.locator('.desk').evaluate((desk) => desk.scrollTop)).toBeGreaterThanOrEqual(before - 20);
+  if (project.name === 'ipad') return;
+  const [mark, heading] = [await page.locator('.margin-mark').boundingBox(), await line.boundingBox()];
+  expect(Math.abs(mark!.y + mark!.height / 2 - heading!.y - heading!.height / 2)).toBeLessThan(8);
 });
 
 test('everything fits a narrow window', async ({ page }) => {

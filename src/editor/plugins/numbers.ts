@@ -39,14 +39,18 @@ function compute(doc: Node, settings: DocumentSettings): NumbersState {
       mark(pos + 1, node.firstChild!, { 'data-number': `${kind === 'table' ? terms.table : terms.figure} ${number}` });
     }
   }
-  for (const [pos, number] of numbering.footnotes) mark(pos, doc.nodeAt(pos)!, { 'data-number': String(number) });
+  for (const [pos, number] of numbering.footnotes) {
+    const joined = doc.resolve(pos).nodeBefore?.type.name === 'footnote';
+    mark(pos, doc.nodeAt(pos)!, { 'data-number': `${joined ? ',' : ''}${number}` });
+  }
 
   const textBlocks = doc.childCount;
   doc.descendants((node, pos, parent) => {
     const name = node.type.name;
     if (name === 'cross_ref') {
-      const text = referenceText(numbering.labels.get(String(node.attrs.target)), node.attrs.form as 'full' | 'number', settings.language);
-      mark(pos, node, text === null ? { 'data-text': 'missing reference', class: 'is-missing' } : { 'data-text': text });
+      const label = numbering.labels.get(String(node.attrs.target));
+      const text = referenceText(label, node.attrs.form as 'full' | 'number', settings.language);
+      mark(pos, node, text === null ? { 'data-text': label ? 'no number' : 'missing reference', class: 'is-missing' } : { 'data-text': text });
     } else if (name === 'toc') {
       const entries = numbering.ordered.filter((label) => label.kind === 'heading' && label.text);
       mark(pos, node, {}, { title: terms.contents, entries });

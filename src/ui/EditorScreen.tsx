@@ -7,7 +7,8 @@ import type { DocumentSession } from '../app/session';
 import { Typesetter, usedAssets } from '../app/typesetter';
 import { STYLES, activeStyle } from '../editor/commands';
 import { ModuloEditor } from '../editor/editor';
-import { insertFigure } from '../editor/insert';
+import { emptyLine } from '../editor/emptyLine';
+import { fillFigure, insertFigure } from '../editor/insert';
 import { mathFieldKey } from '../editor/mathField';
 import { downloadFile, shareFile } from '../export/deliver';
 import { Preview } from '../preview/Preview';
@@ -75,23 +76,27 @@ interface Props {
   store: Store;
   session: DocumentSession;
   isNew: boolean;
+  /** Something to say about the document when it opens. */
+  notice: string | null;
   onLeave: () => void;
 }
 
-export function EditorScreen({ store, session, isNew, onLeave }: Props) {
+export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) {
   const { save, writable, document: current } = useSyncExternalStore(session.subscribe, session.getState);
   const [editor, setEditor] = useState<ModuloEditor | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [zoom, setZoom] = useState(storedZoom);
-  const [message, setMessage] = useState(session.notice);
+  const [message, setMessage] = useState(session.notice ?? notice);
   const place = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+  /** Whether the next picture is for a figure that is there already. */
+  const filling = useRef(false);
   const images = useMemo(() => new ImageCache(store), [store]);
   const typesetter = useMemo(() => new Typesetter(store), [store]);
 
-  const addImages = useCallback(async (view: ModuloEditor, files: File[], pos: number | null) => {
+  const addImages = useCallback(async (view: ModuloEditor, files: File[], pos: number | null, fill = false) => {
     for (const file of files) {
       try {
         const asset = await importImage(file);
@@ -99,7 +104,7 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
         if (pos !== null) view.run((state, dispatch) => (dispatch?.(state.tr.setSelection(Selection.near(state.doc.resolve(pos)))), true));
         // Small pictures keep their size instead of being blown up.
         const width = asset.width < 500 && asset.type !== 'image/svg+xml' ? 40 : 70;
-        view.run(insertFigure({ asset: asset.id, width }));
+        if (!(fill && file === files[0] && view.run(fillFigure({ asset: asset.id, width })))) view.run(insertFigure({ asset: asset.id, width }));
       } catch (error) {
         setMessage(error instanceof Error ? error.message : String(error));
       }
@@ -113,6 +118,10 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
       body: start.body,
       settings: start.settings,
       images: images.url,
+      onPictureWanted: () => {
+        filling.current = true;
+        picker.current?.click();
+      },
       onImages: (files, pos) => void addImages(created, files, pos),
       onChange: (body) => session.setBody(body),
       onNotice: setMessage,
@@ -178,7 +187,10 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
       setPreviewOpen((open) => !open);
       editor?.focus();
     },
-    pickImage: () => picker.current?.click(),
+    pickImage: () => {
+      filling.current = false;
+      picker.current?.click();
+    },
     saveFile: () => void saveFile(),
     saveSource: (format) => void saveSource(format),
     toToolbar: () => {
@@ -286,7 +298,7 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
       <input ref={picker} type="file" accept="image/*" multiple hidden aria-label="Choose images" onChange={(event) => {
         const files = [...(event.target.files ?? [])];
         event.target.value = '';
-        if (editor) void addImages(editor, files, null);
+        if (editor) void addImages(editor, files, null, filling.current);
       }} />
 
       {editor && panel === 'palette' && <Palette editor={editor} onClose={closePanel} onRun={(action) => { closePanel(); runAction(action, editor, host); }} />}
@@ -334,7 +346,7 @@ function MarginMark({ editor, frame, host }: { editor: ModuloEditor; frame: Reac
 
   useLayoutEffect(() => {
     if (start === null || !frame.current) return setTop(null);
-    const line = editor.view.coordsAtPos(start);
+    const line = emptyLine(editor.view)?.getBoundingClientRect() ?? editor.view.coordsAtPos(start);
     setTop((line.top + line.bottom) / 2 - frame.current.getBoundingClientRect().top);
   }, [editor, state, start, frame, resized]);
 

@@ -3,13 +3,20 @@ import { updates } from '../app/offline';
 import { emptyDocument, serializeDocument } from '../schema/document';
 import { sampleBody } from '../schema/sample';
 import { DEFAULT_SETTINGS, TEMPLATE_SETTINGS, type DocumentSettings } from '../schema/settings';
-import { readDocumentFile } from '../storage/files';
+import { importImage } from '../app/images';
+import { openFile, type OpenedFile } from '../import/open';
 import type { DocumentInfo, Store } from '../storage/store';
+
+export interface OpenOptions {
+  isNew?: boolean;
+  /** Something to say about the document when it opens. */
+  notice?: string | null;
+}
 
 interface Props {
   store: Store;
   notice: string | null;
-  onOpen: (id: string, isNew?: boolean) => void;
+  onOpen: (id: string, options?: OpenOptions) => void;
 }
 
 const isInstalled = () => matchMedia('(display-mode: standalone)').matches || ('standalone' in navigator && navigator.standalone === true);
@@ -20,6 +27,13 @@ function when(time: number): string {
   const today = new Date();
   if (date.toDateString() === today.toDateString()) return `today at ${date.toLocaleTimeString(undefined, { timeStyle: 'short' })}`;
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) });
+}
+
+/** What a reader noticed, as one message. */
+function toCheck(notes: string[]): string | null {
+  if (!notes.length) return null;
+  const more = notes.length - 4;
+  return `Worth checking in this document. ${notes.slice(0, 4).map((note) => (/[.!?]$/.test(note) ? note : `${note}.`)).join(' ')}${more > 0 ? ` And ${more} more.` : ''}`;
 }
 
 export function Library({ store, notice, onOpen }: Props) {
@@ -49,26 +63,29 @@ export function Library({ store, notice, onOpen }: Props) {
     const settings = { ...DEFAULT_SETTINGS, template, ...TEMPLATE_SETTINGS[template] };
     const info = await store.create(serializeDocument(emptyDocument(settings)));
     void navigator.storage?.persist?.();
-    onOpen(info.id, true);
+    onOpen(info.id, { isNew: true });
   });
   const openExample = attempt(async () => {
     const info = await store.create(serializeDocument({ body: sampleBody(), settings: DEFAULT_SETTINGS, bibliography: '' }));
     onOpen(info.id);
   });
+  const add = async ({ saved, assets }: OpenedFile): Promise<string> => {
+    for (const asset of assets) await store.addAsset(asset);
+    return (await store.create(saved)).id;
+  };
   const openFiles = async (files: File[]) => {
-    let last: string | null = null;
+    let last: { id: string; notice: string | null } | null = null;
     for (const file of files) {
       try {
-        const { saved, assets, damaged } = await readDocumentFile(new Uint8Array(await file.arrayBuffer()));
-        for (const asset of assets) await store.addAsset(asset);
-        const { id } = await store.create(saved);
-        if (damaged) setMessage(`${file.name} is damaged. It was added to your documents, but words or pictures in it may be wrong. Use another copy if you have one.`);
-        else last = id;
+        const opened = await openFile(new Uint8Array(await file.arrayBuffer()), importImage);
+        const id = await add(opened);
+        if (opened.damaged) setMessage(`${file.name} is damaged. It was added to your documents, but words or pictures in it may be wrong. Use another copy if you have one.`);
+        else last = { id, notice: toCheck(opened.notes) };
       } catch (error) {
         setMessage(`${file.name}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    if (last && files.length === 1) onOpen(last);
+    if (last && files.length === 1) onOpen(last.id, { notice: last.notice });
     else await refresh();
   };
   const remove = (info: DocumentInfo) => attempt(async () => {
@@ -94,7 +111,7 @@ export function Library({ store, notice, onOpen }: Props) {
           <button type="button" onClick={create('report')}>New report</button>
           <button type="button" onClick={() => picker.current?.click()}>Open a file</button>
           {/* No file type filter: iPadOS greys out files whose type it doesn't know. */}
-          <input ref={picker} type="file" multiple hidden aria-label="Choose a Modulo file" onChange={(event) => {
+          <input ref={picker} type="file" multiple hidden aria-label="Choose a document" onChange={(event) => {
             const files = [...(event.target.files ?? [])];
             event.target.value = '';
             void openFiles(files);

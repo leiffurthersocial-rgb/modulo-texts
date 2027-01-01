@@ -19,7 +19,6 @@ const PIXEL = Uint8Array.from(
 const startEngine = (font: DocumentSettings['font']) =>
   createEngine({
     wasm: file(require.resolve('@myriaddreamin/typst-ts-web-compiler/wasm')),
-    mitex: file('src/export/typst/mitex/mitex.wasm'),
     fonts: FONT_FILES[font].map((name) => file(`public/fonts/${name}`)),
   });
 
@@ -41,7 +40,7 @@ async function open(data: Uint8Array) {
 async function exported(body: ReturnType<typeof doc>, settings: Partial<DocumentSettings> = {}, assets: ExportAsset[] = []) {
   const request = toTypst({ body, settings: { ...DEFAULT_SETTINGS, ...settings }, bibliography: '' }, new Map(assets.map((a) => [a.id, a])));
   const result = await engine.typeset(request);
-  return { ...(await open(result.pdf)), broken: result.broken, warnings: request.warnings };
+  return { ...(await open(result.pdf)), broken: result.broken, badImages: result.badImages, missing: result.missing, warnings: request.warnings };
 }
 
 const flat = (text: string) => text.replace(/\s+/g, ' ');
@@ -100,8 +99,8 @@ describe('every element reaches the PDF', () => {
       {},
       [{ id: 'img', bytes: PIXEL, type: 'image/png', width: 100, height: 50 }],
     );
-    expect(flat(text)).toContain('Figure 1: A picture');
-    expect(flat(text)).toContain('Table 1: Some values');
+    expect(flat(text)).toContain('Figure 1. A picture');
+    expect(flat(text)).toContain('Table 1. Some values');
     expect(text).toContain('Head');
   });
 
@@ -136,17 +135,36 @@ describe('nothing a person writes can break the export', () => {
   });
 
   test('a formula that cannot be typeset is shown as source and reported', async () => {
-    const { text, broken } = await exported(doc(p('ok ', math('x'), ' bad ', math('\\ce{H2O}')), equation('e', '\\nonsense{1}'), equation('g', 'a=b'), p(ref('e'))));
-    expect(broken.map((b) => b.latex).sort()).toEqual(['\\ce{H2O}', '\\nonsense{1}']);
-    expect(broken[0]!.message).toBeTruthy();
+    const { text, warnings } = await exported(doc(p('ok ', math('x'), ' bad ', math('\\ce{H2O}')), equation('e', '\\nonsense{1}'), equation('g', 'a=b'), p(ref('e'))));
+    expect(warnings).toEqual([{ kind: 'formula', detail: '\\ce{H2O}' }, { kind: 'formula', detail: '\\nonsense{1}' }]);
     expect(text).toContain('\\nonsense{1}');
     expect(text).toContain('(2)');
+  });
+
+  test('a formula that only the PDF engine refuses is found and shown as source', async () => {
+    const request = toTypst({ body: doc(p('one ', math('x'), ' two ', math('y')), equation('e', 'z')), settings: DEFAULT_SETTINGS, bibliography: '' }, new Map());
+    request.formulas[1]!.source = 'nothing.like.this';
+    const { broken, pdf } = await engine.typeset(request);
+    expect(broken).toEqual([{ latex: 'y', message: expect.any(String) }]);
+    expect((await open(pdf)).text).toMatch(/one .* two y/s);
+  });
+
+  test('a damaged picture leaves a frame, and the rest is printed', async () => {
+    const asset = (id: string, bytes: Uint8Array) => ({ id, bytes, type: 'image/png', width: 100, height: 50 });
+    const { text, badImages } = await exported(doc(figure('f', 'bad', 'Broken'), figure('g', 'good', 'Fine')), {}, [asset('bad', PIXEL.slice(0, 20)), asset('good', PIXEL)]);
+    expect(badImages).toBe(1);
+    expect(flat(text)).toMatch(/Image not found .*Figure 1\. Broken .*Figure 2\. Fine/);
+  });
+
+  test('characters no font has are reported', async () => {
+    const { missing } = await exported(doc(p('Grüße e\u0301 – “x” ≈ 漢 😀', math('\\alpha\\text{字}'))));
+    expect(missing).toEqual(['漢', '😀', '字']);
   });
 
   test('a missing image and a missing reference are marked and reported', async () => {
     const { text, warnings } = await exported(doc(figure('f', 'gone', 'Lost'), p('see ', ref('nope'))));
     expect(text).toContain('??');
-    expect(flat(text)).toContain('Figure 1: Lost');
+    expect(flat(text)).toContain('Figure 1. Lost');
     expect(warnings.map((w) => w.kind).sort()).toEqual(['missing-image', 'missing-reference']);
   });
 
@@ -157,6 +175,76 @@ describe('nothing a person writes can break the export', () => {
 
   test('a completely empty document is one page', async () => {
     expect((await exported(doc(p()))).pages).toHaveLength(1);
+  });
+});
+
+describe('what is too wide or stands in an awkward place', () => {
+  /** The furthest right that text reaches, in points, and the page's width. */
+  async function reach(body: ReturnType<typeof doc>, settings: Partial<DocumentSettings> = {}) {
+    const { pdf } = await engine.typeset(toTypst({ body, settings: { ...DEFAULT_SETTINGS, ...settings }, bibliography: '' }, new Map()));
+    const page = await (await getDocument({ data: pdf.slice(), verbosity: 0 }).promise).getPage(1);
+    const { items } = await page.getTextContent();
+    return Math.max(...items.map((item) => ('str' in item && item.str.trim() ? item.transform[4] + item.width : 0)));
+  }
+  const RIGHT = ((210 - 27) / 25.4) * 72 + 1;
+
+  test.each([
+    ['a long address', doc(p('See https://example.org/a/very/long/address/that/goes_on/and/on/without/any/space?and=more&than=that#until-the-end-of-the-line'))],
+    ['a word that never ends', doc(p('x'.repeat(200)))],
+    ['a long equation', doc(equation('e', Array.from({ length: 40 }, (_, i) => `x_{${i}}`).join('+')))],
+    ['a table with many columns', doc(table('t', 'Wide', [Array.from({ length: 14 }, (_, i) => `Measurement${i}`), Array.from({ length: 14 }, () => '1')]))],
+    ['a table with long text', doc(table('t', 'Long', [['Name', 'Description'], ['incomprehensibilities', 'words and more words '.repeat(12)]]))],
+  ])('%s stays on the page', async (_name, body) => {
+    expect(await reach(body)).toBeLessThan(RIGHT);
+  });
+
+  test('a long title is shortened at the top of the page, and formulas in it are not LaTeX', async () => {
+    const title = (...c: Parameters<typeof p>) => doc(n('title', null, ...c), ...Array.from({ length: 40 }, () => p('Words that fill a page. '.repeat(20))));
+    const long = await exported(title('A title that goes on for so long that it can never fit into one line at the top of a page of this size, not even with the smallest of letters'));
+    expect(long.pages[1]!.text).toMatch(/^A title that goes on [^]*?…/);
+    const formula = await exported(title('On ', math('\\alpha^2'), ' decay'));
+    expect((formula.meta.info as { Title: string }).Title).toBe('On α2 decay');
+    expect(formula.pages[1]!.text).not.toContain('alpha');
+  });
+
+  test('two notes in a row are kept apart', async () => {
+    expect((await exported(doc(p('word', footnote('a'), footnote('b'), ' end')))).pages[0]!.text).toMatch(/word\s*1\s*,\s*2\s*end/);
+  });
+
+  test('notes in the header of a table that goes over pages are counted once', async () => {
+    const long = (...head: Parameters<typeof p>) => {
+      const row = (type: string, ...c: Parameters<typeof p>) => n('table_row', null, n(type, null, p(...c)));
+      return doc(n('table_figure', { id: 't' }, n('caption', null, 'Long'), n('table', null, row('table_header', ...head), ...Array.from({ length: 70 }, (_, i) => row('table_cell', String(i))))));
+    };
+    expect((await exported(long('Head'))).text.match(/Head/g)!.length).toBeGreaterThan(1);
+    const { text } = await exported(long('Head', footnote('Only once')));
+    expect(text.match(/Only once/g)).toHaveLength(1);
+    expect(text.match(/Head/g)).toHaveLength(1);
+  });
+
+  test('empty lines and two page breaks in a row are kept', async () => {
+    const top = async (...c: Parameters<typeof doc>) => (await exported(doc(...c))).pages.length;
+    expect(await top(p('a'), n('page_break', null), n('page_break', null), p('b'))).toBe(3);
+    expect(await top(p('a'), ...Array.from({ length: 60 }, () => p()), p('b'))).toBe(2);
+    expect(await top(p('a'), ...Array.from({ length: 60 }, () => p()))).toBe(1);
+  });
+
+  test('\\tag names an equation without a number, and tabs stay', async () => {
+    const { text } = await exported(doc(equation('e', 'a=b\\tag{*}', false), equation('f', 'c=d\\tag{x}'), p('left\tright')));
+    expect(text).toContain('(*)');
+    expect(text).toContain('(1)');
+    expect(text).not.toContain('(x)');
+    expect(text).toMatch(/left\s+right/);
+  });
+
+  test('an empty heading is not in the contents', async () => {
+    const { outline } = await exported(doc(n('toc', null), h(1, 'a', 'One'), h(1, 'b'), p('x')));
+    expect(outline).toHaveLength(1);
+  });
+
+  test('equations over several lines go on over the page break', async () => {
+    const rows = Array.from({ length: 60 }, (_, i) => `a_{${i}} &= b`).join(' \\\\ ');
+    expect((await exported(doc(equation('e', `\\begin{align}${rows}\\end{align}`)))).pages.length).toBeGreaterThan(1);
   });
 });
 
@@ -181,7 +269,7 @@ describe('document settings', () => {
   test('language of generated words', async () => {
     const { text } = await exported(doc(n('abstract', null, p('k')), figure('f', '', 'x'), p(ref('f'))), { language: 'de-CH' });
     expect(text).toContain('Zusammenfassung');
-    expect(flat(text)).toContain('Abbildung 1: x');
+    expect(flat(text)).toContain('Abbildung 1. x');
   });
 
   test.each(Object.keys(FONTS) as DocumentSettings['font'][])('%s is embedded, in every style', async (font) => {

@@ -61,6 +61,12 @@ While typing:
 | `/` | Menu of everything you can insert |
 | `@` | Reference to an equation, figure, table or section |
 
+## Let an AI write a document
+
+Give an AI assistant the file [`public/modulo-rules.md`](public/modulo-rules.md) (once deployed, also at `/modulo-rules.md`) and say what you want written. It answers with a `.modulo` file or a block of text that you save as one. Open it with **Open a file**.
+
+These files are plain text: Markdown with LaTeX formulas, captions, names for cross-references and a short header. `.md` and `.txt` files open too. To include pictures, zip the text as `document.md` together with them and name the zip `.modulo`. Small mistakes are forgiven; the app lists what is worth checking, such as a picture that is still to be added.
+
 ## How it is organised
 
 The document model knows nothing about the screen or the PDF. Everything else reads it.
@@ -75,6 +81,7 @@ The document model knows nothing about the screen or the PDF. Everything else re
 | `src/export/` | `typst/` turns a document into Typst source and compiles it in a worker, which is replaced when it uses too much memory. Other formats would go next to it |
 | `src/preview/` | Shows the PDF's pages |
 | `src/storage/` | Documents, versions and images in IndexedDB, autosave, crash recovery, and the `.modulo` format: a zip with `document.json` and an `assets/` folder |
+| `src/import/` | Reads the plain-text form of `.modulo`, Markdown, and zips with pictures |
 | `src/app/` | Ties these together: an open document, image import, PDF making, offline use |
 | `src/ui/` | The interface (React) |
 | `src/check/` | The iPad test page |

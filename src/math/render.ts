@@ -1,4 +1,4 @@
-import katex from 'katex';
+import { katex, readingOptions } from './katex';
 
 export interface RenderedMath {
   html: string;
@@ -13,7 +13,7 @@ export function renderMath(latex: string, display: boolean): RenderedMath {
   let result = cache.get(key);
   if (!result) {
     try {
-      result = { html: katex.renderToString(latex, { displayMode: display, throwOnError: true, strict: false, maxExpand: 200 }), error: null };
+      result = { html: katex.renderToString(latex, readingOptions(display)), error: null };
     } catch (error) {
       const message = (error instanceof Error ? error.message : String(error)).replace('Undefined control sequence:', 'Unknown command:');
       result = { html: '', error: message.replace(/^KaTeX parse error:\s*/, '').replace(/[\u0332]/g, '').replace(/ at position \d+:.*$/s, '').replace(/ at end of input:.*$/s, '. Something is missing at the end') };

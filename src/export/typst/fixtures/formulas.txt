@@ -1,0 +1,573 @@
+"a"
+(\frac{a}{b})[\frac{a}{b}]
+(x')^2
+-|x|
+0.05<p\leq 0.1
+1+\dots+n,\ 1,\dots,n
+1,000,000
+10\%
+10\,\mu\text{m},\ 10\,\mathrm{\upmu m}
+12\,345{,}67
+1{,}000{,}000.5
+2\times10^{-3},\ 2\cdot10^{-3}
+5€+5\text{€}
+90^\circ+x,\ 50\%+1
+90^\circ, 25\,^\circ\mathrm{C}, 3\,\Omega, \degree
+=|x|
+A/B,\ \left.A\middle/B\right.
+A\cup B\cap C\setminus D\emptyset\varnothing
+A\implies B\iff C\impliedby D
+A\rightleftarrows B,\ A\leftrightharpoons B
+A\subseteq B\subsetneq C\supset D\supseteq E
+A\to B\gets C\mapsto D\longrightarrow E\longmapsto F\hookrightarrow G
+A\xleftarrow{k}B\xleftrightarrow{ab}C\xRightarrow{x}D\xrightleftharpoons[k_2]{k_1}E
+D=\partial-ieA
+D_{\mathrm{KL}}(P\,\|\,Q)
+E&=mc^2
+E=mc^2\label{x}
+E=mc^2\tag*{Einstein}
+E=mc^2\tag{3}
+E^{\circ}_{\text{cell}}
+F_{(2,27)}=4.35,\ p=.021
+H(j\omega)=\frac{1}{1+j\omega RC}
+H_0:\mu=\mu_0\ \text{vs.}\ H_1:\mu\neq\mu_0
+K_a=\frac{[\mathrm{H^+}][\mathrm{A^-}]}{[\mathrm{HA}]}
+M_\odot,\ T_\oplus
+P(A\mid B)=\frac{P(B\mid A)P(A)}{P(B)}
+P(A|B)
+R_{\mu\nu}-\tfrac12 R\,g_{\mu\nu}+\Lambda g_{\mu\nu}=\frac{8\pi G}{c^4}T_{\mu\nu}
+T^{a_1\dots a_n}_{\phantom{a_1\dots a_n}b}
+X'X,\ (X'X)^{-1}X'y
+X\overset{\text{i.i.d.}}{\sim}F,\ X\stackrel{d}{=}Y,\ \underset{x}{\min}
+X\perp\!\!\!\perp Y\mid Z
+X\sim\mathcal{N}(\mu,\sigma^2)
+X_n\xrightarrow{d}X,\ A\xrightarrow[\Delta]{\text{heat}}B
+Y_i=\beta_0+\beta_1X_i+\varepsilon_i,\quad\varepsilon_i\overset{iid}{\sim}\mathcal N(0,\sigma^2)
+Z=R+j\left(\omega L-\frac{1}{\omega C}\right)
+[0,1[
+[\hat x,\hat p]=i\hbar
+\%
+\%\$\&\#\_\{\}
+\AA,\ \text{Å},\ 5\,\text{\AA}
+\AA,\,\text{\AA}
+\Big(\big(x\big)\Big)\bigg[\Bigg\{
+\Big\{x\Big\}
+\Biggl(\frac{a}{b}\Biggr)
+\Bigl(\frac ab\Bigr)+\biggl[\sum_i x\biggr]+\Bigl|x\Bigr|
+\Braket{\phi|\frac{\partial^2}{\partial t^2}|\psi}
+\DeclareMathOperator{\tr}{tr}\tr A
+\Delta G^\circ=-RT\ln K
+\Delta G^{\ominus}
+\Gamma\Delta\Theta\Lambda\Xi\Pi\Sigma\Upsilon\Phi\Psi\Omega
+\Gamma^{\lambda}{}_{\mu\nu}
+\LaTeX\TeX
+\Pr(X>x),\ \gcd(a,b),\ \deg f,\ \hom,\ \arg z
+\Re z,\Im z,\wp,\aleph,\hslash
+\acute e\ddddot x
+\alpha\beta\gamma\delta\epsilon\varepsilon\zeta\eta\theta\vartheta\iota\kappa\varkappa\lambda\mu\nu\xi\pi\varpi\rho\varrho\sigma\varsigma\tau\upsilon\phi\varphi\chi\psi\omega
+\alpha_{i,j}^{(k)}
+\arccot x
+\arg\max_x f,\ \arg\min_{\theta}L
+\argmin_x f(x)
+\bar{x}'_i
+\bar{x}+\bar{xyz}+\hat{\imath}+\tilde{\jmath}
+\bar{x}=\frac1n\sum_{i=1}^nx_i,\ s^2=\frac{1}{n-1}\sum_i(x_i-\bar x)^2
+\begin{Bmatrix}a&b\\c&d\end{Bmatrix}
+\begin{Bmatrix}a\end{Bmatrix}
+\begin{CD}A@>a>>B\\@VVbV@VVcV\\C@>d>>D\end{CD}
+\begin{Vmatrix}a&b\\c&d\end{Vmatrix}
+\begin{align*}a&=b & c&=d\\e&=f\end{align*}
+\begin{align*}x&=1\\y&=2\end{align*}
+\begin{alignat}{2}x&=1&\quad y&=2\\xx&=11&yy&=22\end{alignat}
+\begin{alignedat}{2}x&=1&\quad y&=2\\xx&=11&yy&=22\end{alignedat}
+\begin{aligned}&a=b\\&\quad+cc=dd\end{aligned}
+\begin{aligned}[t]a&=b\\c&=d\end{aligned}
+\begin{aligned}\frac{a}{b}&=\frac{c}{d}\\\frac{e}{f}&=\frac{g}{h}\\\int_0^1 f&=\sum_{i=1}^n x_i\end{aligned}
+\begin{aligned}\min_x\quad & f(x)\\\text{s.t.}\quad & g(x)\le0\\& h(x)=0\end{aligned}
+\begin{aligned}a&=b & c&=d & e&=f\\aa&=bb & cc&=dd & ee&=ff\end{aligned}
+\begin{aligned}a&=b+c\\&=d+e+f\\&=g\end{aligned}
+\begin{aligned}a&=b\\*c&=d\end{aligned}
+\begin{aligned}a&=b\\[2ex]&=[x]\end{aligned}
+\begin{aligned}a&=b\\[6pt]c&=d\end{aligned}
+\begin{aligned}a&=b\\\\c&=d\end{aligned}
+\begin{aligned}a&=b\\c&=d\\\end{aligned}
+\begin{aligned}a=b\\cc=dd\end{aligned}
+\begin{aligned}f(x)&=a\\&-b\end{aligned}
+\begin{aligned}x&=a+b\\&\quad+c\\&+d\\&{}+e\end{aligned}
+\begin{align}a&=b&c&=d\\e&=f&g&=h\end{align}
+\begin{array}{c:c}a&b\\\hdashline c&d\end{array}
+\begin{array}{ccc|c}1&0&2&3\\0&1&4&5\end{array}
+\begin{array}{c|cc}&0&1\\\hline0&a&b\\1&c&d\end{array}
+\begin{array}{c}a\\b\end{array}
+\begin{array}{lcr}aaa&bbb&ccc\\a&b&c\end{array}
+\begin{array}{ll}\text{minimize}&f(x)\\\text{subject to}&g(x)\le0\end{array}
+\begin{array}{l|l}x&y\\\hline1&2\end{array}
+\begin{array}{r@{}l}a&=b\\cc&=dd\end{array}
+\begin{array}{|c|c|}\hline a&b\\\hline c&d\\\hline\end{array}
+\begin{bmatrix}1&0&\cdots&0\\0&1&\cdots&0\\\vdots&\vdots&\ddots&\vdots\\0&0&\cdots&1\end{bmatrix}
+\begin{cases}\dfrac{a}{b}&x<0\\\dfrac{c}{d}&x\ge0\end{cases}
+\begin{cases}\frac{1}{2}x^2,&|x|\le\delta\\\delta(|x|-\frac12\delta),&\text{else}\end{cases}
+\begin{cases}a&b\\[4pt]c&d\end{cases}
+\begin{cases}a\\b\\\end{cases}
+\begin{dcases}\frac{a}{b}&x\\\frac{c}{d}&y\end{dcases}
+\begin{equation}E=mc^2\end{equation}
+\begin{gathered}a=b\\c+d+e=f\end{gathered}
+\begin{gather}a=b\\c+d+e=f\end{gather}
+\begin{matrix}a&b\\[1em]c&d\end{matrix}
+\begin{matrix}a\\b\end{matrix}
+\begin{multline}a+b\\+c\end{multline}
+\begin{pmatrix*}[r]-1&2\\3&-4\end{pmatrix*}
+\begin{pmatrix}-1&2\\+3&-4\end{pmatrix}
+\begin{pmatrix}1,2&3;4\\a:b&c\end{pmatrix}
+\begin{pmatrix}\cos\theta&-\sin\theta\\\sin\theta&\cos\theta\end{pmatrix}
+\begin{pmatrix}\frac{a}{b}&\frac{c}{d}\\\frac{e}{f}&\frac{g}{h}\end{pmatrix}
+\begin{pmatrix}a&&b\\&c&\end{pmatrix}
+\begin{pmatrix}a&b\\c&d\end{pmatrix}\begin{pmatrix}x\\y\end{pmatrix}
+\begin{pmatrix}a\\[2pt]b\end{pmatrix}
+\begin{rcases}a\\b\end{rcases}\Rightarrow c
+\begin{split}a&=b\\&=c\end{split}
+\begin{vmatrix}\hat i&\hat j&\hat k\\a_1&a_2&a_3\\b_1&b_2&b_3\end{vmatrix}
+\begin{vmatrix}a&b\\c&d\end{vmatrix}=ad-bc
+\big(\frac ab\big),\ \big/,\ \big\|x\big\|
+\big[\big(a\big)b\big]
+\big\langle u,v\big\rangle
+\big\|x\big\|,\ \bigl\|x\bigr\|
+\bigcup_{i}\bigcap_i\bigoplus_i\bigotimes_i\bigvee_i\bigwedge_i\bigsqcup_i
+\bigl(\begin{smallmatrix}a&b\\c&d\end{smallmatrix}\bigr)
+\bigl\{x\bigr\}\bigl[x\bigr]
+\big|\frac ab\big|,\ \bigl|x\bigr|,\ f\big|_{x=0}
+\binom{n}{k}=\frac{n!}{k!(n-k)!}
+\bm{\mathcal{L}}+\boldsymbol{\mathcal{L}}+\mathbf{\mathcal{L}}
+\boldsymbol{0}+\mathbf{0}+\boldsymbol{1}+\boldsymbol{+}+\boldsymbol{=}
+\boldsymbol{\Sigma}\mathbf{\Sigma}\boldsymbol{\mu}\boldsymbol{\theta}\boldsymbol{\varepsilon}\boldsymbol{\phi}
+\boldsymbol{\ell}+\mathbf{\ell}+\mathrm{\ell}
+\boldsymbol{\nabla}\cdot\boldsymbol{E}+\boldsymbol{\partial}+\boldsymbol{\infty}+\boldsymbol{\hbar}
+\boxed{E=mc^2}
+\braket{\phi|\psi}
+\bra{\phi}\hat{A}\ket{\psi}
+\cancel{x}+\bcancel{y}+\xcancel{z}+\sout{abc}
+\cdots+\cdots
+\ce{2H2 + O2 -> 2H2O}
+\cfrac{1}{1+\cfrac{1}{1+x}}
+\char"41
+\checkmark\,\cdots\,\ldots\,\vdots\,\ddots
+\chi^2=\sum\frac{(O-E)^2}{E}
+\clubsuit\diamondsuit\heartsuit\spadesuit
+\colorbox{yellow}{$x$}
+\color{blue}{x}+y
+\color{red}x+y
+\dagger\ddagger\S
+\ddot\theta+\frac g\ell\sin\theta=0
+\ddot{\vec r}
+\def\R{\mathbb{R}}x\in\R
+\dfrac{a}{b}\tfrac{a}{b}
+\digamma\ell\imath\jmath\eth
+\dim V,\ \ker f,\ \det A,\ \operatorname{rank}A
+\displaystyle\sum_{i}x_i \textstyle\sum_i x_i
+\dot q_i
+\dot{\mathbf{x}}=\mathbf{A}\mathbf{x}+\mathbf{B}\mathbf{u}
+\dot{q}_i^2
+\dot{x},\ddot{x},\dddot{x}
+\ell+1,\ \hbar+1,\ \forall x+y
+\emph{a}
+\forall\epsilon>0\,\exists\delta>0
+\frac12+\frac1x+\sqrt2+x^\alpha+2^10
+\frac{(a)(b)}{c}
+\frac{(a+b)}{(c)}
+\frac{-b \pm \sqrt{b^2-4ac}}{2a}
+\frac{1}{\sqrt{2\pi\sigma^2}}\exp\!\left(-\frac{(x-\mu)^2}{2\sigma^2}\right)
+\frac{\frac{a}{b}}{c}
+\frac{\hbar^2}{2m}\nabla^2+V(x)
+\frac{\mathrm d^2y}{\mathrm dx^2}+\omega^2y=0
+\frac{\partial^2 u}{\partial x^2}+\frac{\partial^2 u}{\partial y^2}=0
+\frac{a/b}{c/d}+a/b
+\frac{a}
+\frac{dy}{dx}\bigg|_{x=0}
+\frac{d}{dt}\frac{\partial L}{\partial\dot q_i}-\frac{\partial L}{\partial q_i}=0
+\frac{}{}
+\genfrac{(}{)}{0pt}{}{n}{k}
+\genfrac{}{}{0pt}{1}{a}{b}
+\hat{\beta}=(X^\top X)^{-1}X^\top y
+\hat{\hat x}
+\hat{\mathbf{x}}_{k|k-1}
+\hat{a}^\dagger|n\rangle=\sqrt{n+1}\,|n+1\rangle
+\hat{p}\pm1.96\sqrt{\frac{\hat{p}(1-\hat{p})}{n}}
+\hat{x}_i'
+\hbar\omega+\hslash
+\hfill x
+\href{https://a.org}{x}
+\iiint_V\oiint_S\oiiint
+\iint_D f\,dA,\ \idotsint
+\infty+1,\ \infty-\infty
+\int\!\!\!\int
+\int\limits_0^1 f
+\int_0^1\!\!\int_0^1 f\,dx\,dy
+\int_a^b\!f(x)\,dx=F(x)\Big|_a^b
+\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
+\int_{\Omega}\nabla u\cdot\nabla v\,\mathrm{d}x
+\int|f|^2d\mu
+\langle 0|T\phi(x)\phi(y)|0\rangle
+\langle u,v\rangle_{L^2(\Omega)}
+\langle x|y\rangle,\ \langle\phi|\hat{A}|\psi\rangle
+\langle\psi|\hat H|\psi\rangle = E
+\lbrace x\rbrace\lbrack y\rbrack
+\left(\begin{array}{rr}-1&10\\100&-2\end{array}\right)
+\left(\begin{matrix}a&b\\c&d\end{matrix}\right)
+\left(\frac{a}{b}\right)^{\!2}
+\left(\nabla^2+k^2\right)u=0
+\left(\sum_{i=1}^n\right)^2
+\left(a,b;c\right)
+\left(x
+\left(x\right)+\left|x\right|+\left\vert x\right\vert+\left\Vert x\right\Vert
+\left(x_i\right)'
+\left.F(x)\right|_{a}^{b}
+\left.\begin{aligned}a&=1\\b&=2\end{aligned}\right\}\Rightarrow c
+\left.\frac{\partial f}{\partial x}\right|_{x=0}
+\left.\right|
+\left.a\right\}
+\left/\frac ab\right\backslash
+\left<x\right>
+\left[F(x)\right]_a^b
+\left[\begin{array}{cc|c}1&2&3\\4&5&6\end{array}\right]
+\left[\frac ab\right)
+\left\langle \frac{a}{b} \middle| \hat{O} \middle| \frac{c}{d}\right\rangle
+\left\lfloor\frac{n}{2}\right\rfloor\left\lceil\frac n2\right\rceil
+\left\{\begin{array}{ll}x&\text{if }x>0\\-x&\text{otherwise}\end{array}\right.
+\left\{\frac ab\right\}
+\left\{a\right.
+\left\|\frac{x}{y}\right\|
+\leftrightarrow\Leftrightarrow\Leftarrow\Longrightarrow
+\left|\frac{a}{b}\right|^2
+\leqslant\geqslant\lesssim\gtrsim\nleq\prec\succ\preceq\succeq
+\lim\limits_{x\to0}f
+\lim_{\substack{x\to0\\y\to0}}
+\lim_{h\to0}\frac{f(x+h)-f(x)}{h}
+\lim_{x\to 0}\frac{\sin x}{x}=1
+\limits_x
+\limsup\limits_{n}
+\limsup_{n\to\infty}a_n,\ \liminf_{n\to\infty}a_n
+\llbracket x\rrbracket
+\ln\left(\frac{1+x}{1-x}\right)
+\log|x|
+\lvert\!\lvert\!\lvert x
+\mathbb{E}[X|Y=y]
+\mathbb{E}_{x\sim p}\left[\log\frac{p(x)}{q(x)}\right]
+\mathbb{P}(A),\ \mathbb{1}_{A},\ \mathbbm{1}
+\mathbb{R}\mathbb{N}\mathbb{Z}\mathbb{Q}\mathbb{C}\mathbb{1}
+\mathbb{abc}\Bbbk
+\mathbf{12}+\mathrm{12}+\mathit{12}
+\mathbf{1}_{\{x>0\}}
+\mathbf{A}^{\mathsf{T}}\mathbf{A}^{-1}A^*A^{\dagger}
+\mathbf{A}_{ij}\mathbf{x}\cdot\mathbf{y}
+\mathbf{F}=q(\mathbf{E}+\mathbf{v}\times\mathbf{B})
+\mathbf{\alpha}+\mathbf{\Gamma}+\boldsymbol{x}+\boldsymbol{\nabla}
+\mathbf{\hat{n}}+\hat{\mathbf n}+\vec{\boldsymbol\omega}
+\mathbf{x+y}
+\mathbf{x_i}
+\mathbf{x}\boldsymbol{\alpha}\bm{\beta}\mathit{diff}\mathrm{d}x
+\mathbf{x}_i'
+\mathcal{ABCXYZ}\mathscr{ABCL}\mathfrak{g}\mathsf{T}\mathtt{x}
+\mathcal{F}\{f(t)\}(\omega)
+\mathcal{L}=-\frac14F_{\mu\nu}F^{\mu\nu}+\bar\psi(i\gamma^\mu D_\mu-m)\psi
+\mathcal{O}(n\log n),\ \mathcal O(n^2)
+\mathchoice{a}{b}{c}{d}
+\mathclap{abc}\mathllap{ab}\mathrlap{cd}x
+\mathfrak{su}(2)\oplus\mathfrak u(1)
+\mathopen{}\left(x\right)\mathclose{}
+\mathop{\arg\max}\limits_{x}
+\mathop{\mathrm{arg\,min}}_x f(x)
+\mathop{\mathrm{argmin}}\limits_{x\in X} f
+\mathop{\rm tr}A
+\mathop{\sum\nolimits}_{i} x
+\mathring{A}+\acute{a}+\grave{a}+\breve{a}+\check{a}
+\mathrm{CH_3COOH}\xrightarrow{\Delta}\mathrm{CO_2}\uparrow
+\mathrm{C}{=}\mathrm{C},\ \mathrm{C}{\equiv}\mathrm{N}
+\mathrm{Fe^{3+}},\ \mathrm{SO_4^{2-}}
+\mathrm{H_2O}\rightleftharpoons\mathrm{H^+}+\mathrm{OH^-}
+\mathrm{P}\left(A\middle|B\right)
+\mathrm{Re}=\frac{\rho v L}{\mu},\ \mathrm{N\,m^{-1}}
+\mathrm{\alpha}+\mathit{\Gamma}
+\mathrm{\mathbf{x}}
+\mathrm{\mu m}+\mathrm{\Omega}+\mathrm{^\circ C}
+\mathrm{a b}+\mathrm{a~b}+\mathrm{d}x
+\mathrm{const.}
+\mathrm{d}\mathbf{r},\ \mathrm{d}^3r
+\mathrm{e}^{\mathrm{i}\pi}+1=0
+\mathrm{kg\,m/s^2}+\mathrm{kg\cdot m\cdot s^{-2}}
+\mathrm{max}+\mathrm{H}_2\mathrm{SO}_4
+\mathrm{pH}=-\log_{10}[\mathrm{H}^+]
+\mathrm{é}+\mathrm{für}
+\mathscr{F},\ \mathscr F\{x\}
+\mathscr{L}(\theta)
+\mathsf{ABC}\mathsf{xyz}
+\mathtt{code\_x}
+\max(|a|,|b|)
+\max\{a,b\}
+\max_{x\in X}f(x),\ \sup_x g,\ \inf_x h
+\mbox{for } x
+\min_{w,b}\frac12\|w\|^2
+\mu\mathrm{m},\ \text{µm}, \text{°C}
+\nabla=\hat x\partial_x
+\nabla\times\mathbf{B} = \mu_0\mathbf{J}+\mu_0\varepsilon_0\frac{\partial\mathbf{E}}{\partial t}
+\nabla^2 f+V
+\nabla^2+V
+\nabla^2-\frac{1}{c^2}\partial_t^2
+\natural\flat\sharp
+\neg p\land\neg q,\ \neg+1
+\newcommand{\v}{\mathbf{v}}\v\cdot\v
+\nexists,\ \nmid,\ \nparallel,\ \ncong
+\not= \not\in \not\equiv \not\subset
+\not\parallel\not\mid\not\leq
+\not\perp,\ \not\exists,\ \not\sim,\ \not<,\ \not\to
+\not{p}+\not\partial
+\oint\!\!\!\oint
+\oint_C\vec B\cdot d\vec l=\mu_0I
+\oint_{\partial\Sigma}\mathbf{E}\cdot d\boldsymbol{\ell}=-\frac{d}{dt}\iint_\Sigma\mathbf{B}\cdot d\mathbf{S}
+\operatorname*{arg\,max}_\theta L(\theta)
+\operatorname*{ess\,sup}_{x}f
+\operatorname{Var}(X)=\mathbb{E}[X^2]-(\mathbb{E}[X])^2
+\operatorname{arg\,max}_\theta L(\theta)
+\operatorname{sgn}(x)\operatorname{tr}\mathbf A
+\oplus\otimes\odot\ominus\oslash
+\overbrace{\underbrace{a}_{b}}^{c}
+\overleftrightarrow{AB}\overleftarrow{AB}
+\overline{X}\pm z_{\alpha/2}\frac{\sigma}{\sqrt{n}}
+\overline{\overline{A}}
+\overset{!}{=},\ \overset{?}{=}
+\overset{\circ}{A}
+\overset{a}{\underset{b}{X}}
+\partial+1,\ \partial_x+\partial_y,\ \partial^2-m^2
+\perp\!\!\!\perp
+\phantom{x}y\hphantom{abc}z\vphantom{\frac ab}
+\pm5,\ -5,\ 3-5,\ a=-b,\ (-1)
+\pounds\yen\euro\S\P\copyright
+\prod\limits_{i}
+\prod_{i=1}^n x_i, \coprod_i
+\raisebox{2pt}{$x$}
+\rho=\sum_i p_i|\psi_i\rangle\langle\psi_i|
+\rm abc
+\rule{1cm}{1pt}
+\set{x}\Set{x|\frac12}
+\sideset{_a^b}{_c^d}\prod
+\sideset{}{'}\sum_i x
+\sigma_{xx}=\frac{M\,y}{I}\leq f_{yd}
+\sin x\cos y,\ \sin(x),\ 2\sin x
+\sin\!x
+\sin^2 x+\cos^2x=1,\ \log_2n,\ \ln x
+\sin^{-1}x
+\slashed{\partial}\psi
+\smash{\frac ab}+\mathstrut
+\sqrt x y
+\sqrt[3]{x}+\sqrt[n]{\frac{a}{b}}+\sqrt{x}
+\sqrt[]{x}
+\sqrt[n+1]{x}
+\sqrt{(a+b)}
+\sqrt{\frac{a}{b}},\ \sqrt{1+\sqrt{1+x}}
+\stackrel{\text{def}}{=},\ \triangleq,\ \doteq,\ \coloneq
+\stackrel{a}{\to}
+\substack{a\\b}
+\sum\nolimits_{i=1}^n x_i
+\sum_i|x_i|
+\sum_{(i,j)\in E}
+\sum_{\begin{subarray}{l}i\in A\\ j\in B\end{subarray}} c
+\sum_{\substack{0<i<n\\ i\neq j}} a_i
+\sum_{i,j}\prod_{k\neq i}
+\sum_{i=1}^{n}\sum_{j=1}^{m}a_{ij}
+\sum_{n=1}^{\infty} \frac{1}{n^2} = \frac{\pi^2}{6}
+\tan\theta,\arctan2,\sinh x,\coth x,\sec x,\csc x,\cot x
+\textbf{5\%}+\textit{a b}+\textrm{for all }x
+\textbf{bold}\textit{ital}\textrm{rm}\texttt{tt}\textsf{sf}
+\textcolor{#ff8800}{x}+\textcolor{RoyalBlue}{y}
+\textcolor{blue}{x}+y
+\textsc{a}
+\textup{a}\textmd{b}
+\text{ a }x
+\text{"a"}
+\text{#x}
+\text{- a}+\text{= b}+\text{+ c}+\text{1. d}
+\text{50 \%}
+\text{<x>}+\text{a <b> c}
+\text{@ref}
+\text{Größe é ñ ü}
+\text{R\&D}+\text{\#3}+\text{\$5}+\text{50\%}+\text{a\_b}+\text{\{a\}}
+\text{Re}(z)+\text{d}x
+\text{Schrödinger's cat}+\text{``quoted''}+\text{`single'}
+\text{[a]}+\text{(a)}
+\text{\'e \"o \`a \^i \~n \c c}
+\text{\ldots}+\text{\dots}
+\text{\small a}
+\text{\textbf{bold} normal}
+\text{\textit{ab} c}
+\text{\texttt{x}}
+\text{a * b * c}+\text{x _ y}+\text{a@b.c}+\text{<x>}
+\text{a // b}+\text{http://x.org}+\text{/* c */}
+\text{a \textbf{b} c}
+\text{a---b}+\text{a--b}+\text{...}
+\text{a=b}+\text{a/b}+\text{10\,kg}
+\text{a\,b\ c\quad d~e}
+\text{a\\b}
+\text{a}\text{ b}
+\text{a~b}
+\text{don't "quote" a--b 50\% \& \#1 \$5}
+\text{for all }x\in A
+\text{if $x>0$ and }y
+\text{it's}+\text{'a'}+\text{its'}
+\text{x\_1}+\text{x^2}
+\text{Ångström \AA\ and \ss\ and \o}
+\text{é}+é
+\therefore\because\checkmark\bigstar\blacksquare\square\Box\Diamond
+\theta_0'
+\tiny x \Large y
+\top+\bot,\ \emptyset+1,\ \aleph_0+1
+\underbar{x}\underleftarrow{ab}\underrightarrow{ab}
+\underbrace{a+b+c}_{n\text{ terms}}+\overbrace{x+y}^{2}
+\underbrace{x}_{\text{a}}\overbrace{y}^{\text{b}}
+\underline{\underline{A}},\ \overline{AB}
+\underset{\sim}{A}
+\underset{a}{\overset{b}{\longrightarrow}}
+\underset{n\to\infty}{\lim}a_n
+\underset{x\in X}{\operatorname{argmax}}\,f
+\underset{x}{\arg\max}
+\unit{m/s}
+\uparrow\downarrow\updownarrow\Uparrow\nearrow\searrow
+\utilde{x}\overgroup{ab}\undergroup{ab}
+\varGamma\varDelta\varOmega
+\varinjlim\varprojlim
+\varlimsup\varliminf
+\vcenter{x}
+\vdots
+\vec E\cdot\vec B
+\vec{AB},\ \vec{\nabla}
+\vec{F}=m\vec{a}, \overrightarrow{AB}
+\vec{x}\,^\top
+\verb|a_b|
+\widehat{ABC}+\widetilde{xyz}+\overline{z+w}+\underline{ab}
+\widehat{\beta}_{\mathrm{OLS}},\ \widetilde{f}
+\widehat{f\ast g}
+\xrightarrow[\text{below}]{}
+\xrightarrow{\text{long label here}}
+\xrightarrow{k_1}\xrightarrow{}
+\{\,x\,|\,x>0\,\}
+\{a,b\},\ \{1,\dots,n\}
+\{x\in\mathbb{R}:x>0\}
+\{x\mid x>0\}
+\|A\|_F^2+\|B\|
+\|u\|_{L^2}\le C\|f\|
+\|x\|_2=\sqrt{\sum_i|x_i|^2},\ \lVert x\rVert,\ \lvert x\rvert
+\||x|-|y|\|\le\|x-y\|
+]0,1[\ \cup\ [0,1)
+^{14}C
+_2F_1
+a & b
+a \\ b
+a*b, a\ast b, a\star b
+a:b=c:d
+a;b
+a<b>c, a<=b
+a\!b\,c\:d\;e\ f\quad g\qquad h~i
+a\&b
+a\,;b
+a\circ b,\ a\bullet b,\ a\cdot b
+a\colon b,\ f\colon X\to Y
+a\dotsb b\dotsc
+a\equiv b\pmod n,\ a\bmod b
+a\hspace{1cm}b\hspace{2em}c
+a\kern 3pt b\mkern 18mu c\hskip 1em d
+a\leq b\geq c\ll d\gg e\approx f\propto g\cong h\simeq i
+a\mathbin{\|}b,\ a\mathrel{R}b
+a\mod b,\ a \pod{n}
+a\mskip 5mu b
+a\neq b, a\ne b
+a\parallel b\perp c\angle ABC\triangle
+a\text{ if }b
+a^\dagger a+\tfrac12,\ x'+1
+a^b_c,\ a_c^b,\ {a^b}^c
+a_b_c
+a_{(i)}
+a_{(i)}'
+a{\color{red}+b}c
+a‖b
+d(x,y)=\|x-y\|_2^2
+e^{i(kx-\omega t)}
+f'(x)+f''(x)+f'''(x)+y'_1+x'^2
+f(x)=\begin{cases}x^2&\text{if }x\ge0\\-x&\text{otherwise}\end{cases}
+f:A\to B, x:=y, x\coloneqq y
+f^{(2)}_1
+f^{-1},\ f^{(n)}
+f^{\prime}+f^{\prime\prime}
+f_n'(x)+g_{n+1}'
+i\hbar\frac{\partial}{\partial t}\Psi(\mathbf r,t) = \left[-\frac{\hbar^2}{2m}\nabla^2+V(\mathbf r,t)\right]\Psi(\mathbf r,t)
+n! = n(n-1)!
+n!+1,\ (n-1)!-n!
+n!=1
+p(x|y)=\frac{p(y|x)p(x)}{p(y)}
+p\land q\lor\neg r\vdash s\models t
+p\left(x\,\middle|\,\theta\right)
+t_{1/2}=\frac{\ln2}{\lambda}
+v=3{,}5\cdot10^{3}\,\mathrm{m/s}
+x % comment
+x = 3{,}14,\ 1{,}5\,\mathrm{kg}
+x'_i+x_i^{\prime}
+x=y''^{2}
+x\!=\!y,\ x{=}y
+x\gets y,\ x\leadsto y
+x\in(0,1],\ x\in[0,\infty)
+x^
+x^*,\ x^{**},\ z^\ast
+x^+,\ x^-,\ \mathbb R^+,\ \mathbb{R}_{\ge0}
+x^\prime_i,\ x_i'
+x^{(1)}x^{(a+b)}
+x^{(a)(b)}
+x^{2^{n}},\ e^{-\frac{x^2}{2}}
+x^{[1]}
+x^{\top}x^Tx^{\mathrm T}x^\mathsf{T}
+x^{y^{z}}_{a_b}
+x_1'(t)
+x_1,\dots,x_n;\ x_1+\cdots+x_n;\ldots
+x_\mathrm{max}^2
+x_\text{max}+x_{\text{max}}+x_{\rm max}
+x_i'
+x_i'^2
+x_{(a)+(b)}
+x_{ij}''
+x_{}^{2}
+x²+y³
+x·y
+x̂
+x→∞
+y_1'=y_2,\quad y_2'=-y_1
+{\bf x}+{\rm d}x+{\cal L}+{\it ab}
+{\color{red}x}+y
+{\displaystyle\frac{a}{b}}+{\textstyle\frac{a}{b}}+{\scriptstyle x}
+{\mathbf{x}_i}^T
+{a \over b}+{a\atop b}
+{a^b}^c
+{n \choose k}
+{x'}^2
+{x'}_i
+{x^2}'
+{x_i}^2
+{x_i}_j
+{}^{14}\mathrm{C}+{}_Z^A X
+{}^{238}_{92}\mathrm{U}\to{}^{234}_{90}\mathrm{Th}+\alpha
+{}_2F_1(a,b;c;z)
+|\frac{a}{b}|
+|\mathbf{x}-\mathbf{y}|^{2}
+|\psi\rangle=\alpha|0\rangle+\beta|1\rangle
+|\uparrow\rangle\otimes|\downarrow\rangle
+|a+b|\le|a|+|b|
+|x_i-\bar x|
+|x|+|y|\geq|x+y|
+|x|-1=|-x|,\ |x|=x,\ a|b|c
+²H
+½x
+ħω
+α+β≤γ×δ
+ẋ
+ℝ⊂ℂ
+∂f/∂x
+∑_{i=1}^n x_i
+−x+x−1
+√x+√{2}
+∫_0^1 f
+⟨x⟩

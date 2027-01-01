@@ -20,7 +20,7 @@ The Safari-engine measurements use WebKitGTK 2.52.6, which is WebKit on Linux. I
 | Editor engine | **ProseMirror**, used directly |
 | Math input | **LaTeX source with live KaTeX preview**, in a native text field |
 | PDF and paged preview | **Typst**, compiled in the browser with WebAssembly. No server |
-| LaTeX to Typst math | **MiTeX** |
+| LaTeX to Typst math | **Own converter on KaTeX's parser** (MiTeX at first, see below) |
 | Preview display | **PDF.js** showing the same PDF bytes that get exported |
 | Storage | IndexedDB, plus a `.modulo` file (zip: JSON and images) |
 | UI and build | React for the interface around the editor, Vite, TypeScript strict |
@@ -94,6 +94,7 @@ I ran 38 formulas chosen to be awkward. [measured]
 
 - **MiTeX 0.2.8** (Apache-2.0, Rust compiled to WebAssembly, 284 KB): 36 of 38 compiled. The failures were `\ce{H2O}` (chemistry) and a made-up command, both with a **clear error**. 432 formulas converted and typeset in 0.25 s.
 - **tex2typst 0.6.4**: I tested 32 formulas. For `\color`, `\xrightarrow`, `\stackrel`, `\ce` and `\hline` it **returned broken Typst code without reporting an error** (`\color{red}{x}` became `color r e d x`). We couldn't tell the user which formula is wrong, or why.
+- **Replaced after review:** comparing printed pages with the editor showed differences in spacing, arrays and limits. `src/export/typst/formula.ts` now builds the Typst formula from KaTeX's own parse tree, so the PDF and the screen read a formula the same way. More than 500 test formulas compile, and contact sheets of both were compared by eye.
 - **Known MiTeX gap:** `array` loses its vertical and horizontal rules. Compiling isn't the same as being right, so visual comparison tests are needed.
 - **One bad formula would fail the whole PDF.** So every formula is checked as it is typed. If MiTeX rejects it, the editor says so there, and export prints the source in red and lists the problem instead of failing.
 
@@ -219,7 +220,7 @@ What this means for us:
 | Editor | ProseMirror modules, `prosemirror-tables` | MIT | Tiptap, Lexical, Slate, Wordgard |
 | Math on screen | KaTeX | MIT | MathLive (maybe later), MathJax |
 | PDF | typst.ts 0.7.0 in a worker | Apache-2.0 | Paged.js, server Chrome, pdf-lib/jsPDF (no math layout) |
-| Math to PDF | MiTeX 0.2.8 | Apache-2.0 | tex2typst |
+| Math to PDF | Own converter, `src/export/typst/formula.ts` | | MiTeX 0.2.8, tex2typst |
 | Preview | PDF.js | Apache-2.0 | A second renderer that could disagree with the PDF |
 | Interface | React 19 | MIT | Svelte and Solid are good too. React has the most ready-made accessible parts to reuse |
 | Build | Vite 8, TypeScript strict, Vitest, Playwright, vite-plugin-pwa | MIT / Apache-2.0 | |
@@ -230,7 +231,7 @@ What this means for us:
 Following your request to copy what we can:
 
 - **Used as libraries:** everything in the table above.
-- **Copied in, with license kept:** MiTeX's Typst package. Font files from `typst-assets` and `google/fonts`.
+- **Copied in, with license kept:** font files from `typst-assets` and `google/fonts`.
 - **Used as a starting point:** `prosemirror-math` (MIT) for cursor behaviour around formulas, ProseMirror's official footnote example, the Typst templates `charged-ieee` (MIT-0) and `arkheion` (MIT) for the PDF design.
 - **Avoided:** `Erickv8589/premirror`, which appears in searches as a ProseMirror layout library. Its page pushes a Windows zip and looks like malware. Don't download it. Also Vivliostyle and a Typst bundle called `kdoc`: both AGPL, which could force this whole app under the same license.
 

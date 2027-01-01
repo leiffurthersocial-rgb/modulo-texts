@@ -1,0 +1,22 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the rules for AI assistants > their example opens without a complaint, except for the picture it leaves open 1`] = `
+[
+  "title: The pendulum as a clock",
+  "subtitle: Why small swings matter",
+  "authors: Ada Example, Ben Example",
+  "affiliation: University of Somewhere",
+  "abstract(paragraph: A pendulum keeps good time only while its swings are small. We show how quickly it falls behind when they grow.)",
+  "heading1#sec-small: Small swings",
+  "paragraph: A mass $m$ on a light rod of length $\\ell$ obeys",
+  "math_block#eq-motion: \\ddot{\\theta} + \\frac{g}{\\ell}\\sin\\theta = 0.",
+  "paragraph: For small angles, {eq-motion} becomes that of a harmonic oscillator.^[The error is below 1% for angles up to 14 degrees.] Its period is <bold>independent</> of the swing:",
+  "math_block#eq-period: T_0 = 2\\pi\\sqrt{\\frac{\\ell}{g}}.",
+  "heading1#sec-large: Large swings",
+  "paragraph: Section {sec-small#} used an approximation. Without it, a clock loses time, as {tab-loss} shows:",
+  "bullet_list(list_item(paragraph: the period always gets <italic>longer</>;) | list_item(paragraph: the error grows with the square of the swing.))",
+  "table_figure#tab-loss(caption: Time lost per day | table(table_row(table_header(paragraph: Largest angle) | table_header(paragraph: Lost per day)) | table_row(table_cell(paragraph: 5°) | table_cell(paragraph: 41 s)) | table_row(table_cell(paragraph: 10°) | table_cell(paragraph: 2 min 44 s))))",
+  "figure#fig-pendulum(caption: The pendulum and its angle)",
+  "paragraph: The angle is measured from the vertical, see {fig-pendulum}.",
+]
+`;

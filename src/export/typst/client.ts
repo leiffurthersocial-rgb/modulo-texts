@@ -1,4 +1,4 @@
-import type { BrokenFormula } from './engine';
+import type { Typeset } from './engine';
 import type { CompileRequest, WorkerRequest, WorkerResponse } from './protocol';
 
 export interface WorkerLike {
@@ -9,7 +9,7 @@ export interface WorkerLike {
 }
 
 export type CompileResult =
-  | { status: 'ok'; pdf: Uint8Array<ArrayBuffer>; broken: BrokenFormula[]; memoryBytes: number; ms: number }
+  | ({ status: 'ok'; memoryBytes: number; ms: number } & Typeset)
   | { status: 'error'; message: string }
   /** A newer request replaced this one before it ran. */
   | { status: 'superseded' };
@@ -90,9 +90,9 @@ export class TypstClient {
     const job = this.running;
     if (!job || response.id !== job.id) return;
     if (response.ok) {
-      const { pdf, broken, memoryBytes } = response;
-      if (memoryBytes > this.memoryLimitBytes) this.stopWorker();
-      this.finish({ status: 'ok', pdf, broken, memoryBytes, ms: performance.now() - job.startedAt });
+      const { id: _id, ok: _ok, ...result } = response;
+      if (result.memoryBytes > this.memoryLimitBytes) this.stopWorker();
+      this.finish({ status: 'ok', ...result, ms: performance.now() - job.startedAt });
     } else {
       this.finish({ status: 'error', message: response.message });
     }

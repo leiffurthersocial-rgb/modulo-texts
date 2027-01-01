@@ -1,9 +1,10 @@
 import type { Mark, Node } from 'prosemirror-model';
 import { computeNumbering, referenceText } from '../../numbering/numbering';
 import { termsFor } from '../../numbering/terms';
-import { plainText, type ModuloDocument } from '../../schema/document';
+import { plainText, textParts, type ModuloDocument } from '../../schema/document';
 import { layoutFor } from '../../template/layout';
-import type { TypesetRequest } from './engine';
+import type { FormulaSource, TypesetRequest } from './engine';
+import { formulaText, toTypstFormula } from './formula';
 
 export interface ExportAsset {
   id: string;
@@ -15,7 +16,7 @@ export interface ExportAsset {
 }
 
 export interface ExportWarning {
-  kind: 'missing-image' | 'missing-reference';
+  kind: 'missing-image' | 'missing-reference' | 'reference-without-number' | 'formula';
   /** What a person would recognise the place by. */
   detail: string;
 }
@@ -29,6 +30,11 @@ function str(text: string): string {
   const clean = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').toWellFormed();
   return `"${clean.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n').replace(/\r/g, '').replace(/\t/g, '\\t')}"`;
 }
+
+/** Code with spaces up to the next stop, every four letters, in place of tabs. */
+const withSpaces = (code: string) => code.split('\n').map((line) => line.split('\t').reduce((out, part) => out + ' '.repeat(4 - (out.length % 4)) + part)).join('\n');
+/** Text in a paragraph. Typst would turn a tab into a plain space. */
+const words = (text: string) => text.split('\t').map((part) => (part ? `#${str(part)}` : '')).join('#h(2em)');
 
 const WRAP: Record<string, (content: string, mark: Mark) => string> = {
   link: (content, mark) => `#link(${str(String(mark.attrs.href))})[${content}]`,
@@ -50,32 +56,46 @@ export function toTypst(
   const numbering = computeNumbering(body, settings);
   const numberAt = new Map(numbering.ordered.map((label) => [label.pos, label]));
   const formulas = new Map<string, number>();
+  const sources: FormulaSource[] = [];
   const files = new Map<string, Uint8Array>();
   const warnings: ExportWarning[] = [];
 
-  const formula = (latex: string) => {
-    if (!formulas.has(latex)) formulas.set(latex, formulas.size);
-    return formulas.get(latex)!;
-  };
+  /** Formulas are kept apart from the document, so that one which fails can be found and replaced. */
+  function formula(latex: string, display: boolean, number?: string): string {
+    const numbered = number ? `[${words(`(${number})`)}]` : 'none';
+    const made = toTypstFormula(latex, display);
+    if ('error' in made) {
+      warnings.push({ kind: 'formula', detail: latex });
+      return display ? `#display-source(${str(latex)}, ${numbered})` : `#inline-source(${str(latex)})`;
+    }
+    const key = (display ? 'd' : 'i') + latex;
+    if (!formulas.has(key)) {
+      formulas.set(key, sources.length);
+      sources.push({ latex, source: made.source, display });
+    }
+    // An equation's own number comes first, as references use it. \\tag is for equations without one.
+    return display ? `#display-math(${formulas.get(key)}, ${number || made.tag === null ? numbered : `from-math(${str(made.tag)})`})` : `#inline-math(${formulas.get(key)})`;
+  }
   const label = (node: Node) => (node.attrs.id ? `#label(${str(String(node.attrs.id))})` : '');
 
   function inlineNode(node: Node): string {
     switch (node.type.name) {
       case 'text':
-        return node.marks.some((mark) => mark.type.name === 'code') ? `#raw(${str(node.text!)})` : `#${str(node.text!)}`;
+        return node.marks.some((mark) => mark.type.name === 'code') ? `#raw(${str(node.text!)})` : words(node.text!);
       case 'hard_break':
         return '#linebreak()';
       case 'math_inline':
-        return String(node.attrs.latex).trim() ? `#inline-math(${formula(String(node.attrs.latex))})` : '';
+        return String(node.attrs.latex).trim() ? formula(String(node.attrs.latex), false) : '';
       case 'footnote':
         return `#note[${inline(node)}]`;
       case 'citation':
         return `#${str(`[${node.attrs.key}]`)}`;
       case 'cross_ref': {
         const target = String(node.attrs.target);
-        const text = referenceText(numbering.labels.get(target), node.attrs.form as 'full' | 'number', settings.language);
+        const found = numbering.labels.get(target);
+        const text = referenceText(found, node.attrs.form as 'full' | 'number', settings.language);
         if (text !== null) return `#link(label(${str(target)}))[#${str(text)}]`;
-        warnings.push({ kind: 'missing-reference', detail: target });
+        warnings.push({ kind: found ? 'reference-without-number' : 'missing-reference', detail: found?.text ?? target });
         return '#strong("??")';
       }
       default:
@@ -90,6 +110,8 @@ export function toTypst(
       const outer = (node: Node | undefined) => node?.marks.filter((mark) => mark.type.name !== 'code')[depth];
       const mark = outer(nodes[i]);
       let end = i + 1;
+      // Two notes in a row need a comma, or ³ and ⁴ would read as thirty-four.
+      if (isNote(nodes[i]) && isNote(nodes[i - 1])) out += '#note-comma';
       if (!mark) out += inlineNode(nodes[i]!);
       else {
         while (end < nodes.length && outer(nodes[end])?.eq(mark)) end++;
@@ -99,6 +121,7 @@ export function toTypst(
     }
     return out;
   }
+  const isNote = (node: Node | undefined) => node?.type.name === 'footnote';
   const inline = (node: Node) => marked(node.children, 0);
 
   /** Paragraphs are separated by blank lines. Empty ones are left out, as the spacing is the template's job. */
@@ -130,25 +153,36 @@ export function toTypst(
     const widest = asset.height > 0 ? ((maxHeight * asset.width) / asset.height / textWidth) * 100 : 100;
     const width = Math.min(Number(node.attrs.width), widest).toFixed(2);
     const alt = String(node.attrs.alt) || plainText(node.firstChild!);
-    return `image(${str(known ?? path)}, width: ${width}%${alt ? `, alt: ${str(alt)}` : ''})`;
+    return `picture(${str(known ?? path)}, ${width}%, ${alt ? str(alt) : 'none'})`;
   }
 
   function table(node: Node): string {
     const rows = node.children;
     const columns = rows[0]!.children.reduce((sum, cell) => sum + Number(cell.attrs.colspan), 0);
-    const isHeader = (row: Node) => row.children.every((cell) => cell.type.name === 'table_header');
-    const hasHeader = rows.length > 1 && isHeader(rows[0]!) && !isHeader(rows[1]!);
-    const cell = (node: Node) => {
-      const { colspan, rowspan, align } = node.attrs;
-      const content = node.children.map(inline).filter(Boolean).join('#parbreak()');
-      const body = node.type.name === 'table_header' ? `strong[${content}]` : `[${content}]`;
-      return `table.cell(colspan: ${colspan}, rowspan: ${rowspan}, align: ${align}, ${body})`;
-    };
-    const cells = (row: Node) => row.children.map(cell).join(', ');
-    // A header that is repeated on every page can't share cells with the rows below it.
-    const repeat = hasHeader && rows[0]!.children.every((c) => c.attrs.rowspan === 1);
-    const parts = rows.map((row, i) => (i === 0 && repeat ? `table.header(${cells(row)})` : cells(row))).filter(Boolean);
-    return `data-table(${columns}, (${hasHeader ? '1,' : ''}), ${parts.join(', ')})`;
+    const isHeader = (row: Node) => row.childCount > 0 && row.children.every((cell) => cell.type.name === 'table_header');
+    const firstRow = rows.findIndex((row) => !isHeader(row));
+    const header = Math.max(firstRow, 0);
+    const taken: number[] = Array(columns).fill(0);
+    const placed = rows.map((row, y) => {
+      let x = 0;
+      const cells = row.children.map((node) => {
+        const { colspan, rowspan, align } = node.attrs as { colspan: number; rowspan: number; align: string };
+        while (taken[x]! > y) x++;
+        const at = x;
+        for (; x < at + colspan; x++) taken[x] = y + rowspan;
+        const content = node.children.map(inline).filter(Boolean).join('#parbreak()');
+        const body = node.type.name === 'table_header' ? `strong[${content}]` : `[${content}]`;
+        // The longest words decide how narrow a column can get.
+        const long = node.children.flatMap((p) => p.textContent.split(/[\s\u00ad-]+/)).sort((a, b) => b.length - a.length).slice(0, 2).filter(Boolean);
+        return `(x: ${at}, colspan: ${colspan}, rowspan: ${rowspan}, align: ${align}, body: ${body}, words: (${long.map((word) => `${str(word.length > 24 ? word.slice(0, 12) : word)},`).join('')}))`;
+      });
+      return `(${cells.map((cell) => `${cell},`).join('')})`;
+    });
+    // A header is repeated on every page, unless it shares cells with the rows below or has notes, which would be counted again.
+    const top = rows.slice(0, header);
+    const noteIn = (row: Node) => { let found = false; row.descendants((n) => { found ||= isNote(n); }); return found; };
+    const repeat = header > 0 && top.every((row, y) => row.children.every((cell) => y + Number(cell.attrs.rowspan) <= header) && !noteIn(row));
+    return `data-table(${columns}, ${header}, ${repeat}, (${placed.map((row) => `${row},`).join('')}))`;
   }
 
   function block(node: Node, pos: number, inList = false): string {
@@ -166,13 +200,13 @@ export function toTypst(
       }
       case 'heading': {
         const number = numberAt.get(pos)?.number;
-        return `#heading-block(${node.attrs.level}, ${number ? str(number) : 'none'})[${inline(node)}]${label(node)}`;
+        return `#heading-block(${node.attrs.level}, ${number ? str(number) : 'none'}, ${node.childCount > 0})[${inline(node)}]${label(node)}`;
       }
       case 'quote':
         return `#quoted[${blocks(node, pos + 1)}]`;
       case 'code_block':
         return node.childCount
-          ? `#code(${node.attrs.language ? str(String(node.attrs.language)) : 'none'}, ${str(node.textContent)})`
+          ? `#code(${node.attrs.language ? str(String(node.attrs.language)) : 'none'}, ${str(withSpaces(node.textContent))})`
           : '';
       case 'bullet_list':
         return list(node, pos, inList, 'list');
@@ -182,7 +216,7 @@ export function toTypst(
         const latex = String(node.attrs.latex);
         const number = numberAt.get(pos)?.number;
         // An empty equation still counts, because the editor shows its number.
-        return `#display-math(${formula(latex.trim() ? latex : '\\;')}, ${number ? str(number) : 'none'})${label(node)}`;
+        return `${formula(latex.trim() ? latex : '\\;', true, number)}${label(node)}`;
       }
       case 'figure':
       case 'table_figure': {
@@ -205,32 +239,39 @@ export function toTypst(
 
   const children = body.children;
   const front = (name: string) => children.find((node) => node.type.name === name);
-  const title = front('title') ? plainText(front('title')!).trim() : '';
-  const authors = front('authors') ? plainText(front('authors')!).trim() : '';
+  const readable = (node: Node | undefined) => (node ? textParts(node).map((part) => (part.math ? formulaText(part.text) : part.text)).join('').replace(/\s+/g, ' ').trim() : '');
+  const title = readable(front('title'));
+  const authors = readable(front('authors'));
   const [lang, region] = settings.language.split('-');
   const info = [
     `title: ${title ? str(title) : 'none'}`,
     `authors: (${authors ? `${str(authors)},` : ''})`,
     `lang: ${str(lang!)}`,
     `region: ${region ? str(region) : 'none'}`,
-    `header: ${settings.runningHeader && title ? str(title) : 'none'}`,
+    `header: ${settings.runningHeader && title ? `[${marked(front('title')!.children.filter((node) => !isNote(node) && node.type.name !== 'hard_break'), 0)}]` : 'none'}`,
     `numbers: ${settings.pageNumbers}`,
   ].join(', ');
 
   const isFront = (node: Node) => ['title', 'subtitle', 'authors', 'affiliation', 'abstract'].includes(node.type.name);
   let frontOpen = children.some((node) => isFront(node) && node.textContent + node.childCount !== '0');
   const parts: string[] = [];
-  body.forEach((node, offset) => {
+  const isEmpty = (node: Node) => node.type.name === 'paragraph' && node.childCount === 0;
+  const last = children.findLastIndex((node) => !isEmpty(node));
+  const firstText = children.findIndex((node) => !isFront(node) && !isEmpty(node));
+  body.forEach((node, offset, index) => {
     if (frontOpen && !isFront(node)) {
       parts.push(`#v(${layout.front.after * layout.fontSizePt}pt, weak: true)`);
       frontOpen = false;
     }
-    parts.push(block(node, offset));
+    // Empty lines are kept between blocks, as the writer sees them on the page. Before the first and after the last they mean nothing.
+    if (isEmpty(node)) parts.push(index > firstText && index < last ? '#blank-line' : '');
+    else if (node.type.name === 'page_break' && [index - 1, index + 1].some((i) => children[i]?.type.name === 'page_break')) parts.push('#pagebreak()');
+    else parts.push(block(node, offset));
   });
 
   return {
     source: `#import "/template.typ": *\n#show: modulo.with((${info}))\n\n${parts.filter(Boolean).join('\n\n')}\n`,
-    formulas: [...formulas.keys()],
+    formulas: sources,
     layout: JSON.stringify(layout),
     files: [...files].map(([path, bytes]) => ({ path, bytes })),
     warnings,

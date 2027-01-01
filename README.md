@@ -81,6 +81,7 @@ The document model knows nothing about the screen or the PDF. Everything else re
 | `src/export/` | `typst/` turns a document into Typst source and compiles it in a worker, which is replaced when it uses too much memory. Other formats would go next to it |
 | `src/preview/` | Shows the PDF's pages |
 | `src/storage/` | Documents, versions and images in IndexedDB, autosave, crash recovery, and the `.modulo` format: a zip with `document.json` and an `assets/` folder |
+| `src/citations/` | Reads BibTeX, and works out citations and the list of sources |
 | `src/import/` | Reads the plain-text form of `.modulo`, Markdown, and zips with pictures |
 | `src/app/` | Ties these together: an open document, image import, PDF making, offline use |
 | `src/ui/` | The interface (React) |

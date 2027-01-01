@@ -1,3 +1,4 @@
+import { Sources } from './panels/Sources';
 import { Selection } from 'prosemirror-state';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
@@ -117,6 +118,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
       place: place.current!,
       body: start.body,
       settings: start.settings,
+      bibliography: start.bibliography,
       images: images.url,
       onPictureWanted: () => {
         filling.current = true;
@@ -137,6 +139,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
   }, [session, images, typesetter, addImages, isNew]);
 
   useEffect(() => editor?.setSettings(current.settings), [editor, current.settings]);
+  useEffect(() => editor?.setBibliography(current.bibliography), [editor, current.bibliography]);
   useEffect(() => editor?.setEditable(writable), [editor, writable]);
 
   useEffect(() => {
@@ -306,6 +309,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
       {panel === 'settings' && <Settings settings={current.settings} zoom={zoom} onZoom={changeZoom} onChange={(settings) => session.setSettings(settings)} onClose={closePanel} />}
       {editor && panel === 'versions' && <Versions store={store} session={session} editor={editor} onClose={closePanel} />}
       {editor && panel === 'describe' && <DescribeDialog editor={editor} onClose={closePanel} />}
+      {editor && panel === 'sources' && <Sources editor={editor} session={session} onClose={closePanel} />}
       {editor && panel === 'link' && <LinkDialog editor={editor} onClose={closePanel} />}
       {panel === 'export' && <ExportDialog session={session} typesetter={typesetter} onClose={closePanel} />}
     </div>
@@ -325,12 +329,12 @@ function OnPage({ editor, frame, host, session }: { editor: ModuloEditor; frame:
   const state = useEditorState(editor);
   useSyncExternalStore(editor.subscribe, () => editor.writing.state);
   const mathOpen = mathFieldKey.getState(state)!.pos !== null;
-  const language = session.getState().document.settings.language;
+  const { settings: { language }, bibliography } = session.getState().document;
   return (
     <>
       {!mathOpen && <MarginMark editor={editor} frame={frame} host={host} />}
       <MathPanel editor={editor} state={state} frame={frame} />
-      <SuggestMenu editor={editor} state={state} host={host} language={language} />
+      <SuggestMenu editor={editor} state={state} host={host} language={language} bibliography={bibliography} />
     </>
   );
 }

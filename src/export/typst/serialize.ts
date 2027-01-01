@@ -1,4 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model';
+import { citationsOf } from '../../citations/citations';
+import type { Segment } from '../../citations/format';
 import { computeNumbering, referenceText } from '../../numbering/numbering';
 import { termsFor } from '../../numbering/terms';
 import { plainText, textParts, type ModuloDocument } from '../../schema/document';
@@ -16,7 +18,7 @@ export interface ExportAsset {
 }
 
 export interface ExportWarning {
-  kind: 'missing-image' | 'missing-reference' | 'reference-without-number' | 'formula';
+  kind: 'missing-image' | 'missing-reference' | 'reference-without-number' | 'missing-source' | 'no-bibliography' | 'formula';
   /** What a person would recognise the place by. */
   detail: string;
 }
@@ -48,9 +50,16 @@ const WRAP: Record<string, (content: string, mark: Mark) => string> = {
 
 /** Turns a document into Typst source and everything needed to compile it. */
 export function toTypst(
-  { body, settings }: ModuloDocument,
+  document: ModuloDocument,
   assets: ReadonlyMap<string, ExportAsset>,
 ): TypesetRequest & { warnings: ExportWarning[] } {
+  const warnings: ExportWarning[] = [];
+  const { body, settings } = document;
+  const citations = citationsOf(document);
+  const listed = body.children.find((node) => node.type.name === 'bibliography');
+  const sourceIds = new Map(listed ? citations.sources.map(({ key }, i) => [key, `source ${i}`]) : []);
+  for (const key of citations.missing) warnings.push({ kind: 'missing-source', detail: key });
+  if (citations.sources.length && !listed) warnings.push({ kind: 'no-bibliography', detail: '' });
   const layout = layoutFor(settings);
   const terms = termsFor(settings.language);
   const numbering = computeNumbering(body, settings);
@@ -58,7 +67,6 @@ export function toTypst(
   const formulas = new Map<string, number>();
   const sources: FormulaSource[] = [];
   const files = new Map<string, Uint8Array>();
-  const warnings: ExportWarning[] = [];
 
   /** Formulas are kept apart from the document, so that one which fails can be found and replaced. */
   function formula(latex: string, display: boolean, number?: string): string {
@@ -76,6 +84,11 @@ export function toTypst(
     // An equation's own number comes first, as references use it. \\tag is for equations without one.
     return display ? `#display-math(${formulas.get(key)}, ${number || made.tag === null ? numbered : `from-math(${str(made.tag)})`})` : `#inline-math(${formulas.get(key)})`;
   }
+  const linkTo = (id: string | undefined, content: string) => (id ? `#link(label(${str(id)}))[${content}]` : content);
+  const segment = ({ text, italic, math, href }: Segment) => {
+    const content = math ? formula(text, false) : italic ? `#emph[${words(text)}]` : words(text);
+    return href ? `#link(${str(href)})[${content}]` : content;
+  };
   const label = (node: Node) => (node.attrs.id ? `#label(${str(String(node.attrs.id))})` : '');
 
   function inlineNode(node: Node): string {
@@ -89,7 +102,7 @@ export function toTypst(
       case 'footnote':
         return `#note[${inline(node)}]`;
       case 'citation':
-        return `#${str(`[${node.attrs.key}]`)}`;
+        return linkTo(sourceIds.get(String(node.attrs.key)), words(citations.byNode.get(node)!));
       case 'cross_ref': {
         const target = String(node.attrs.target);
         const found = numbering.labels.get(target);
@@ -231,7 +244,7 @@ export function toTypst(
       case 'page_break':
         return '#pagebreak(weak: true)';
       case 'bibliography':
-        return '';
+        return citations.sources.length ? `#sources(${str(terms.bibliography)}, (${citations.sources.map(({ key, label, segments }) => `(${label ? str(label) : 'none'}, [${node === listed ? `#metadata(none)#label(${str(sourceIds.get(key)!)})` : ''}${segments.map(segment).join('')}]),`).join('')}))` : '';
       default:
         throw new Error(`Cannot export "${node.type.name}"`);
     }

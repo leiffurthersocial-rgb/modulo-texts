@@ -155,6 +155,19 @@
   in-contents.update(false)
 }
 
+// The cited sources, as (number or none, text)
+#let sources(name, entries) = {
+  heading-block(1, none, true, name)
+  set text(size: 0.93em)
+  set par(justify: false)
+  if entries.first().at(0) != none {
+    grid(columns: (auto, 1fr), column-gutter: 0.6em, row-gutter: 0.8em, ..entries.flatten())
+  } else {
+    set par(hanging-indent: 1.5em, first-line-indent: 0pt, spacing: 0.8em)
+    entries.map(entry => entry.at(1)).join(parbreak())
+  }
+}
+
 // Page
 
 // Long words and addresses may break after a sign, or anywhere if they have none.

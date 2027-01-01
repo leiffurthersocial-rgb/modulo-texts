@@ -8,7 +8,7 @@ import { clearFormatting } from '../editor/keymap';
 import { insertMath } from '../editor/mathField';
 import { schema } from '../schema/schema';
 
-export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference' | 'describe';
+export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference' | 'describe' | 'sources';
 
 /** Things an action can ask the screen around the editor to do. */
 export interface Host {
@@ -62,6 +62,8 @@ export const ACTIONS: Action[] = [
   { id: 'table', name: 'Table', group: 'Insert', slash: true, words: 'grid rows columns', command: insertTable(3, 3) },
   { id: 'footnote', name: 'Footnote', group: 'Insert', slash: true, keys: 'Mod-Alt-f', words: 'note', command: insertFootnote },
   { id: 'reference', name: 'Cross-reference', group: 'Insert', slash: true, words: 'see equation figure table section link @', host: (host) => host.open('reference') },
+  { id: 'sources', name: 'Sources and citations', group: 'Insert', slash: true, words: 'bibtex cite citation literature zotero bibliography references', host: (host) => host.open('sources') },
+  { id: 'bibliography', name: 'List of sources', group: 'Insert', slash: true, words: 'bibliography references literature', command: insertBlock('bibliography') },
   { id: 'toc', name: 'Table of contents', group: 'Insert', slash: true, words: 'outline overview', command: insertBlock('toc') },
   { id: 'pagebreak', name: 'Page break', group: 'Insert', slash: true, words: 'new page', command: insertBlock('page_break') },
 

@@ -248,6 +248,36 @@ describe('what is too wide or stands in an awkward place', () => {
   });
 });
 
+const BIB = '@article{noether, author = {Noether, Emmy}, title = {Invariant $x^2$ problems}, journal = {Nachr.}, year = {1918}, doi = {10.1/a_b}}\n@book{knuth, author = {Knuth, Donald}, title = {The Book}, publisher = {Addison}, year = {1984}}';
+const cite = (key: string) => n('citation', { key });
+describe('citations and the list of sources', () => {
+  const body = doc(p('See ', cite('knuth'), cite('noether'), footnote('Also ', cite('knuth')), '. And ', cite('gone'), '.'), n('bibliography', null));
+  const pdfOf = async (citationStyle: DocumentSettings['citationStyle'], content = body) => {
+    const { warnings, ...request } = toTypst({ body: content, settings: { ...DEFAULT_SETTINGS, citationStyle }, bibliography: BIB }, new Map());
+    return { ...(await open((await engine.typeset(request)).pdf)), warnings };
+  };
+
+  test('with numbers', async () => {
+    const { text, outline, warnings, pages } = await pdfOf('numeric');
+    expect(flat(text)).toMatch(/See \[1, 2\]/);
+    expect(flat(text)).toMatch(/References .*\[1\] D\. Knuth, The Book, Addison, 1984\. .*\[2\] E\. Noether, “Invariant 𝑥\s?2 problems”/u);
+    expect(outline.map((o) => o.title)).toContain('References');
+    expect(warnings).toEqual([{ kind: 'missing-source', detail: 'gone' }]);
+    expect(pages[0]!.links.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test('with author and year, in alphabetical order', async () => {
+    const { text } = await pdfOf('author-year');
+    expect(flat(text)).toMatch(/See \(Knuth, 1984; Noether, 1918\)/);
+    expect(flat(text)).toMatch(/References .*Knuth, D\. \(1984\)\. .*Noether, E\. \(1918\)/);
+  });
+
+  test('without a list, and with two lists', async () => {
+    expect((await pdfOf('numeric', doc(p(cite('knuth'))))).warnings).toEqual([{ kind: 'no-bibliography', detail: '' }]);
+    expect((await pdfOf('numeric', doc(p(cite('knuth')), n('bibliography', null), n('bibliography', null)))).text.match(/The Book/g)).toHaveLength(2);
+  });
+});
+
 describe('document settings', () => {
   const long = doc(n('title', null, 'Running'), ...Array.from({ length: 60 }, () => p('Words that fill a page. '.repeat(20))));
 

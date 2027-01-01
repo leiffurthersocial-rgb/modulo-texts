@@ -27,6 +27,7 @@ export const LANGUAGES = {
   it: 'Italiano',
 } as const;
 
+export const CITATION_STYLES = { numeric: 'Numbers, [1]', 'author-year': 'Author and year, (Noether, 1918)' } as const;
 export const TEMPLATES = { paper: 'Paper', report: 'Report' } as const;
 export const FONT_SIZES = [10, 10.5, 11, 12, 13, 14] as const;
 export const LINE_SPACINGS = [1.2, 1.35, 1.5, 1.75, 2] as const;
@@ -39,6 +40,7 @@ export interface DocumentSettings {
   margins: keyof typeof MARGINS;
   paper: keyof typeof PAPERS;
   language: keyof typeof LANGUAGES;
+  citationStyle: keyof typeof CITATION_STYLES;
   numberHeadings: boolean;
   runningHeader: boolean;
   pageNumbers: boolean;
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: DocumentSettings = {
   margins: 'normal',
   paper: 'a4',
   language: 'en-GB',
+  citationStyle: 'numeric',
   numberHeadings: true,
   runningHeader: true,
   pageNumbers: true,
@@ -81,6 +84,7 @@ export function normalizeSettings(value: unknown): DocumentSettings {
     margins: oneOf(MARGINS, 'margins', d.margins),
     paper: oneOf(PAPERS, 'paper', d.paper),
     language: oneOf(LANGUAGES, 'language', d.language),
+    citationStyle: oneOf(CITATION_STYLES, 'citationStyle', d.citationStyle),
     numberHeadings: flag('numberHeadings', d.numberHeadings),
     runningHeader: flag('runningHeader', d.runningHeader),
     pageNumbers: flag('pageNumbers', d.pageNumbers),

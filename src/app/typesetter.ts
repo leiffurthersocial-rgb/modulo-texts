@@ -30,6 +30,9 @@ export function pdfNotes(warnings: ExportWarning[], { broken, badImages, missing
   const images = count('missing-image');
   if (references) notes.push(plural(references, 'One cross-reference points to something that was deleted. It prints as “??”.', '# cross-references point to things that were deleted. They print as “??”.'));
   if (images) notes.push(plural(images, 'One image is missing. A frame is printed instead.', '# images are missing. Frames are printed instead.'));
+  const unknown = warnings.filter((w) => w.kind === 'missing-source').map((w) => w.detail);
+  if (unknown.length) notes.push(`Not in your list of sources: ${unknown.join(', ')}. Add ${unknown.length === 1 ? 'it' : 'them'} under Sources.`);
+  if (count('no-bibliography')) notes.push('You cite sources, but the document has no list of sources. Insert one at the end.');
   const unnumbered = count('reference-without-number');
   if (unnumbered) notes.push(plural(unnumbered, 'One cross-reference points to something without a number. It prints as “??”.', '# cross-references point to things without a number. They print as “??”.'));
   if (badImages) notes.push(plural(badImages, 'One image is damaged. A frame is printed instead.', '# images are damaged. Frames are printed instead.'));

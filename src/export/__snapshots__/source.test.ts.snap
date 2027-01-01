@@ -157,3 +157,51 @@ Clockmakers keep the swing below about three degrees for the reason given in Sec
 [^1]: The error of this approximation is below 1% for angles up to 14 degrees.
 "
 `;
+
+exports[`citations and sources as source text 1`] = `
+"See \\[1, 2\\] and \\[gone?\\].
+
+# References
+
+\\[1\\] E. Noether, “Invariant $x^2$ problems”, *Nachr.*, 1918, [doi:10.1/a\\_b](<https://doi.org/10.1/a_b>).
+
+\\[2\\] D. Knuth, *The Book*, Addison, 1984.
+"
+`;
+
+exports[`citations and sources as source text 2`] = `
+"See (Noether, 1918; Knuth, 1984) and (gone?).
+
+# References
+
+Knuth, D. (1984). *The Book*. Addison.
+
+Noether, E. (1918). Invariant $x^2$ problems. *Nachr.* [doi:10.1/a\\_b](<https://doi.org/10.1/a_b>).
+"
+`;
+
+exports[`citations and sources as source text 3`] = `
+"
+See \\cite{noether}\\cite{knuth} and [gone?].
+
+\\renewcommand{\\refname}{References}
+\\begin{thebibliography}{2}
+\\bibitem{noether} E.~Noether, “Invariant $x^2$ problems”, \\emph{Nachr.}, 1918, \\href{https://doi.org/10.1/a_b}{doi:10.1/a\\_b}.
+\\bibitem{knuth} D.~Knuth, \\emph{The Book}, Addison, 1984.
+\\end{thebibliography}
+\\end{document}
+"
+`;
+
+exports[`citations and sources as source text 4`] = `
+"
+See (Noether, 1918; Knuth, 1984) and (gone?).
+
+\\section*{References}
+{\\raggedright
+\\hangindent=1.5em\\noindent Knuth, D. (1984). \\emph{The Book}. Addison.\\par
+\\hangindent=1.5em\\noindent Noether, E. (1918). Invariant $x^2$ problems. \\emph{Nachr.} \\href{https://doi.org/10.1/a_b}{doi:10.1/a\\_b}.\\par
+}
+\\end{document}
+"
+`;

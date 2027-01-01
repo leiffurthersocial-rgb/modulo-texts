@@ -1,3 +1,5 @@
+import type { Source } from '../../citations/citations';
+import type { Segment } from '../../citations/format';
 import type { Node } from 'prosemirror-model';
 import { NodeSelection } from 'prosemirror-state';
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
@@ -62,9 +64,10 @@ const figureView = (images: ImageSource, onPictureWanted: () => void): NodeViewC
   frame.addEventListener('click', (event) => {
     const pos = getPos();
     if (pos === undefined) return;
+    // Straight after the click, as browsers only open a file window then.
+    if (view.editable && (event.target as HTMLElement).closest('.image-missing')) onPictureWanted();
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
     view.focus();
-    if (view.editable && (event.target as HTMLElement).closest('.image-missing')) onPictureWanted();
   });
   const caption = dom.appendChild(document.createElement('div'));
   let node = initial;
@@ -128,10 +131,53 @@ const tocView: NodeViewConstructor = (_node, view: EditorView, _getPos, initial)
   return { dom, update: (next, decorations) => next.type.name === 'toc' && (draw(decorations), true), ignoreMutation: () => true };
 };
 
+/** Formatted text with formulas, as in a list of sources. */
+export function segmentsToDom(segments: readonly Segment[]): HTMLElement[] {
+  return segments.map(({ text, italic, math }) => {
+    const { html, error } = math ? renderMath(text, false) : { html: '', error: '' };
+    const dom = document.createElement(italic ? 'i' : 'span');
+    if (error === null) dom.innerHTML = html;
+    else dom.textContent = text;
+    return dom;
+  });
+}
+
+const bibliographyView: NodeViewConstructor = (_node, _view, _getPos, initial) => {
+  const dom = document.createElement('section');
+  dom.className = 'bibliography';
+  let key = '';
+  const draw = (decorations: readonly Decoration[]) => {
+    const spec = decorations.find((d) => 'sources' in (d.spec as object))?.spec as { title: string; sources: Source[] } | undefined;
+    if (!spec || JSON.stringify(spec) === key) return;
+    key = JSON.stringify(spec);
+    const title = Object.assign(document.createElement('p'), { className: 'bibliography-title', textContent: spec.title });
+    const lines = spec.sources.map(({ label, segments }) => {
+      const line = Object.assign(document.createElement('p'), { className: label ? 'source is-numbered' : 'source' });
+      const text = document.createElement('span');
+      text.append(...segmentsToDom(segments));
+      if (label) line.append(Object.assign(document.createElement('span'), { textContent: label }));
+      line.append(text);
+      return line;
+    });
+    const empty = Object.assign(document.createElement('p'), { className: 'toc-empty', textContent: 'The sources you cite will be listed here.' });
+    dom.replaceChildren(title, ...(lines.length ? lines : [empty]));
+  };
+  draw(initial);
+  return { dom, update: (next, decorations) => next.type.name === 'bibliography' && (draw(decorations), true), ignoreMutation: () => true };
+};
+
+const citationView: NodeViewConstructor = (node) => {
+  const dom = document.createElement('span');
+  dom.dataset.cite = String(node.attrs.key);
+  return { dom };
+};
+
 export const nodeViews = (images: ImageSource, onPictureWanted: () => void, footnotes: FootnoteContext): Record<string, NodeViewConstructor> => ({
   math_inline: mathView(false),
   math_block: mathView(true),
   figure: figureView(images, onPictureWanted),
   toc: tocView,
+  bibliography: bibliographyView,
+  citation: citationView,
   footnote: footnoteView(footnotes),
 });

@@ -75,7 +75,13 @@ function insertInline(node: Node): Command {
 }
 
 export const insertReference = (target: string): Command => insertInline(nodes.cross_ref!.create({ target }));
-export const insertCitation = (key: string): Command => insertInline(nodes.citation!.create({ key }));
+/** Cites a source. The first citation also brings the list of sources, at the end. */
+export const insertCitation = (key: string): Command => (state, dispatch) =>
+  insertInline(nodes.citation!.create({ key }))(state, dispatch && ((tr) => {
+    let isFirst = state.doc.type === nodes.doc;
+    state.doc.descendants((node) => void (isFirst &&= node.type !== nodes.citation && node.type !== nodes.bibliography));
+    dispatch(isFirst ? tr.insert(tr.doc.content.size, nodes.bibliography!.create()) : tr);
+  }));
 
 /** Adds an empty footnote after the selection and selects it, which opens it for writing. */
 export const insertFootnote: Command = (state, dispatch) => {

@@ -7,7 +7,8 @@
   color-scheme: light;
   --accent: #1f5c3f;
   --faint: #667065;
-  box-shadow: 0 1px 3px rgb(20 35 25 / 0.22);
+  /* Not a soft shadow: Safari would draw all of it again with every letter, which is slow on a page this long. */
+  outline: 1px solid rgb(20 35 25 / 0.13);
 }
 .sheet-text {
   font: var(--unit) / var(--line) var(--document-font), serif;
@@ -89,9 +90,9 @@
 .sheet-text .selectedCell::after { background: rgb(31 92 63 / 0.16); }
 
 /* References, footnotes, contents, page breaks */
-[data-ref]::after { content: attr(data-text); }
-[data-ref] { border-radius: 2px; color: #1f5c3f; }
-[data-ref].is-missing { color: #98301f; text-decoration: underline wavy; }
+[data-ref]::after, [data-cite]::after { content: attr(data-text); }
+[data-ref], [data-cite] { border-radius: 2px; color: #1f5c3f; }
+:is([data-ref], [data-cite]).is-missing { color: #98301f; text-decoration: underline wavy; }
 .sheet-text :is([data-ref], [data-cite]).ProseMirror-selectednode { background: #d3e2d6; outline: none; }
 .footnote { position: relative; cursor: pointer; text-indent: 0; }
 .footnote::before { content: attr(data-number); font-size: 0.72em; vertical-align: 0.42em; line-height: 0; color: #1f5c3f; padding: 0.3em 0.12em; }
@@ -116,6 +117,12 @@
 [data-placeholder]::after { content: attr(data-placeholder); color: #6a7368; pointer-events: none; font-weight: inherit; }
 [data-placeholder] > br.ProseMirror-trailingBreak { display: none; }
 .ProseMirror-gapcursor::after { border-top-color: #1f5c3f; width: 2em; border-top-width: 2px; }
+/* The list of sources */
+.bibliography { cursor: default; }
+.sheet-text .bibliography-title { font-size: calc(var(--unit) * var(--h1-size)); font-weight: 700; margin: 1em 0 0.5em; }
+.sheet-text .source { margin: 0 0 0.45em; padding-left: 1.5em; text-indent: -1.5em; font-size: 0.93em; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+.sheet-text .source.is-numbered { display: flex; gap: 0.6em; padding: 0; text-indent: 0; }
+.sheet-text .bibliography.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 6px; }
 /* Skipped blocks clip what sticks out of them, which would cut off an open footnote. */
 .sheet-text > :has(.footnote-panel) { content-visibility: visible; }
-@media (max-width: 860px) { .sheet { padding: 3rem max(1.25rem, 7%); box-shadow: none; } }
+@media (max-width: 860px) { .sheet { padding: 3rem max(1.25rem, 7%); outline: none; } }

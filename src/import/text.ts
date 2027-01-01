@@ -1,3 +1,4 @@
+import { parseBibtex } from '../citations/bibtex';
 import createMarkdown from 'markdown-it';
 import type { MarkdownIt, StateBlock, StateInline, Token } from 'markdown-it';
 import footnotes from 'markdown-it-footnote';
@@ -100,13 +101,26 @@ function reference(state: StateInline, silent: boolean): boolean {
   const before = state.src[state.pos - 1] ?? ' ';
   const rest = state.src.slice(state.pos, state.posMax);
   const latex = /^\\(eq|auto|c|C)?ref\{([^{}]+)\}/.exec(rest);
+  const group = /^\[@[A-Za-z][\w:.-]*\w(?:\s*[;,]\s*@[A-Za-z][\w:.-]*\w)+\]/.exec(rest)?.[0];
+  if (group) {
+    if (!silent) {
+      for (const [markup, key] of group.matchAll(/@([A-Za-z][\w:.-]*\w)/g)) {
+        const token = state.push('reference', '', 0);
+        token.content = key!;
+        token.markup = markup;
+        token.meta = { number: false, bracketed: true };
+      }
+    }
+    state.pos += group.length;
+    return true;
+  }
   const match = latex ?? /^\[(-?)@([A-Za-z][\w:.-]*\w)\]/.exec(rest) ?? (/[\w.]/.test(before) ? null : /^()@([A-Za-z][\w:.-]*\w)/.exec(rest));
   if (!match) return false;
   if (!silent) {
     const token = state.push('reference', '', 0);
     token.content = match[2]!;
     token.markup = match[0];
-    token.meta = { number: latex ? !/^(auto|c|C)$/.test(match[1] ?? '') : match[1] === '-' };
+    token.meta = { bracketed: !latex && match[0].startsWith('['), number: latex ? !/^(auto|c|C)$/.test(match[1] ?? '') : match[1] === '-' };
   }
   state.pos += match[0].length;
   return true;
@@ -181,12 +195,18 @@ const KIND_WORDS = /(?:^|[\s(])(?:eqs?\.?|equations?|gl\.?|gleichung(?:en)?|éq\
 const TABLE_CAPTION = /^(?:\*\*)?(?:table|tabelle|tableau|tabella|tbl|tab\.)?\s*\d*\s*[:.](?:\*\*)?\s+(?=\S)/i;
 const ABSTRACT = new Set(['abstract', 'summary', 'zusammenfassung', 'kurzfassung', 'résumé', 'resume', 'sommario', 'riassunto']);
 
+const SOURCES = new Set(['references', 'bibliography', 'sources', 'works cited', 'literatur', 'literaturverzeichnis', 'quellen', 'références', 'bibliographie', 'riferimenti', 'bibliografia']);
+
 class Reader {
   readonly notes: string[] = [];
   readonly pictures = new Map<string, string>();
   private readonly md = (parser ??= createParser());
   private readonly ids = new Set<string>();
   private known = new Set<string>();
+  /** The sources that were given as BibTeX. */
+  bibliography = '';
+  private sources: ReadonlyMap<string, unknown> = new Map();
+  private cited = new Set<string>();
   private env: { footnotes?: { list?: { label?: string; content?: string; tokens?: Token[] }[] } } = {};
   private notesByLabel = new Map<string, Token[]>();
   private used = new Set<string>();
@@ -200,7 +220,16 @@ class Reader {
 
   blocks(source: string): Node[] {
     this.env = {};
-    const tokens = this.md.parse(source, this.env);
+    const all = this.md.parse(source, this.env);
+    const isBibtex = (token: Token) => token.type === 'fence' && /^(bibtex|biblatex|bib)\b/i.test(token.info.trim());
+    const given = all.filter(isBibtex).map((token) => token.content.trim());
+    if (given.length) {
+      this.bibliography = [this.bibliography, ...given].filter(Boolean).join('\n\n');
+      const { entries, problems } = parseBibtex(this.bibliography);
+      this.sources = entries;
+      problems.forEach((problem) => this.note(problem));
+    }
+    const tokens = all.filter((token) => !isBibtex(token));
     for (const token of tokens) if ((token.meta as Partial<Attributes> | null)?.id) this.known.add((token.meta as Partial<Attributes>).id!);
     const text = this.takeNotes(tokens);
     return this.row(text, 'page');
@@ -397,7 +426,11 @@ class Reader {
         case 'math_inline': if (token.content) atom(schema.node('math_inline', { latex: this.formula(token.content, false) })); break;
         case 'reference': {
           const before = out.at(-1)?.text ?? '';
-          if (!this.known.has(token.content) && !KINDS.test(token.content)) text(token.markup);
+          const { bracketed } = token.meta as { bracketed: boolean };
+          if (!this.known.has(token.content) && (this.sources.has(token.content) || (bracketed && this.sources.size && !KINDS.test(token.content)))) {
+            this.cited.add(token.content);
+            atom(schema.node('citation', { key: token.content }));
+          } else if (!this.known.has(token.content) && !KINDS.test(token.content)) text(token.markup);
           else atom(schema.node('cross_ref', { target: token.content, form: (token.meta as { number: boolean }).number || KIND_WORDS.test(before.slice(-20)) ? 'number' : 'full' }));
           break;
         }
@@ -449,6 +482,7 @@ class Reader {
     for (const node of nodes) node.descendants((child) => {
       if (child.type.name === 'cross_ref' && !this.ids.has(String(child.attrs.target))) missing.add(String(child.attrs.target));
     });
+    for (const key of this.cited) if (!this.sources.has(key)) this.note(`“${key}” is cited, but isn’t among the sources.`);
     for (const name of missing) this.note(`Something refers to “${name}”, but nothing has that name.`);
   }
 }
@@ -531,6 +565,7 @@ function settingsFrom(header: ReadonlyMap<string, string>): DocumentSettings {
     font: exact(FONTS, given('font')),
     language: match(LANGUAGES, given('language') || given('lang')),
     paper: /letter/i.test(given('paper')) ? 'us-letter' : /a4/i.test(given('paper')) ? 'a4' : undefined,
+    citationStyle: /author|year|apa|harvard/i.test(given('citationStyle')) ? 'author-year' : undefined,
     margins: given('margins').toLowerCase() || undefined,
     fontSize: Number.parseFloat(given('fontSize')) || undefined,
     lineSpacing: Number.parseFloat(given('lineSpacing')) || undefined,
@@ -578,11 +613,17 @@ export function readText(source: string): ImportedText {
     blocks = end < 0 ? [] : blocks.slice(end);
   }
 
+  if (reader.bibliography) {
+    // The list of sources is made by the document. A heading for it would stand there twice.
+    const at = blocks.findLastIndex((node) => node.type.name === 'heading' && node.childCount > 0 && SOURCES.has(node.textContent.trim().toLowerCase().replace(/^[\d.]+\s+/, '')));
+    if (at >= 0 && (at === blocks.length - 1 || blocks[at + 1]!.type.name === 'heading')) blocks = blocks.map((node, i) => (i === at ? schema.node('bibliography') : node));
+    else blocks = [...blocks, schema.node('bibliography')];
+  }
   blocks = settings.numberHeadings ? withoutNumbers(blocks) : blocks;
   reader.check([...front, ...blocks]);
   const doc = schema.node('doc', null, [...front, ...(blocks.length ? blocks : [schema.node('paragraph')])]);
   doc.check();
-  return { document: { body: doc, settings, bibliography: '' }, pictures: reader.pictures, notes: reader.notes };
+  return { document: { body: doc, settings, bibliography: reader.bibliography }, pictures: reader.pictures, notes: reader.notes };
 }
 
 const abstract = (text: Node[]) => (text.length ? [schema.node('abstract', null, text)] : []);

@@ -1,7 +1,10 @@
+import { plainLatex } from '../citations/bibtex';
+import { sourcesOf } from '../citations/citations';
+import { shortNames, yearOf } from '../citations/format';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { EditorState } from 'prosemirror-state';
 import type { ModuloEditor } from '../editor/editor';
-import { insertReference } from '../editor/insert';
+import { insertCitation, insertReference } from '../editor/insert';
 import { numberingOf } from '../editor/plugins/numbers';
 import { cancelSuggestion, replaceSuggestion, suggestKey, type Suggestion } from '../editor/plugins/suggest';
 import { renderMath } from '../math/render';
@@ -30,18 +33,29 @@ export function referenceTargets(state: EditorState, query: string, language: La
   });
 }
 
+/** The document's sources that fit a search. */
+export function findSources(bibliography: string, query: string, language: Language): { key: string; name: string; title: string }[] {
+  const wanted = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return [...sourcesOf(bibliography).entries.values()].flatMap((entry) => {
+    const name = `${shortNames(entry, language)}${yearOf(entry) ? `, ${yearOf(entry)}` : ''}`;
+    const title = plainLatex(entry.fields.title ?? '');
+    const all = `${name} ${title} ${entry.key} ${plainLatex(entry.fields.author ?? '')}`.toLowerCase();
+    return wanted.every((word) => all.includes(word)) ? [{ key: entry.key, name, title }] : [];
+  });
+}
+
 const preview = ({ parts }: Label): React.ReactNode =>
   parts.map(({ text, math }, i) => {
     const { html, error } = math ? renderMath(text, false) : { html: '', error: '' };
     return error === null ? <span key={i} dangerouslySetInnerHTML={{ __html: html }} /> : text;
   });
 
-export function SuggestMenu({ editor, state, host, language }: { editor: ModuloEditor; state: EditorState; host: Host; language: Language }) {
+export function SuggestMenu({ editor, state, host, language, bibliography }: { editor: ModuloEditor; state: EditorState; host: Host; language: Language; bibliography: string }) {
   const active = suggestKey.getState(editor.writing.state)!.active;
-  return active ? <List key={active.from} active={active} editor={editor} state={state} host={host} language={language} /> : null;
+  return active ? <List key={active.from} active={active} editor={editor} state={state} host={host} language={language} bibliography={bibliography} /> : null;
 }
 
-function List({ active, editor, state, host, language }: { active: Suggestion; editor: ModuloEditor; state: EditorState; host: Host; language: Language }) {
+function List({ active, editor, state, host, language, bibliography }: { active: Suggestion; editor: ModuloEditor; state: EditorState; host: Host; language: Language; bibliography: string }) {
   const [at, setAt] = useState<number | null>(null);
   const [place, setPlace] = useState({ left: 0, top: 0 });
   const list = useRef<HTMLDivElement>(null);
@@ -53,9 +67,11 @@ function List({ active, editor, state, host, language }: { active: Suggestion; e
 
   const entries = useMemo<Entry[]>(() => {
     if (trigger === '@') {
-      return referenceTargets(state, query, language).map(({ label, text }) => ({
+      return [...referenceTargets(state, query, language).map(({ label, text }) => ({
         key: label.id, name: text, detail: preview(label), run: () => editor.run(replaceSuggestion(insertReference(label.id))),
-      }));
+      })), ...findSources(bibliography, query, language).map(({ key, name, title }) => ({
+        key: `source ${key}`, name, detail: title, run: () => editor.run(replaceSuggestion(insertCitation(key))),
+      }))];
     }
     // What applies is judged without the typed "/…", which is removed first.
     const local = view.state;
@@ -73,7 +89,7 @@ function List({ active, editor, state, host, language }: { active: Suggestion; e
         }
       },
     }));
-  }, [trigger, query, from, active.to, state, view, inText, editor, host, language]);
+  }, [trigger, query, from, active.to, state, view, inText, editor, host, language, bibliography]);
   const current = at === null && unsure ? -1 : Math.min(at ?? 0, Math.max(0, entries.length - 1));
 
   useEffect(() => setAt(null), [query]);
@@ -131,7 +147,7 @@ function List({ active, editor, state, host, language }: { active: Suggestion; e
         </div>
       ))}
       <span className="visually-hidden" role="status">{entries[current] ? `${entries[current].name}, ${current + 1} of ${entries.length}` : ''}</span>
-      {entries.length === 0 && <p className="picker-empty">Add a heading, equation, figure or table first. Then you can refer to it here.</p>}
+      {entries.length === 0 && <p className="picker-empty">Add a heading, equation, figure, table or source first. Then you can refer to it here.</p>}
     </div>
   );
 }

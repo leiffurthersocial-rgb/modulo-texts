@@ -140,3 +140,15 @@ test('no text can make it fail', () => {
     }
   }
 });
+
+test('sources given as BibTeX can be cited', () => {
+  const { document, notes } = readText('# A\n\nShown [@noether1918; @hill] and by @hill, see [@gone]. Mail me@hill.org.\n\n# References\n\n```bibtex\n@article{noether1918, author = {Noether, Emmy}, title = {X}, year = {1918}}\n@book{hill, author = {Hill, E.}, title = {Y}, year = {1951}}\n```\n');
+  const keys: string[] = [];
+  document.body.descendants((node) => void (node.type.name === 'citation' && keys.push(String(node.attrs.key))));
+  expect(keys).toEqual(['noether1918', 'hill', 'hill', 'gone']);
+  expect(document.body.textBetween(0, document.body.content.size)).toContain('me@hill.org');
+  expect(document.bibliography).toContain('@book{hill');
+  expect(document.body.lastChild!.type.name).toBe('bibliography');
+  expect(document.body.children.filter((node) => node.type.name === 'heading')).toHaveLength(1);
+  expect(notes).toEqual(['“gone” is cited, but isn’t among the sources.']);
+});

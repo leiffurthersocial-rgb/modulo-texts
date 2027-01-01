@@ -1,3 +1,5 @@
+import { citationsOf } from '../citations/citations';
+import type { Segment } from '../citations/format';
 import type { Mark, Node } from 'prosemirror-model';
 import { computeNumbering, referenceText } from '../numbering/numbering';
 import { termsFor } from '../numbering/terms';
@@ -37,7 +39,9 @@ const indent = (text: string, first: string) => {
 };
 
 /** A document as Markdown, readable on its own, with formulas in dollar signs as GitHub, Pandoc and Obsidian expect. */
-export function toMarkdown({ body, settings }: ModuloDocument, assets: ReadonlyMap<string, ExportAsset>): SourceExport {
+export function toMarkdown(document: ModuloDocument, assets: ReadonlyMap<string, ExportAsset>): SourceExport {
+  const { body, settings } = document;
+  const citations = citationsOf(document);
   const terms = termsFor(settings.language);
   const { ordered, labels } = computeNumbering(body, settings);
   const images = collectImages(assets);
@@ -61,7 +65,7 @@ export function toMarkdown({ body, settings }: ModuloDocument, assets: ReadonlyM
         return `[^${number}]`;
       }
       case 'citation':
-        return `\\[${escape(String(node.attrs.key))}\\]`;
+        return escape(citations.byNode.get(node)!);
       case 'cross_ref':
         return escape(referenceText(labels.get(String(node.attrs.target)), node.attrs.form as 'full' | 'number', settings.language) ?? '??');
       default:
@@ -159,8 +163,10 @@ export function toMarkdown({ body, settings }: ModuloDocument, assets: ReadonlyM
         return [`**${terms.contents}**`, '', ...ordered.filter((l) => l.kind === 'heading' && l.text).map((l) => `${'  '.repeat(l.level - 1)}- ${l.number ? `${l.number} ` : ''}${escape(l.text)}`)].join('\n');
       case 'page_break':
         return '---';
-      case 'bibliography':
-        return '';
+      case 'bibliography': {
+        const line = (segments: Segment[]) => segments.map(({ text, italic, math, href }) => (math ? `$${text}$` : href ? `[${escape(text)}](<${href}>)` : italic ? `*${escape(text)}*` : escape(text))).join('');
+        return citations.sources.length ? [`# ${terms.bibliography}`, ...citations.sources.map(({ label, segments }) => `${label ? `${escape(label)} ` : ''}${line(segments)}`)].join('\n\n') : '';
+      }
       default:
         throw new Error(`Cannot export "${node.type.name}"`);
     }

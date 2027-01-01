@@ -48,7 +48,7 @@ const TYPED: [string, string][] = [
   ['$x^2$', 'Formula in the text'],
   ['$$ and a space', 'Equation'],
   ['/', 'Insert menu'],
-  ['@', 'Refer to an equation, figure, table or section'],
+  ['@', 'Refer to an equation, figure, table or section, or cite a source'],
 ];
 
 export function Shortcuts({ onClose }: { onClose: () => void }) {
@@ -158,10 +158,11 @@ export function Versions({ store, session, editor, onClose }: { store: Store; se
     try {
       const version = await store.loadVersion(key);
       if (!version) throw new Error('This version is no longer stored.');
-      const { body, settings } = parseDocument(version.saved);
+      const { body, settings, bibliography } = parseDocument(version.saved);
       await session.keepVersion();
       editor.replaceBody(body);
       session.setSettings(settings);
+      session.setBibliography(bibliography);
       onClose();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));

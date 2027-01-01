@@ -202,3 +202,25 @@ test('everything fits a narrow window', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await expect(page.getByRole('button', { name: 'Table', exact: true })).toBeInViewport({ ratio: 1 });
 });
+
+test('sources can be added, cited with @ and by a click, and are still there after a reload', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('Shown by /sources');
+  await page.keyboard.press('Enter');
+  const field = page.getByLabel('BibTeX', { exact: true });
+  await field.fill('@article{noether, author = {Noether, Emmy}, title = {Invariante Variationsprobleme}, year = {1918}}\n@book{knuth, author = {Knuth, Donald}, title = {The Book}, year = {1984}}');
+  await page.getByRole('button', { name: /^Knuth, 1984/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.keyboard.type(' and @noeth');
+  await expect(page.locator('.suggest')).toContainText('Invariante');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(' too.');
+  const cited = text(page).locator('[data-cite]');
+  await expect(cited.first()).toHaveAttribute('data-text', '[1]');
+  await expect(cited.last()).toHaveAttribute('data-text', '[2]');
+  await expect(text(page).locator('.source')).toHaveCount(2);
+  await saved(page);
+  await page.reload();
+  await expect(text(page).locator('.source').last()).toContainText('Invariante Variationsprobleme');
+  await expect(text(page)).toContainText(' too.');
+});

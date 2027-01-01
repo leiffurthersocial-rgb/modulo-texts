@@ -1,17 +1,27 @@
 import type { Node } from 'prosemirror-model';
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import { Decoration, DecorationSet } from 'prosemirror-view';
+import { citationsOf, type Citations } from '../../citations/citations';
 import { computeNumbering, referenceText, type Numbering } from '../../numbering/numbering';
 import { termsFor } from '../../numbering/terms';
 import type { DocumentSettings } from '../../schema/settings';
 
 interface NumbersState {
   numbering: Numbering;
+  citations: Citations;
   decorations: DecorationSet;
 }
 
 export const numbersKey = new PluginKey<NumbersState>('numbers');
+export const citationsIn = (state: EditorState): Citations => numbersKey.getState(state)!.citations;
 export const numberingOf = (state: EditorState): Numbering => numbersKey.getState(state)!.numbering;
+
+/** What the numbers depend on besides the text. */
+export interface Context {
+  settings: DocumentSettings;
+  /** The sources, as BibTeX. */
+  bibliography: string;
+}
 
 const PLACEHOLDERS: Record<string, string> = {
   title: 'Title',
@@ -22,7 +32,8 @@ const PLACEHOLDERS: Record<string, string> = {
   caption: 'Write a caption',
 };
 
-function compute(doc: Node, settings: DocumentSettings): NumbersState {
+function compute(doc: Node, { settings, bibliography }: Context): NumbersState {
+  const citations = citationsOf({ body: doc, settings, bibliography });
   const numbering = computeNumbering(doc, settings);
   const terms = termsFor(settings.language);
   const decorations: Decoration[] = [];
@@ -51,6 +62,10 @@ function compute(doc: Node, settings: DocumentSettings): NumbersState {
       const label = numbering.labels.get(String(node.attrs.target));
       const text = referenceText(label, node.attrs.form as 'full' | 'number', settings.language);
       mark(pos, node, text === null ? { 'data-text': label ? 'no number' : 'missing reference', class: 'is-missing' } : { 'data-text': text });
+    } else if (name === 'citation') {
+      mark(pos, node, { 'data-text': citations.texts.get(pos)!, ...(citations.missing.has(String(node.attrs.key)) ? { class: 'is-missing' } : {}) });
+    } else if (name === 'bibliography') {
+      mark(pos, node, {}, { title: terms.bibliography, sources: citations.sources });
     } else if (name === 'toc') {
       const entries = numbering.ordered.filter((label) => label.kind === 'heading' && label.text);
       mark(pos, node, {}, { title: terms.contents, entries });
@@ -64,16 +79,16 @@ function compute(doc: Node, settings: DocumentSettings): NumbersState {
     }
     return !node.isTextblock || node.childCount > 0;
   });
-  return { numbering, decorations: DecorationSet.create(doc, decorations) };
+  return { numbering, citations, decorations: DecorationSet.create(doc, decorations) };
 }
 
 /** Shows numbers, reference texts and placeholders. They are drawn over the document, never stored in it. */
-export const numbers = (settings: () => DocumentSettings) =>
+export const numbers = (context: () => Context) =>
   new Plugin<NumbersState>({
     key: numbersKey,
     state: {
-      init: (_config, state) => compute(state.doc, settings()),
-      apply: (tr, value) => (tr.docChanged || tr.getMeta(numbersKey) ? compute(tr.doc, settings()) : value),
+      init: (_config, state) => compute(state.doc, context()),
+      apply: (tr, value) => (tr.docChanged || tr.getMeta(numbersKey) ? compute(tr.doc, context()) : value),
     },
     props: { decorations: (state) => numbersKey.getState(state)!.decorations },
   });

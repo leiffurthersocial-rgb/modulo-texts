@@ -1,3 +1,5 @@
+import { citationsOf } from '../citations/citations';
+import type { Segment } from '../citations/format';
 import type { Mark, Node } from 'prosemirror-model';
 import { renderMath } from '../math/render';
 import { computeNumbering } from '../numbering/numbering';
@@ -71,8 +73,16 @@ export function displayMath(source: string): string {
   return `\\begin{${name}}\n${latex}\n\\end{${name}}`;
 }
 
+/** A key that is safe inside \cite. */
+const citeKey = (key: string) => key.replace(/[^\w:.+/-]/g, (c) => `-${c.codePointAt(0)!.toString(16)}-`);
+
 /** A document as LaTeX source, for journals and co-authors who want it. */
-export function toLatex({ body, settings }: ModuloDocument, assets: ReadonlyMap<string, ExportAsset>): SourceExport {
+export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, ExportAsset>): SourceExport {
+  const { body, settings } = document;
+  const citations = citationsOf(document);
+  const numeric = settings.citationStyle === 'numeric';
+  const listed = body.children.find((node) => node.type.name === 'bibliography');
+  const cited = new Set(citations.sources.map(({ key }) => key));
   const terms = termsFor(settings.language);
   const layout = layoutFor(settings);
   const { labels } = computeNumbering(body, settings);
@@ -101,7 +111,8 @@ export function toLatex({ body, settings }: ModuloDocument, assets: ReadonlyMap<
         return '\\protect\\footnotemark{}';
       }
       case 'citation':
-        return `[${escape(String(node.attrs.key))}]`;
+        // \cite only works with a list of sources.
+        return numeric && listed && cited.has(String(node.attrs.key)) ? `\\cite{${citeKey(String(node.attrs.key))}}` : escape(citations.byNode.get(node)!);
       case 'cross_ref': {
         const label = labels.get(String(node.attrs.target));
         if (!label || (!label.number && !label.text)) return '\\textbf{??}';
@@ -245,8 +256,15 @@ export function toLatex({ body, settings }: ModuloDocument, assets: ReadonlyMap<
         return '\\tableofcontents';
       case 'page_break':
         return '\\clearpage';
-      case 'bibliography':
-        return '';
+      case 'bibliography': {
+        if (!citations.sources.length || node !== listed) return '';
+        const line = (segments: Segment[]) => segments.map(({ text, italic, math: isMath, href }) => {
+          const content = isMath ? math(text) : italic ? `\\emph{${escape(text)}}` : escape(text);
+          return href ? `\\href{${href.replace(/[\\{}]/g, encodeURIComponent).replace(/[%#]/g, '\\$&')}}{${content}}` : content;
+        }).join('');
+        if (numeric) return `\\renewcommand{\\refname}{${escape(terms.bibliography)}}\n\\begin{thebibliography}{${citations.sources.length}}\n${citations.sources.map(({ key, segments }) => `\\bibitem{${citeKey(key)}} ${line(segments)}`).join('\n')}\n\\end{thebibliography}`;
+        return `\\section*{${escape(terms.bibliography)}}\n{\\raggedright\n${citations.sources.map(({ segments }) => `\\hangindent=1.5em\\noindent ${line(segments)}\\par`).join('\n')}\n}`;
+      }
       default:
         throw new Error(`Cannot export "${node.type.name}"`);
     }

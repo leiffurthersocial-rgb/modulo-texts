@@ -68,6 +68,7 @@ Only `modulo: 1` is required. Leave out what you don't need.
 | `template` | `paper` (default, for articles) or `report` (airier, for longer texts) |
 | `language` | `en-GB` (default), `en-US`, `de-CH`, `de-DE`, `fr`, `it`. It decides words such as “Figure” and the hyphenation |
 | `paper` | `a4` (default) or `us-letter` |
+| `citationStyle` | `numeric` (default, [1]) or `author-year` |
 | `numberHeadings` | `true` (default) or `false` |
 | `font` | `libertinus`, `stix`, `source-serif`, `source-sans`. Only if the writer asks for one |
 | `fontSize`, `lineSpacing`, `margins` | 9 to 14; 1 to 2.5; `narrow`, `normal`, `wide`. Only if the writer asks |
@@ -120,12 +121,28 @@ Don't repeat the title or the abstract below the header.
 
 ## Sources
 
-Write sources as a numbered list under a last heading “References”, and refer to them in the text as [1]. Only cite sources that you are sure exist.
+Put all sources as BibTeX into one code block at the end of the document, and cite them by their key. The app numbers them and writes the list, so don't write one yourself.
+
+````text
+Every symmetry has a conserved quantity [@noether1918]. Others agree [@hill1951; @kosmann2011].
+
+```bibtex
+@article{noether1918,
+  author = {Noether, Emmy},
+  title = {Invariante Variationsprobleme},
+  journal = {Nachrichten der Gesellschaft der Wissenschaften zu Göttingen},
+  pages = {235--257},
+  year = {1918}
+}
+```
+````
+
+(The example leaves out the other two entries. You must write every one you cite.) Only cite sources that you are sure exist, with details you are sure of. Without sources, leave the block out.
 
 ## Before you answer, check
 
 1. The header starts with `---` and `modulo: 1`, and ends with `---`.
-2. Every `@name` has a matching `{#name}`.
+2. Every `@name` has a matching `{#name}`, or a BibTeX entry with that key.
 3. Every `$` and `$$` is closed.
 4. No heading, caption or equation has a number that you typed.
 5. No HTML, no horizontal lines made of dashes, no empty headings.

@@ -1,0 +1,87 @@
+import { describe, expect, test } from 'vitest';
+import { doc, n, p } from '../schema/build';
+import { parseBibtex, parseNames, plainLatex } from './bibtex';
+import { computeCitations } from './citations';
+import { formatEntry, type CitationStyle } from './format';
+
+const BIB = String.raw`
+% a comment with @ in it
+@string{prl = "Phys. Rev. Lett."}
+@article{einstein05,
+  author = {Einstein, Albert},
+  title = {Zur {Elektrodynamik} bewegter K{\"o}rper},
+  journal = "Annalen der Physik", volume = 322, number = {10}, pages = {891--921}, year = 1905,
+  doi = {10.1002/andp.19053221004},
+}
+@Article{abbott2016, author = {Abbott, B. P. and Abbott, R. and Abbott, T. D. and others},
+  title = {Observation of Gravitational Waves with $M \approx 30\,M_\odot$}, journal = prl # { X}, year = {2016}, month = feb}
+@book{knuth, author = "Donald E. Knuth", title = {The {\TeX}book}, publisher = {Addison-Wesley}, address={Reading}, year = {1984}, edition = {2nd}}
+@inproceedings{gomez, author = {Jos{\'e} G{\'o}mez and Ludwig van der Berg and {CERN Collaboration}}, title = {Why?}, booktitle = {Proc. ICML}, pages = {7}, year = {2020}}
+@misc{web, title = {A page}, url = {https://example.org/a_b?x=1}, year = {2021}}
+@article{broken, title = {No end
+@article{after, author = {Nach, Name}, title = {Still read}, journal = {J}, year = {2020}}
+`;
+const { entries, problems } = parseBibtex(BIB);
+const show = (key: string, style: CitationStyle, language: 'en-GB' | 'de-CH' = 'en-GB') =>
+  formatEntry(entries.get(key)!, style, language).map(({ text, italic, math }) => (math ? `$${text}$` : italic ? `*${text}*` : text)).join('').replaceAll('\u00a0', ' ');
+
+describe('BibTeX', () => {
+  test('good entries are read and a damaged one is reported', () => {
+    expect([...entries.keys()]).toEqual(['einstein05', 'abbott2016', 'knuth', 'gomez', 'web', 'after']);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/“broken” in line 15/);
+    expect(entries.get('abbott2016')!.fields.journal).toBe('Phys. Rev. Lett. X');
+  });
+  test('something that is not BibTeX is reported', () => {
+    expect(parseBibtex('hello, me@example.org').problems).toHaveLength(1);
+    expect(parseBibtex('').problems).toEqual([]);
+  });
+  test('accents become letters', () => {
+    expect(plainLatex(String.raw`Erd\H{o}s, {\v{S}}koda, \c{C}a\u{g}lar, \AA ngstr\"om, Ma\~nana, Na{\"\i}ve, \L{}ukasz, Stra{\ss}e, A \& B, 50\%`)).toBe('Erdős, Škoda, Çağlar, Ångström, Mañana, Naïve, Łukasz, Straße, A & B, 50%');
+  });
+  test('names in every usual form', () => {
+    expect(parseNames('Ludwig van Beethoven and {Barnes and Noble} and King, Jr., Martin Luther and de la Cruz, Ana and Plato')).toEqual({
+      names: [
+        { given: 'Ludwig', family: 'van Beethoven' }, { given: '', family: 'Barnes and Noble' }, { given: 'Martin Luther', family: 'King Jr.' },
+        { given: 'Ana', family: 'de la Cruz' }, { given: '', family: 'Plato' },
+      ],
+      others: false,
+    });
+  });
+});
+
+test('sources in the numbered style', () => {
+  expect(show('einstein05', 'numeric')).toBe('A. Einstein, “Zur Elektrodynamik bewegter Körper”, *Annalen der Physik*, vol. 322, no. 10, pp. 891–921, 1905, doi:10.1002/andp.19053221004.');
+  expect(show('abbott2016', 'numeric')).toBe('B. P. Abbott, R. Abbott, T. D. Abbott, et al., “Observation of Gravitational Waves with $M \\approx 30\\,M_\\odot$”, *Phys. Rev. Lett. X*, 2016.');
+  expect(show('knuth', 'numeric')).toBe('D. E. Knuth, *The TeXbook*, 2nd ed., Reading: Addison-Wesley, 1984.');
+  expect(show('gomez', 'numeric', 'de-CH')).toBe('J. Gómez, L. van der Berg und CERN Collaboration, “Why?”, in *Proc. ICML*, S. 7, 2020.');
+  expect(show('web', 'numeric')).toBe('“A page”, 2021, https://example.org/a_b?x=1.');
+});
+
+test('sources in the author and year style', () => {
+  expect(show('einstein05', 'author-year')).toBe('Einstein, A. (1905). Zur Elektrodynamik bewegter Körper. *Annalen der Physik*, *322*(10), 891–921. doi:10.1002/andp.19053221004.');
+  expect(show('gomez', 'author-year')).toBe('Gómez, J., van der Berg, L., and CERN Collaboration (2020). Why? In *Proc. ICML*, p. 7.');
+  expect(show('web', 'author-year')).toBe('A page (2021). https://example.org/a_b?x=1.');
+});
+
+describe('citations in the text', () => {
+  const cite = (key: string) => n('citation', { key });
+  const body = doc(p('a', cite('knuth'), cite('einstein05'), ' b ', cite('knuth'), cite('gone')), p(cite('after')));
+  test('are numbered in order of appearance and share brackets', () => {
+    const { texts, sources, missing } = computeCitations(body, entries, 'numeric', 'en-GB');
+    expect([...missing]).toEqual(['gone']);
+    expect([...texts.values()]).toEqual(['[1, ', '2]', '[1, ', 'gone?]', '[3]']);
+    expect(sources.map(({ key, label }) => [key, label])).toEqual([['knuth', '[1]'], ['einstein05', '[2]'], ['after', '[3]']]);
+  });
+  test('or by author and year, in alphabetical order', () => {
+    const { texts, sources } = computeCitations(body, entries, 'author-year', 'en-GB');
+    expect([...texts.values()]).toEqual(['(Knuth, 1984; ', 'Einstein, 1905)', '(Knuth, 1984; ', 'gone?)', '(Nach, 2020)']);
+    expect(sources.map(({ key }) => key)).toEqual(['einstein05', 'knuth', 'after']);
+  });
+  test('same authors in the same year are told apart', () => {
+    const twice = parseBibtex('@misc{b, author={A, B}, title={Second}, year=2020}\n@misc{a, author={A, B}, title={First}, year=2020}').entries;
+    const { texts, sources } = computeCitations(doc(p(cite('b'), ' ', cite('a'))), twice, 'author-year', 'en-GB');
+    expect([...texts.values()]).toEqual(['(A, 2020a)', '(A, 2020b)']);
+    expect(sources[0]!.segments[0]!.text).toContain('(2020a)');
+  });
+});

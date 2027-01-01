@@ -8,8 +8,7 @@ export function copiedText(slice: Slice, referenceTo: (node: Node) => string): s
       if (child.isText) text += child.text;
       else if (child.type.name === 'math_inline') text += `$${child.attrs.latex}$`;
       else if (child.type.name === 'hard_break') text += '\n';
-      else if (child.type.name === 'cross_ref') text += referenceTo(child);
-      else if (child.type.name === 'citation') text += `[${child.attrs.key}]`;
+      else if (child.type.name === 'cross_ref' || child.type.name === 'citation') text += referenceTo(child);
       else if (child.type.name === 'footnote') text += ` [${inline(child)}]`;
     });
     return text;

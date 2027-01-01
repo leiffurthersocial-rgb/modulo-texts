@@ -15,7 +15,7 @@ import { onOwnLine, typeOnSelectedNode } from './insert';
 import { editorKeys } from './keymap';
 import { mathField, mathFieldKey } from './mathField';
 import { currentBlock } from './plugins/current';
-import { numberingOf, numbers, numbersKey } from './plugins/numbers';
+import { citationsIn, numberingOf, numbers, numbersKey } from './plugins/numbers';
 import { copiedText } from './plugins/copy';
 import { cleanPastedHtml } from './plugins/paste';
 import { suggest } from './plugins/suggest';
@@ -26,6 +26,8 @@ interface Options {
   place: HTMLElement;
   body: Node;
   settings: DocumentSettings;
+  /** The document's sources, as BibTeX. */
+  bibliography?: string;
   images: ImageSource;
   /** Asked for a picture for the selected figure, which has none. */
   onPictureWanted?: () => void;
@@ -41,6 +43,7 @@ interface Options {
 export class ModuloEditor {
   readonly view: EditorView;
   private settings: DocumentSettings;
+  private bibliography: string;
   private readonly listeners = new Set<() => void>();
   /** The editor of an open footnote. */
   private note: EditorView | null = null;
@@ -48,8 +51,9 @@ export class ModuloEditor {
   /** Changes whenever a formula is opened, so that the field for it starts fresh. */
   fieldKey = 0;
 
-  constructor({ place, body, settings, images, onPictureWanted, onImages, onChange, onNotice }: Options) {
+  constructor({ place, body, settings, bibliography = '', images, onPictureWanted, onImages, onChange, onNotice }: Options) {
     this.settings = settings;
+    this.bibliography = bibliography;
     const getSettings = () => this.settings;
     let state = EditorState.create({
       doc: body,
@@ -60,7 +64,7 @@ export class ModuloEditor {
         keymap(baseKeymap),
         history({ newGroupDelay: 400 }),
         uniqueIds(),
-        numbers(getSettings),
+        numbers(() => ({ settings: this.settings, bibliography: this.bibliography })),
         currentBlock(),
         mathField(),
         dropCursor({ color: 'var(--accent)', width: 2 }),
@@ -148,7 +152,9 @@ export class ModuloEditor {
     this.writing.focus();
   }
 
+  /** What a cross-reference or citation reads as, where it can't be drawn by the numbers themselves. */
   private referenceTo(node: Node): string {
+    if (node.type.name === 'citation') return citationsIn(this.state).textOf(String(node.attrs.key));
     const label = numberingOf(this.state).labels.get(String(node.attrs.target));
     return referenceText(label, node.attrs.form as 'full' | 'number', this.settings.language) ?? '??';
   }
@@ -203,6 +209,12 @@ export class ModuloEditor {
   setSettings(settings: DocumentSettings): void {
     this.settings = settings;
     this.view.dom.lang = settings.language;
+    this.view.dispatch(this.view.state.tr.setMeta(numbersKey, true).setMeta('addToHistory', false));
+  }
+
+  setBibliography(bibliography: string): void {
+    if (bibliography === this.bibliography) return;
+    this.bibliography = bibliography;
     this.view.dispatch(this.view.state.tr.setMeta(numbersKey, true).setMeta('addToHistory', false));
   }
 

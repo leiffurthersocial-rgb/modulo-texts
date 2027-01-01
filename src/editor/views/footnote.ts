@@ -78,6 +78,11 @@ class FootnoteView implements NodeView {
       this.outer.focus();
       return true;
     };
+    const reference = (node: Node) => {
+      const dom = document.createElement('span');
+      dom.textContent = this.context.referenceTo(node);
+      return { dom };
+    };
     this.inner = new EditorView(panel, {
       state: EditorState.create({
         doc: this.node,
@@ -115,11 +120,8 @@ class FootnoteView implements NodeView {
           });
           return { dom };
         },
-        cross_ref: (node) => {
-          const dom = document.createElement('span');
-          dom.textContent = this.context.referenceTo(node);
-          return { dom };
-        },
+        cross_ref: reference,
+        citation: reference,
       },
       handleDOMEvents: {
         // Without this, the first tap would be taken for a tap on the footnote number.

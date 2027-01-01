@@ -97,3 +97,16 @@ test('Markdown keeps every element', () => {
   expect(toMarkdown(model(everything()), ASSETS).source).toMatchSnapshot();
   expect(toMarkdown(model(sampleBody()), ASSETS).source).toMatchSnapshot();
 });
+
+const BIB = '@article{noether, author = {Noether, Emmy}, title = {Invariant $x^2$ problems}, journal = {Nachr.}, year = {1918}, doi = {10.1/a_b}}\n@book{knuth, author = {Knuth, Donald}, title = {The Book}, publisher = {Addison}, year = {1984}}';
+
+test('citations and sources as source text', () => {
+  const cite = (key: string) => n('citation', { key });
+  const body = doc(p('See ', cite('noether'), cite('knuth'), ' and ', cite('gone'), '.'), n('bibliography', null));
+  const given = (citationStyle: DocumentSettings['citationStyle']) => ({ ...model(body, { citationStyle }), bibliography: BIB });
+  expect(toMarkdown(given('numeric'), new Map()).source).toMatchSnapshot();
+  expect(toMarkdown(given('author-year'), new Map()).source).toMatchSnapshot();
+  const latex = (style: DocumentSettings['citationStyle']) => toLatex(given(style), new Map()).source.split('\\begin{document}')[1];
+  expect(latex('numeric')).toMatchSnapshot();
+  expect(latex('author-year')).toMatchSnapshot();
+});

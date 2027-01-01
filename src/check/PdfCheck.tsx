@@ -39,7 +39,7 @@ export function PdfCheck({ report }: { report: Report }) {
     try {
       for (let i = 1; i <= RUNS; i++) {
         setResult(`Typesetting ${i} of ${RUNS}…`);
-        const outcome = await typst.compile(stressDocument(i));
+        const outcome = await typst.compile({ source: stressDocument(i), font: 'libertinus', formulas: [], layout: '{}', files: [] });
         if (outcome.status !== 'ok') throw new Error(outcome.status === 'error' ? outcome.message : 'interrupted');
         times.push(Math.round(outcome.ms));
         peak = Math.max(peak, megabytes(outcome.memoryBytes));

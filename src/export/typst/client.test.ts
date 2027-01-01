@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 import { TypstClient, type WorkerLike } from './client';
-import type { WorkerRequest, WorkerResponse } from './protocol';
+import type { CompileRequest, WorkerRequest, WorkerResponse } from './protocol';
 
 const MB = 1024 * 1024;
 
@@ -18,7 +18,7 @@ class FakeWorker implements WorkerLike {
   }
   finish(pdfText: string, memoryBytes = 50 * MB) {
     const id = this.requests.at(-1)!.id;
-    this.onmessage?.({ data: { id, ok: true, pdf: new TextEncoder().encode(pdfText), memoryBytes } });
+    this.onmessage?.({ data: { id, ok: true, pdf: new TextEncoder().encode(pdfText), broken: [], memoryBytes } });
   }
   fail(message: string) {
     this.onmessage?.({ data: { id: this.requests.at(-1)!.id, ok: false, message } });
@@ -35,12 +35,13 @@ function setup(options = {}) {
   return { client, workers };
 }
 
+const req = (source: string, font: CompileRequest['font'] = 'libertinus'): CompileRequest => ({ source, font, formulas: [], layout: '{}', files: [] });
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
 describe('TypstClient', () => {
   test('returns the PDF the worker produces', async () => {
     const { client, workers } = setup();
-    const pending = client.compile('= Hello');
+    const pending = client.compile(req('= Hello'));
     workers[0]!.finish('pdf of hello');
     const result = await pending;
     expect(result.status).toBe('ok');
@@ -49,18 +50,18 @@ describe('TypstClient', () => {
 
   test('reports a document error and keeps the worker', async () => {
     const { client, workers } = setup();
-    const pending = client.compile('#nope');
+    const pending = client.compile(req('#nope'));
     workers[0]!.fail('unknown variable: nope');
     expect(await pending).toEqual({ status: 'error', message: 'unknown variable: nope' });
-    void client.compile('ok');
+    void client.compile(req('ok'));
     expect(workers).toHaveLength(1);
   });
 
   test('runs one compile at a time and skips all but the newest waiting one', async () => {
     const { client, workers } = setup();
-    const first = client.compile('1');
-    const second = client.compile('2');
-    const third = client.compile('3');
+    const first = client.compile(req('1'));
+    const second = client.compile(req('2'));
+    const third = client.compile(req('3'));
     expect(await second).toEqual({ status: 'superseded' });
     expect(workers[0]!.requests.map((r) => r.source)).toEqual(['1']);
     workers[0]!.finish('pdf 1');
@@ -73,24 +74,34 @@ describe('TypstClient', () => {
 
   test('replaces the worker once it holds more memory than the limit', async () => {
     const { client, workers } = setup({ memoryLimitBytes: 200 * MB });
-    const first = client.compile('1');
+    const first = client.compile(req('1'));
     workers[0]!.finish('a', 199 * MB);
     await first;
     expect(workers[0]!.terminated).toBe(false);
-    const second = client.compile('2');
+    const second = client.compile(req('2'));
     workers[0]!.finish('b', 201 * MB);
     expect((await second).status).toBe('ok');
     expect(workers[0]!.terminated).toBe(true);
-    void client.compile('3');
+    void client.compile(req('3'));
     expect(workers[1]!.requests.map((r) => r.source)).toEqual(['3']);
+  });
+
+  test('starts a new worker when the font changes, because each one holds only one font', async () => {
+    const { client, workers } = setup();
+    const first = client.compile(req('1'));
+    workers[0]!.finish('a');
+    await first;
+    void client.compile(req('2', 'stix'));
+    expect(workers[0]!.terminated).toBe(true);
+    expect(workers[1]!.requests.map((r) => r.font)).toEqual(['stix']);
   });
 
   test('survives a worker crash', async () => {
     const { client, workers } = setup();
-    const crashed = client.compile('1');
+    const crashed = client.compile(req('1'));
     workers[0]!.onerror?.({ message: 'out of memory' });
     expect(await crashed).toEqual({ status: 'error', message: 'out of memory' });
-    const next = client.compile('2');
+    const next = client.compile(req('2'));
     workers[1]!.finish('recovered');
     expect((await next).status).toBe('ok');
   });
@@ -99,7 +110,7 @@ describe('TypstClient', () => {
     vi.useFakeTimers();
     try {
       const { client, workers } = setup({ timeoutMs: 1000 });
-      const hung = client.compile('1');
+      const hung = client.compile(req('1'));
       vi.advanceTimersByTime(1000);
       expect(await hung).toEqual({ status: 'error', message: 'The PDF engine did not respond.' });
       expect(workers[0]!.terminated).toBe(true);
@@ -110,8 +121,8 @@ describe('TypstClient', () => {
 
   test('dispose stops the worker and settles everything outstanding', async () => {
     const { client, workers } = setup();
-    const running = client.compile('1');
-    const waiting = client.compile('2');
+    const running = client.compile(req('1'));
+    const waiting = client.compile(req('2'));
     client.dispose();
     expect(await running).toEqual({ status: 'superseded' });
     expect(await waiting).toEqual({ status: 'superseded' });

@@ -1,4 +1,5 @@
-import type { WorkerRequest, WorkerResponse } from './protocol';
+import type { BrokenFormula } from './engine';
+import type { CompileRequest, WorkerRequest, WorkerResponse } from './protocol';
 
 export interface WorkerLike {
   onmessage: ((event: { data: WorkerResponse }) => void) | null;
@@ -8,14 +9,14 @@ export interface WorkerLike {
 }
 
 export type CompileResult =
-  | { status: 'ok'; pdf: Uint8Array<ArrayBuffer>; memoryBytes: number; ms: number }
+  | { status: 'ok'; pdf: Uint8Array<ArrayBuffer>; broken: BrokenFormula[]; memoryBytes: number; ms: number }
   | { status: 'error'; message: string }
   /** A newer request replaced this one before it ran. */
   | { status: 'superseded' };
 
 interface Job {
   id: number;
-  source: string;
+  request: CompileRequest;
   startedAt: number;
   settle: (result: CompileResult) => void;
 }
@@ -34,6 +35,7 @@ interface Options {
  */
 export class TypstClient {
   private worker: WorkerLike | null = null;
+  private workerFont: CompileRequest['font'] | null = null;
   private running: Job | null = null;
   private waiting: Job | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -49,10 +51,10 @@ export class TypstClient {
     this.timeoutMs = timeoutMs;
   }
 
-  compile(source: string): Promise<CompileResult> {
+  compile(request: CompileRequest): Promise<CompileResult> {
     return new Promise((settle) => {
       this.waiting?.settle({ status: 'superseded' });
-      this.waiting = { id: this.nextId++, source, startedAt: 0, settle };
+      this.waiting = { id: this.nextId++, request, startedAt: 0, settle };
       this.runNext();
     });
   }
@@ -70,9 +72,11 @@ export class TypstClient {
     this.waiting = null;
     this.running = job;
     job.startedAt = performance.now();
+    if (this.workerFont !== job.request.font) this.stopWorker();
+    this.workerFont = job.request.font;
     this.worker ??= this.startWorker();
     this.timer = setTimeout(() => this.workerFailed('The PDF engine did not respond.'), this.timeoutMs);
-    this.worker.postMessage({ id: job.id, source: job.source });
+    this.worker.postMessage({ ...job.request, id: job.id });
   }
 
   private startWorker(): WorkerLike {
@@ -86,9 +90,9 @@ export class TypstClient {
     const job = this.running;
     if (!job || response.id !== job.id) return;
     if (response.ok) {
-      const { pdf, memoryBytes } = response;
+      const { pdf, broken, memoryBytes } = response;
       if (memoryBytes > this.memoryLimitBytes) this.stopWorker();
-      this.finish({ status: 'ok', pdf, memoryBytes, ms: performance.now() - job.startedAt });
+      this.finish({ status: 'ok', pdf, broken, memoryBytes, ms: performance.now() - job.startedAt });
     } else {
       this.finish({ status: 'error', message: response.message });
     }

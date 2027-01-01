@@ -3,7 +3,7 @@ import { Fragment, type Node } from 'prosemirror-model';
 import { withReadableNames } from '../export/text';
 import { parseDocument, plainText, serializeDocument, type ModuloDocument, type SavedDocument } from '../schema/document';
 import { readableText, readDocumentFile } from '../storage/files';
-import { ModuloFileError } from '../storage/moduloFile';
+import { ModuloFileError, withoutFolder } from '../storage/moduloFile';
 import type { StoredAsset } from '../storage/store';
 import { t } from '../i18n';
 
@@ -28,9 +28,11 @@ const notModulo = () => t('This is not a Modulo file. Files that end in .modulo,
  */
 export async function openFile(bytes: Uint8Array, readPicture: PictureReader): Promise<OpenedFile> {
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-    const entries = unzipped(bytes);
+    const packed = unzipped(bytes);
+    const folder = folderOf(packed);
+    const entries = withoutFolder(packed, folder);
     if (entries['document.json']) {
-      const { saved, assets, damaged, changedText, files } = await readDocumentFile(bytes);
+      const { saved, assets, damaged, changedText, files } = await readDocumentFile(bytes, folder);
       if (changedText === null) return { saved, assets, damaged, notes: [] };
       return openChanged(changedText, parseDocument(saved), { assets, files, damaged, entries }, readPicture);
     }
@@ -57,6 +59,12 @@ function unzipped(bytes: Uint8Array): Record<string, Uint8Array> {
   }
 }
 
+/** Whoever unpacks a file and packs its folder again has everything one level deeper. */
+function folderOf(entries: Record<string, Uint8Array>): string {
+  const places = Object.keys(entries).filter((path) => /(^|\/)document\.json$/.test(path) && !/(^|\/)(__MACOSX|\.)/.test(path));
+  return places.length === 1 ? places[0]!.slice(0, -'document.json'.length) : '';
+}
+
 interface Contents {
   assets: StoredAsset[];
   /** Where every picture is in the file. */
@@ -78,19 +86,37 @@ async function openChanged(text: string, original: ModuloDocument, { assets, fil
     const known = new Map([...pictures].flatMap(([temporary, path]) => (ids.has(path) ? [[temporary, ids.get(path)!] as const] : [])));
     return { notes, pictures, known, document };
   };
-  const exact = withReadableNames(original.body).children.filter((node) => node.type.name !== 'paragraph' || plainText(node).trim());
+  const exact = withReadableNames(original.body).children;
   const before = read(readableText(original, files));
   const after = read(text);
   const key = (node: Node, known: ReadonlyMap<string, string>) => JSON.stringify(node.type.name === 'figure' ? node.type.create({ ...node.attrs, asset: known.get(String(node.attrs.asset)) ?? node.attrs.asset }, node.content) : node);
+  // The text form leaves out or turns into something else a few things, such as an empty title. So what was read from
+  // it is laid beside the exact document first, and then beside what the text says now.
   const was = before.document.body.children;
-  const isAligned = was.length === exact.length && was.every((node, i) => node.type === exact[i]!.type);
-  const exactly = new Map(isAligned ? was.map((node, i) => [key(node, before.known), exact[i]!]) : []);
+  const now = after.document.body.children;
+  const kind = (node: Node) => `${node.type.name} ${plainText(node).replace(/\s+/g, '')}${String(node.attrs.latex ?? '')}`;
+  const exactAt = align(exact.map(kind), was.map(kind), (i, j) => exact[i]!.type === was[j]!.type);
+  const keys = was.map((node) => key(node, before.known));
+  const nowKeys = now.map((node) => key(node, after.known));
+  const wasAt = align(keys, nowKeys);
+  // What stands somewhere else now is still the same.
+  const places = new Map<string, number[]>();
+  const taken = new Set(wasAt);
+  keys.forEach((each, i) => !taken.has(i) && places.set(each, [...(places.get(each) ?? []), i]));
   const used = new Set<Node>();
-  const blocks = after.document.body.children.map((node) => {
-    const same = exactly.get(key(node, after.known));
+  const blocks = now.flatMap((node, i) => {
+    const at = wasAt[i]! >= 0 ? wasAt[i]! : (places.get(nowKeys[i]!)?.shift() ?? -1);
+    const same = at >= 0 ? exact[exactAt[at]!] : undefined;
     if (same) used.add(same);
-    return same ?? node;
+    // Reading a text adds a list of sources. Here there was none on purpose.
+    return same ?? (at >= 0 && node.type.name === 'bibliography' ? [] : node);
   });
+  // The lines at the start that are still to be filled in.
+  const order = ['title', 'subtitle', 'authors', 'affiliation', 'abstract'];
+  const isMissing = (node: Node) => order.includes(node.type.name) && !plainText(node).trim() && !blocks.some((other) => other.type === node.type);
+  const rank = (node: Node) => (order.indexOf(node.type.name) + order.length + 1) % (order.length + 1);
+  const front = [...blocks.filter((node) => order.includes(node.type.name)), ...exact.filter(isMissing)].sort((a, b) => rank(a) - rank(b));
+  blocks.splice(0, blocks.length, ...front, ...blocks.filter((node) => !order.includes(node.type.name)));
   const notes = [t('The text inside this file was changed outside Modulo Texts. You see the changed version.'), ...after.notes.filter((note) => !before.notes.includes(note))];
   const hasMerged = (node: Node) => {
     let any = false;
@@ -112,6 +138,41 @@ async function openChanged(text: string, original: ModuloDocument, { assets, fil
   const made = withPictures(original.body.copy(Fragment.fromArray(blocks)), found);
   made.check();
   return { saved: serializeDocument({ ...after.document, body: made }), assets: [...assets, ...added], damaged, notes };
+}
+
+/**
+ * For each of the new ones, which of the old ones it is, or -1. Both keep their order. Between two that are the same,
+ * as many others as before are taken for changed ones if `fits` says so.
+ */
+function align(old: readonly string[], fresh: readonly string[], fits?: (i: number, j: number) => boolean): number[] {
+  const found = fresh.map(() => -1);
+  let start = 0;
+  while (start < old.length && start < fresh.length && old[start] === fresh[start]) found[start] = start++;
+  let [end, freshEnd] = [old.length, fresh.length];
+  while (end > start && freshEnd > start && old[end - 1] === fresh[freshEnd - 1]) found[--freshEnd] = --end;
+  // The longest row of the same ones, from behind.
+  const width = freshEnd - start + 1;
+  const longest = new Uint32Array((end - start + 1) * width);
+  for (let i = end - start - 1; i >= 0; i--) {
+    for (let j = width - 2; j >= 0; j--) {
+      longest[i * width + j] = old[start + i] === fresh[start + j] ? longest[(i + 1) * width + j + 1]! + 1 : Math.max(longest[(i + 1) * width + j]!, longest[i * width + j + 1]!);
+    }
+  }
+  for (let i = 0, j = 0; i < end - start && j < width - 1; ) {
+    if (old[start + i] === fresh[start + j]) found[start + j++] = start + i++;
+    else if (longest[(i + 1) * width + j]! >= longest[i * width + j + 1]!) i++;
+    else j++;
+  }
+  if (!fits) return found;
+  for (let j = 0, last = -1; j < fresh.length; j++) {
+    if (found[j]! >= 0) { last = found[j]!; continue; }
+    let to = j;
+    while (to < fresh.length && found[to]! < 0) to++;
+    const next = to < fresh.length ? found[to]! : old.length;
+    if (next - last - 1 === to - j && Array.from({ length: to - j }, (_, n) => n).every((n) => fits(last + 1 + n, j + n))) for (let n = 0; n < to - j; n++) found[j + n] = last + 1 + n;
+    j = to - 1;
+  }
+  return found;
 }
 
 async function pictureFrom(path: string, files: Record<string, Uint8Array>, folder: string, readPicture: PictureReader, notes: string[]): Promise<StoredAsset | null> {

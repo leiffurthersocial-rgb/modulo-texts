@@ -1,5 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model';
 import type { ModuloDocument } from '../schema/document';
+import { ABSTRACT, SOURCES } from '../numbering/terms';
 import { schema } from '../schema/schema';
 import { DEFAULT_SETTINGS, FORMATS, formatOf, type DocumentSettings } from '../schema/settings';
 
@@ -253,7 +254,10 @@ class Writer {
     switch (node.type.name) {
       case 'paragraph': return this.paragraph(node);
       case 'heading': {
-        const name = node.attrs.numbered ? this.name(node) : this.name(node).replace('}', ' .unnumbered}') || ' {.unnumbered}';
+        // One called "Abstract" or "References" would be taken for the real thing.
+        const isNamedLike = [ABSTRACT, SOURCES].some((names) => names.has(node.textContent.trim().toLowerCase().replace(/^[\d.]+\s+/, '')));
+        const classes = [!node.attrs.numbered && '.unnumbered', isNamedLike && '.section'].filter(Boolean).join(' ');
+        const name = !classes ? this.name(node) : this.name(node).replace('}', ` ${classes}}`) || ` {${classes}}`;
         const line = this.line(node);
         return `${'#'.repeat(Number(node.attrs.level))} ${name ? line + name : atEnd(line)}`.trimEnd();
       }
@@ -284,7 +288,7 @@ class Writer {
       }
       case 'toc': return '[toc]';
       case 'page_break': return '\\newpage';
-      case 'bibliography': return '# References';
+      case 'bibliography': return '[references]';
       default: throw new Error(`Cannot write "${node.type.name}"`);
     }
   }
@@ -309,14 +313,14 @@ export function toText({ body, settings, bibliography }: ModuloDocument, picture
   body.descendants((node) => void (node.type.name === 'cross_ref' && targets.add(String(node.attrs.target))));
   const front: string[] = [];
   const blocks: Node[] = [];
-  // Without a title, a single large heading would be taken for it. One with a name isn't.
+  const isFront = (node: Node) => /^(title|subtitle|authors|affiliation|abstract)$/.test(node.type.name);
   const hasTitle = body.firstChild!.type.name === 'title' && body.firstChild!.childCount > 0;
   body.forEach((node) => {
-    if (!hasTitle && node.type === schema.nodes.heading && !blocks.length && node.attrs.id) targets.add(String(node.attrs.id));
+    // Without a title, a single large heading would be taken for it. One with a name isn't.
+    if (!hasTitle && node.type === schema.nodes.heading && blocks.every(isFront) && node.attrs.id) targets.add(String(node.attrs.id));
     blocks.push(node);
   });
   const writer = new Writer(pictures, targets);
-  const isFront = (node: Node) => /^(title|subtitle|authors|affiliation|abstract)$/.test(node.type.name);
   for (const node of blocks.filter(isFront)) {
     if (node.type.name === 'abstract') {
       const text = writer.blocks(node.children);

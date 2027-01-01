@@ -33,7 +33,7 @@ function when(time: number): string {
   const date = new Date(time);
   const today = new Date();
   if (date.toDateString() === today.toDateString()) return t('today at {time}', { time: formatDate(date, { timeStyle: 'short' }) });
-  return formatDate(date, { day: 'numeric', month: 'long', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) });
+  return t('on {date}', { date: formatDate(date, { day: 'numeric', month: 'long', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) }) });
 }
 
 export function Library({ store, notice, onOpen }: Props) {

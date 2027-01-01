@@ -2,7 +2,7 @@ import { baseKeymap, chainCommands, exitCode, toggleMark } from 'prosemirror-com
 import { closeHistory, redo, undo } from 'prosemirror-history';
 import { undoInputRule } from 'prosemirror-inputrules';
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list';
-import { NodeSelection, type Command } from 'prosemirror-state';
+import { NodeSelection, type Command, type EditorState } from 'prosemirror-state';
 import { addRowAfter, goToNextCell, isInTable } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { schema } from '../schema/schema';
@@ -34,9 +34,35 @@ const tabInTable: Command = (state, dispatch, view) => {
   return goToNextCell(1)(view.state, view.dispatch);
 };
 
+const INDENT = '    ';
+/** Where the selected lines of a code box start, or null outside of one. */
+function codeLines({ selection: { $from, $to } }: EditorState): { at: number; text: string }[] | null {
+  if ($from.parent.type !== nodes.code_block || $from.parent !== $to.parent) return null;
+  const text = $from.parent.textContent;
+  const starts = [text.lastIndexOf('\n', $from.parentOffset - 1) + 1];
+  for (let at = text.indexOf('\n', starts[0]); at >= 0 && at + 1 < $to.parentOffset; at = text.indexOf('\n', at + 1)) starts.push(at + 1);
+  return starts.map((start) => ({ at: $from.start() + start, text: text.slice(start) }));
+}
+
 const indentCode: Command = (state, dispatch) => {
-  if (state.selection.$from.parent.type !== nodes.code_block) return false;
-  dispatch?.(state.tr.insertText('    ').scrollIntoView());
+  const lines = codeLines(state);
+  if (!lines) return false;
+  const tr = state.tr;
+  if (state.selection.empty) tr.insertText(INDENT);
+  else for (const { at } of lines.reverse()) tr.insertText(INDENT, at);
+  dispatch?.(tr.scrollIntoView());
+  return true;
+};
+
+const outdentCode: Command = (state, dispatch) => {
+  const lines = codeLines(state);
+  if (!lines) return false;
+  const tr = state.tr;
+  for (const { at, text } of lines.reverse()) {
+    const size = /^(?:\t| {1,4})?/.exec(text)![0].length;
+    if (size) tr.delete(at, at + size);
+  }
+  dispatch?.(tr.scrollIntoView());
   return true;
 };
 
@@ -117,5 +143,5 @@ export const editorKeys: Record<string, Command> = {
   'Mod-Backspace': chainCommands(protectFromCode('back'), baseKeymap['Mod-Backspace']!),
   Delete: chainCommands(protectFromCode('forward'), baseKeymap.Delete!),
   Tab: chainCommands(tabInTable, sinkListItem(nodes.list_item!), indentCode, indentFirstLine, () => true),
-  'Shift-Tab': chainCommands(goToNextCell(-1), liftListItem(nodes.list_item!), outdentFirstLine, () => true),
+  'Shift-Tab': chainCommands(goToNextCell(-1), liftListItem(nodes.list_item!), outdentCode, outdentFirstLine, () => true),
 };

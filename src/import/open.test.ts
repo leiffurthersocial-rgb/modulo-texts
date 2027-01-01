@@ -115,3 +115,62 @@ describe('the readable text inside a file', async () => {
     expect(opened.notes).toContainEqual(expect.stringMatching(/no longer merged/));
   });
 });
+
+describe('a changed text leaves everything else exact', () => {
+  /** What becomes of a document after one change in its readable text. */
+  const edit = async (nodes: Parameters<typeof doc>, change: [string, string], { bibliography = '', folder = '' } = {}) => {
+    const file = writeDocumentFile(serializeDocument({ body: doc(...nodes), settings: DEFAULT_SETTINGS, bibliography }), []);
+    const entries = unzipSync(file);
+    const text = strFromU8(entries['document.md']!);
+    expect(text).toContain(change[0]);
+    const all = { ...entries, 'document.md': strToU8(text.replace(...change)) };
+    const opened = await open(zipSync(Object.fromEntries(Object.entries(all).map(([name, data]) => [folder + name, data]))));
+    return { body: body(opened), notes: opened.notes };
+  };
+  const indented = (text: string) => n('paragraph', { indent: true }, text);
+  const wide = n('table_figure', { id: 'random9999' }, n('caption', null, 'Merged'), n('table', null, n('table_row', null, n('table_cell', { colspan: 2 }, p('wide'))), n('table_row', null, n('table_cell', null, p('a')), n('table_cell', null, p('b')))));
+  const colspan = (found: ReturnType<typeof body>) => found.children.find((node) => node.type.name === 'table_figure')!.lastChild!.firstChild!.firstChild!.attrs.colspan as number;
+  const SOURCE = '@book{a, author={Ann Arm}, title={T}, year={2001}}';
+
+  test.each<[string, Parameters<typeof doc>, string?]>([
+    ['an empty title', [n('title', null)]],
+    ['empty lines below the title', [n('title', null, 'T'), n('subtitle', null), n('authors', null), n('abstract', null, p())]],
+    ['an empty quote', [n('title', null, 'T'), n('quote', null, p())]],
+    ['sources without a list of them', [n('title', null, 'T')], SOURCE],
+    ['a section called Abstract', [n('title', null, 'T'), h(1, 'aaaa', 'Abstract'), p('Not one.')]],
+    ['a section called References', [n('title', null, 'T'), h(1, 'aaaa', 'References')], SOURCE],
+    ['a list of sources before other text', [n('title', null, 'T'), n('bibliography', null), p('After it')], SOURCE],
+  ])('next to %s', async (_name, start, bibliography = '') => {
+    const nodes = [...start, indented('first'), wide, p('ZZZ')] as Parameters<typeof doc>;
+    const { body: result, notes } = await edit(nodes, ['ZZZ', 'YYY'], { bibliography });
+    expect(result.children.find((node) => node.textContent === 'first')!.attrs.indent).toBe(true);
+    expect(colspan(result)).toBe(2);
+    expect(notes).toHaveLength(1);
+    const kinds = (found: readonly { type: { name: string }; textContent: string }[]) => found.map((node) => `${node.type.name}: ${node.textContent}`);
+    expect(kinds(result.children)).toEqual(kinds(nodes as never[]).filter((kind) => !/^(quote|subtitle|authors|abstract): $/.test(kind) || /^(subtitle|authors|abstract)/.test(kind)).map((kind) => kind.replace('ZZZ', 'YYY')));
+  });
+
+  test('of two that are the same, each keeps its own look', async () => {
+    const { body: result } = await edit([n('title', null, 'T'), indented('Ditto.'), p('middle'), p('Ditto.'), p('ZZZ')], ['ZZZ', 'YYY']);
+    expect(result.children.filter((node) => node.textContent === 'Ditto.').map((node) => node.attrs.indent)).toEqual([true, null]);
+  });
+
+  test('without a title, the first section stays one', async () => {
+    const { body: result } = await edit([n('title', null), h(1, 'aaaa', 'Introduction'), h(2, 'bbbb', 'Sub'), p('ZZZ')], ['ZZZ', 'YYY']);
+    expect(result.children.map((node) => `${node.type.name}${node.attrs.level ?? ''}: ${node.textContent}`)).toEqual(['title: ', 'heading1: Introduction', 'heading2: Sub', 'paragraph: YYY']);
+  });
+
+  test('a list of sources that somebody takes out is gone', async () => {
+    const { body: result } = await edit([n('title', null, 'T'), p('ZZZ'), n('bibliography', null), p('End')], ['[references]\n\n', '']);
+    expect(result.children.map((node) => node.type.name)).toEqual(['title', 'paragraph', 'paragraph']);
+  });
+
+  test('also in a file that was unpacked and packed again with its folder', async () => {
+    const { body: result, notes } = await edit([n('title', null, 'T'), indented('first'), p('ZZZ')], ['ZZZ', 'ZZZ'], { folder: 'Paper/' });
+    expect(result.child(1).attrs.indent).toBe(true);
+    expect(notes).toEqual([]);
+    const changed = await edit([n('title', null, 'T'), indented('first'), p('ZZZ')], ['ZZZ', 'YYY'], { folder: 'Paper/' });
+    expect(changed.body.child(1).attrs.indent).toBe(true);
+    expect(changed.body.textContent).toContain('YYY');
+  });
+});

@@ -32,6 +32,10 @@ describe('formulas typed as in Word', () => {
     ['sqrt(x', 'sqrt(x'],
     ['x^(', 'x^('],
     ['x^1', 'x^1'],
+    ['T_max - T_min', 'T_{\\text{max}} - T_{\\text{min}}'],
+    ['E_int + V_(exp)', 'E_{\\text{int}} + V_{\\text{exp}}'],
+    ['E_{int}', 'E_{int}'],
+    ['x_alpha', 'x_\\alpha'],
     ['x^{10}', 'x^{10}'],
   ])('%s', (typed, latex) => {
     expect(fromWords(typed)).toBe(latex);

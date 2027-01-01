@@ -24,9 +24,8 @@ export function App() {
   const [session, setSession] = useState<DocumentSession | null>(null);
   const [id, setId] = useState(documentInAddress);
   const [error, setError] = useState<string | null>(null);
-  const isNew = useRef(false);
-  const notice = useRef<string | null>(null);
-  const notes = useRef<readonly string[]>([]);
+  /** What to say about the document that was just opened. */
+  const about = useRef<OpenOptions & { id: string } | null>(null);
   const current = useRef<DocumentSession | null>(null);
   useEffect(() => void (current.current = session), [session]);
 
@@ -45,6 +44,7 @@ export function App() {
         history.replaceState(null, '', `#/document/${open.id}`);
         return;
       }
+      if (about.current?.id !== documentInAddress()) about.current = null;
       setId(documentInAddress());
     };
     window.addEventListener('hashchange', moved);
@@ -74,22 +74,17 @@ export function App() {
     };
   }, [store, id]);
 
-  const open = useCallback((next: string, { isNew: fresh = false, notice: about = null, notes: found = [] }: OpenOptions = {}) => {
-    isNew.current = fresh;
-    notice.current = about;
-    notes.current = found;
+  const open = useCallback((next: string, options: OpenOptions = {}) => {
+    about.current = { ...options, id: next };
     setError(null);
     location.hash = `#/document/${next}`;
   }, []);
   const leave = useCallback(async () => {
     await session?.flush();
-    isNew.current = false;
-    notice.current = null;
-    notes.current = [];
     location.hash = '';
   }, [session]);
 
   if (!store) return error ? <main className="library"><h1>Modulo Texts</h1><p className="notice is-error" role="alert">{error}</p></main> : null;
   if (!id) return <Library store={store} notice={error} onOpen={open} />;
-  return session ? <EditorScreen key={session.id} store={store} session={session} isNew={isNew.current} notice={notice.current} notes={notes.current} onOpen={open} onLeave={() => void leave()} /> : null;
+  return session ? <EditorScreen key={session.id} store={store} session={session} isNew={about.current?.isNew ?? false} notice={about.current?.notice ?? null} notes={about.current?.notes ?? []} onOpen={open} onLeave={() => void leave()} /> : null;
 }

@@ -425,6 +425,8 @@ export const de: Record<string, string> = {
   'Year': 'Jahr',
   'Volume': 'Band',
   'Pages': 'Seiten',
+  'on {date}': 'am {date}',
+  'The PDF engine could not be downloaded. Check the connection and try again.': 'Das PDF-Programm konnte nicht geladen werden. Prüfe die Verbindung und versuche es noch einmal.',
   'The document could not be typeset.': 'Das Dokument konnte nicht gesetzt werden.',
   'search: Body': 'absatz normal fließtext',
   'search: Equation': 'formel mathe latex abgesetzt',

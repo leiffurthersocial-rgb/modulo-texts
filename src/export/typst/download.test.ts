@@ -45,7 +45,7 @@ test('a dropped connection is tried again once', async () => {
 });
 
 test('a missing file is reported and not stored', async () => {
-  await expect(engineFile('/missing')).rejects.toThrow('404');
+  await expect(engineFile('/missing')).rejects.toThrow('could not be downloaded');
   expect(stored.size).toBe(0);
 });
 

@@ -58,7 +58,7 @@ export class Typesetter {
     this.client ??= createTypstClient();
     const result = await this.client.compile({ ...request, font: document.settings.font });
     if (result.status === 'superseded') return null;
-    if (result.status === 'error') throw new Error(result.message);
+    if (result.status === 'error') throw new Error(t(result.message)); // The worker doesn't know the language.
     return { pdf: result.pdf, notes: pdfNotes(warnings, result) };
   }
 

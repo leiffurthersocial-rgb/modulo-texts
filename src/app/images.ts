@@ -36,9 +36,9 @@ async function redrawn(image: HTMLImageElement, scale: number, type: 'image/png'
   return { bytes: new Uint8Array(await blob.arrayBuffer()), type: blob.type, width: canvas.width, height: canvas.height };
 }
 
-/** A photo in far fewer bytes. Null for drawings, where a JPEG would leave marks around lines and gain little. */
+/** A photo in far fewer bytes. Null for drawings, where a JPEG would leave marks around lines and gain little, and for grey pictures, which are often measurements. */
 async function smallerPhoto(image: HTMLImageElement, { bytes, type, width }: Picture): Promise<Picture | null> {
-  const isOpaque = type === 'image/jpeg' || (type === 'image/png' && (readPng(bytes)?.channels ?? 0) % 2 === 1);
+  const isOpaque = type === 'image/jpeg' || (type === 'image/png' && readPng(bytes)?.channels === 3);
   if (bytes.length < HEAVY || !isOpaque) return null;
   const photo = await redrawn(image, width / image.naturalWidth, 'image/jpeg', 0.85);
   return photo.bytes.length < bytes.length * (type === 'image/png' ? 0.33 : 0.6) ? photo : null;

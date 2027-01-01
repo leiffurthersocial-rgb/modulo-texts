@@ -33,3 +33,7 @@ const TERMS: Record<Language, Terms> = {
 };
 
 export const termsFor = (language: Language): Terms => TERMS[language];
+
+export const ABSTRACT = new Set(['abstract', 'summary', 'zusammenfassung', 'kurzfassung', 'résumé', 'resume', 'sommario', 'riassunto']);
+
+export const SOURCES = new Set(['references', 'bibliography', 'sources', 'works cited', 'literatur', 'literaturverzeichnis', 'quellen', 'références', 'bibliographie', 'riferimenti', 'bibliografia']);

@@ -36,10 +36,13 @@ export function packModulo({ document, assets, text }: ModuloContents): Uint8Arr
   return new Uint8Array(zipSync(entries, { level: 9 }));
 }
 
-export function unpackModulo(bytes: Uint8Array): UnpackedModulo {
+export const withoutFolder = (entries: Record<string, Uint8Array>, folder: string): Record<string, Uint8Array> =>
+  folder ? Object.fromEntries(Object.entries(entries).flatMap(([path, data]) => (path.startsWith(folder) ? [[path.slice(folder.length), data]] : []))) : entries;
+
+export function unpackModulo(bytes: Uint8Array, folder = ''): UnpackedModulo {
   let entries: Record<string, Uint8Array>;
   try {
-    entries = unzipSync(bytes);
+    entries = withoutFolder(unzipSync(bytes), folder);
   } catch {
     throw new ModuloFileError(t('This is not a Modulo file.'));
   }
@@ -58,11 +61,11 @@ export function unpackModulo(bytes: Uint8Array): UnpackedModulo {
   for (const [path, data] of Object.entries(entries)) {
     const name = path.startsWith(ASSETS) ? path.slice(ASSETS.length) : path;
     // A mistake in the readable copy does no harm.
-    if (sums.get(path) !== crc32(data) && path !== TEXT) damaged.add(name);
+    if (sums.get(folder + path) !== crc32(data) && path !== TEXT) damaged.add(name);
     if (path.startsWith(ASSETS) && name) assets[name] = data;
   }
   const copy = entries[TEXT];
-  const text = copy && sums.get(TEXT) === crc32(copy) ? strFromU8(copy) : null;
+  const text = copy && sums.get(folder + TEXT) === crc32(copy) ? strFromU8(copy) : null;
   const changedText = text !== null && typeof parsed.textSum === 'number' && parsed.textSum !== sumOf(text) ? text : null;
   return { document: parsed.document, assets, damaged, changedText };
 }

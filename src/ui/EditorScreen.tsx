@@ -33,6 +33,7 @@ import { LeaveCode, SelectionBar } from './SelectionBar';
 import { SuggestMenu } from './SuggestMenu';
 import { useResize } from './useResize';
 import { t } from '../i18n';
+import { withSources } from '../citations/doi';
 
 /** On a touch device, files go through the share sheet, which also offers Files. */
 async function deliver(file: File): Promise<void> {
@@ -106,6 +107,7 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
       onSettings: (settings) => session.setSettings(settings),
       onChange: (body) => session.setBody(body),
       onNotice: setMessage,
+      onSources: (added) => session.setBibliography(withSources(session.getState().document.bibliography, added)),
     });
     created.setEditable(canWrite);
     setEditor(created);

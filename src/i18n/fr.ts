@@ -425,6 +425,8 @@ export const fr: Record<string, string> = {
   'Year': 'Année',
   'Volume': 'Volume',
   'Pages': 'Pages',
+  'on {date}': 'le {date}',
+  'The PDF engine could not be downloaded. Check the connection and try again.': 'Le moteur PDF n’a pas pu être téléchargé. Vérifiez la connexion et réessayez.',
   'The document could not be typeset.': 'Le document n’a pas pu être composé.',
   'search: Body': 'paragraphe normal corps',
   'search: Equation': 'formule maths latex',

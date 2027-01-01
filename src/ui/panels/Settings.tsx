@@ -33,8 +33,8 @@ export function Settings({ settings, writable = true, start, className = '', onC
     if (!settings) return;
     const next = { ...settings, ...change };
     onChange?.(next);
-    const { language, paper, citationStyle } = next;
-    if (['language', 'paper', 'citationStyle'].some((key) => key in change)) preferences.set({ usual: { language, paper, citationStyle } });
+    const usual = Object.fromEntries(Object.entries(change).filter(([key]) => ['language', 'paper', 'citationStyle'].includes(key)));
+    if (Object.keys(usual).length) preferences.set({ usual: { ...preferences.get().usual, ...usual } });
   };
   const format = settings && formatOf(settings);
 

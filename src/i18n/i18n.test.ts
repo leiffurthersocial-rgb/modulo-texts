@@ -30,7 +30,7 @@ function used(): Set<string> {
   for (const { name } of Object.values(MARGINS)) found.add(name);
   for (const { name, about } of Object.values(FORMATS)) for (const each of [name, about, `New ${name.toLowerCase()}`]) found.add(each);
   for (const { label, items } of SYMBOLS) { found.add(label); if (label !== 'Greek') for (const { name } of items) found.add(name); }
-  for (const name of ['Write a summary', 'Start writing, or press / to insert something', 'Saved', 'Saving', 'Not saved', 'Look', 'Page', 'Writing', 'Tutorials', 'Small', 'Medium', 'New paragraphs', 'Full width', 'Replace', 'Describe', 'Choose a picture', 'Article', 'Book', 'Website', 'Journal', 'Publisher', 'Address', 'Authors', 'Title', 'Year', 'Volume', 'Pages', 'The document could not be typeset.']) found.add(name);
+  for (const name of ['Write a summary', 'Start writing, or press / to insert something', 'Saved', 'Saving', 'Not saved', 'Look', 'Page', 'Writing', 'Tutorials', 'Small', 'Medium', 'New paragraphs', 'Full width', 'Replace', 'Describe', 'Choose a picture', 'Article', 'Book', 'Website', 'Journal', 'Publisher', 'Address', 'Authors', 'Title', 'Year', 'Volume', 'Pages', 'The document could not be typeset.', 'The PDF engine could not be downloaded. Check the connection and try again.']) found.add(name);
   found.delete('=');
   return found;
 }

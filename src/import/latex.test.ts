@@ -125,3 +125,15 @@ describe('what a pasted text is', () => {
     [null, 'Just a text.\nAnd more.'], [null, 'It costs $5 and $6 each'], [null, 'a\tb'], [null, 'C:\\section'], [null, '#hashtag'], [null, 'x = a_b * c_d ** 2 ** 3'], [null, 'a\tb\nc'],
   ])('%s: %j', (kind, text) => expect(kindOfText(text)).toBe(kind));
 });
+
+test('a second abstract stays in the text, and thanks leave the title', () => {
+  const { document: { body } } = read(String.raw`\documentclass{article}
+\title{Clocks\thanks{Funded by X}}
+\begin{document}\maketitle
+\begin{abstract}English one.\end{abstract}
+\begin{abstract}Deutsch zwei.\end{abstract}
+\section{One}
+Text
+\end{document}`);
+  expect(body.children.slice(0, 2).map((node) => `${node.type.name}: ${node.textContent}`)).toEqual(['title: Clocks', 'abstract: English one.Deutsch zwei.']);
+});

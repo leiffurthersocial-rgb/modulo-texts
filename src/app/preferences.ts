@@ -23,8 +23,11 @@ const OLD_ZOOM = 'modulo-zoom';
 
 function usualFrom(given: unknown): Preferences['usual'] {
   if (typeof given !== 'object' || !given) return {};
-  const { language, paper, citationStyle } = normalizeSettings(given);
-  return { language, paper, citationStyle };
+  const settings = normalizeSettings(given);
+  const chosen: Record<string, unknown> = {};
+  // Only what was chosen. Everything else follows the language of the app and what the app starts with.
+  for (const key of ['language', 'paper', 'citationStyle'] as const) if ((given as Record<string, unknown>)[key] !== undefined && (key === 'language' || settings[key] === (given as Record<string, unknown>)[key])) chosen[key] = settings[key];
+  return chosen;
 }
 
 export function readPreferences(stored: string | null, oldZoom: string | null = null): Preferences {

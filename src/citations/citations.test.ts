@@ -137,3 +137,12 @@ describe('pages and names in a citation', () => {
     expect([...computeCitations(body, entries, style, language).texts.values()]).toEqual(expected);
   });
 });
+
+test('a citation in a footnote reads as in the PDF', () => {
+  const body = doc(p('x', n('footnote', null, n('citation', { key: 'newton', page: '12', named: true }))));
+  const { entries } = parseBibtex('@book{newton, author={Isaac Newton}, title={Principia}, year={1687}}');
+  const made = computeCitations(body, entries, 'author-year', 'en-GB');
+  const cited = body.firstChild!.lastChild!.firstChild!;
+  expect(made.textOf(cited)).toBe(made.byNode.get(cited));
+  expect(made.textOf(cited.type.create(cited.attrs))).toBe('Newton\u00a0(1687, p.\u00a012)');
+});

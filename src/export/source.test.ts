@@ -155,3 +155,10 @@ test('neighbouring citations share one \\cite, and bars stay inside the cells of
   const withFormula = n('table_figure', { id: 't' }, n('caption', null), n('table', null, n('table_row', null, n('table_cell', null, p(math('\\|x\\| + |y|'))))));
   expect(toMarkdown({ ...document, body: doc(withFormula) }, new Map()).source).toContain('$\\Vert x\\Vert  + \\vert y\\vert$');
 });
+
+test('LaTeX refers to a section without a number by the name it has there', () => {
+  const body = doc(p('See ', ref('abc123')), n('heading', { level: 1, id: 'abc123', numbered: false }, 'Thanks & co'));
+  const { source } = toLatex({ body, settings: DEFAULT_SETTINGS, bibliography: '' }, new Map());
+  const label = /\\label\{([^}]+)\}/.exec(source)![1]!;
+  expect(source).toContain(`\\hyperref[${label}]`);
+});

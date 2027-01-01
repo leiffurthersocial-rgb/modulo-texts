@@ -165,7 +165,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
       case 'cross_ref': {
         const label = labels.get(String(node.attrs.target));
         if (!label || (!label.number && !label.text)) return '\\textbf{??}';
-        if (!label.number) return `\\hyperref[${label.id}]{${escape(terms.quotes[0] + label.text + terms.quotes[1])}}`;
+        if (!label.number) return `\\hyperref[${nameOf(label.id)}]{${escape(terms.quotes[0] + label.text + terms.quotes[1])}}`;
         const number = label.kind === 'equation' ? `\\eqref{${nameOf(label.id)}}` : `\\ref{${nameOf(label.id)}}`;
         const name = label.kind === 'heading' ? terms.section : terms[label.kind];
         return node.attrs.form === 'number' ? number : `${escape(name)}~${number}`;

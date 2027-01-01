@@ -164,3 +164,14 @@ test('Tab moves the first line in, Shift+Tab and Backspace take that back', () =
   const middle = moved.apply(moved.tr.setSelection(TextSelection.create(moved.doc, 9)));
   expect(indents(run(run(middle, editorKeys.Tab!), editorKeys.Enter!))).toEqual([null, true, null]);
 });
+
+test('Tab indents the selected lines of code, and Shift+Tab takes that back', () => {
+  const start = stateAt(doc(n('code_block', null, 'one\n  two\nthree')), 'one\n  two', [], true);
+  const inside = run(start, editorKeys.Tab!);
+  expect(inside.doc.textContent).toBe('    one\n      two\nthree');
+  const out = run(inside, editorKeys['Shift-Tab']!);
+  expect(out.doc.textContent).toBe('one\n  two\nthree');
+  expect(run(out, editorKeys['Shift-Tab']!).doc.textContent).toBe('one\ntwo\nthree');
+  const at = stateAt(doc(n('code_block', null, 'ab')), 'a');
+  expect(run(at, editorKeys.Tab!).doc.textContent).toBe('a    b');
+});

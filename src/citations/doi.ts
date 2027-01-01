@@ -43,6 +43,12 @@ export async function lookUpDoi(doi: string, ask: typeof fetch = fetch): Promise
   return `@${entry.type}{${entry.key},\n${fields.join(',\n')}\n}`;
 }
 
+/** Adds sources that came with a pasted text. Its citations use their keys, so they stay, and the first one of a key counts. */
+export function withSources(bibliography: string, added: string): string {
+  const known = parseBibtex(bibliography).entries;
+  return [...parseBibtex(added).entries.values()].every(({ key }) => known.has(key)) ? bibliography : [bibliography.trim(), added.trim()].filter(Boolean).join('\n\n');
+}
+
 /** Adds entries to a document's sources. One that is there already isn't added again. */
 export function addSources(bibliography: string, added: string): { bibliography: string; keys: string[] } {
   const known = parseBibtex(bibliography).entries;

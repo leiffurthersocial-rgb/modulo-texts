@@ -72,6 +72,13 @@ function read(text: string, isSimple: boolean): string {
     }
     if (c === '^' || c === '_') {
       const number = /^.(-\d+|\d{2,})/.exec(rest)?.[1];
+      // "T_max" is a name, not the largest of something. In braces it is LaTeX already.
+      const [all, inBraces, word] = /^.(?:(\{[a-zA-Z]+\})|\(?([a-zA-Z]+)\)?)/.exec(rest) ?? [];
+      if (inBraces || (word && FUNCTIONS.includes(word) && /^.(\w+|\(\w+\))$/.test(all!))) {
+        out += inBraces ? all! : `${c}{\\text{${word}}}`;
+        i += all!.length;
+        continue;
+      }
       const close = text[i + 1] === '(' ? closing(text, i + 1) : -1;
       if (number || close > 0) {
         out += `${c}{${number ?? read(text.slice(i + 2, close), isSimple)}}`;

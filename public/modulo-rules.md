@@ -94,6 +94,7 @@ Don't repeat the title or the abstract below the header.
 | Footnote | `^[The note.]` right behind the word, without a space. Or `[^1]` with a line `[^1]: The note.` |
 | Code block | Three backticks and the name of the language |
 | Table of contents | `[toc]` in a line of its own |
+| List of sources | Made by the app, at the end. `[references]` in a line of its own puts it somewhere else |
 | New page | `\newpage` in a line of its own |
 
 ## Formulas

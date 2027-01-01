@@ -74,7 +74,7 @@ A zip with three parts:
 |---|---|
 | `document.json` | The app. Holds the exact document |
 | `document.md` | People and other programs. The same document as Markdown with LaTeX formulas, to read without the app or to change in any text editor. If it was changed, the app opens the changed text |
-| `assets/` | The pictures. PNGs are packed without loss, and very large photos are made smaller when added |
+| `assets/` | The pictures. PNGs are packed without loss. Pictures wider or higher than 2480 pixels are made smaller when added, and heavy colour photos are stored as JPEGs |
 
 The text part takes less room than the same text as a plain `.md` file, because it is compressed. Nearly all of a large file is its pictures.
 

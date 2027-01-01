@@ -108,10 +108,13 @@ export function latexToText(source: string): string {
     return out;
   };
 
+  const abstracts: string[] = [];
   text = text.replace(ENVIRONMENT('abstract'), (_all, _name, inside: string) => {
-    head.push(`abstract: |\n${signs(words(inside)).trim().split('\n').map((each) => `  ${each.trim()}`).join('\n')}`);
+    abstracts.push(signs(words(inside)).trim().split('\n').map((each) => `  ${each.trim()}`).join('\n'));
     return '';
   });
+  // A thesis often has one in each of two languages.
+  if (abstracts.length) head.push(`abstract: |\n${abstracts.join('\n\n')}`);
   text = text.replace(ENVIRONMENT('table|figure|wrapfigure|longtable'), (all, _name, inside: string) => {
     const captioned = take(inside, 'caption');
     const named = take(captioned.rest.includes('\\label') ? captioned.rest : captioned.value ?? '', 'label');
@@ -150,8 +153,9 @@ export function latexToText(source: string): string {
     .replace(/\\(?:newpage|clearpage|cleardoublepage|pagebreak)\b/g, '\n\n\\newpage\n\n').replace(/\\tableofcontents\b/g, '\n\n[toc]\n\n').replace(/\\(?:begin|end)\{(?:center|flushleft|flushright|document)\}/g, '\n\n');
   text = signs(text);
 
-  const people = (value: string) => line(signs(words(value.replace(/\\thanks\{[^{}]*\}/g, '').replace(/\s*\\and\s*/g, ', ')))).replace(/<br>.*$/, '');
-  if (title) head.unshift(`title: ${line(signs(words(title)))}`, ...(authors ? [`authors: ${people(authors)}`] : []));
+  const thankless = (value: string) => value.replace(/\\thanks\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+  const people = (value: string) => line(signs(words(thankless(value).replace(/\s*\\and\s*/g, ', ')))).replace(/<br>.*$/, '');
+  if (title) head.unshift(`title: ${line(signs(words(thankless(title))))}`, ...(authors ? [`authors: ${people(authors)}`] : []));
   const restore = (input: string): string => input.replace(/\uE000(\d+)\uE001/g, (_all, n: string) => restore(kept[Number(n)]!));
   const result = restore(text.replace(/\n{3,}/g, '\n\n').trim());
   return head.length ? `---\nmodulo: 1\n${restore(head.join('\n'))}\n---\n\n${result}` : result;

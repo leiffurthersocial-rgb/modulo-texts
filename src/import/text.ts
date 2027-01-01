@@ -6,7 +6,7 @@ import type { MarkdownIt, StateBlock, StateInline, Token } from 'markdown-it';
 import footnotes from 'markdown-it-footnote';
 import type { Mark, Node } from 'prosemirror-model';
 import { renderMath } from '../math/render';
-import { termsFor } from '../numbering/terms';
+import { ABSTRACT, SOURCES, termsFor } from '../numbering/terms';
 import type { ModuloDocument } from '../schema/document';
 import { isSafeLink, schema } from '../schema/schema';
 import { DEFAULT_SETTINGS, FONTS, FORMATS, LANGUAGES, normalizeSettings, type Format, type DocumentSettings } from '../schema/settings';
@@ -29,6 +29,8 @@ interface Attributes {
   width: number | null;
   /** As in Pandoc: {.unnumbered} or {-}. */
   unnumbered?: boolean;
+  /** {.section}: only a heading, even if it is called "Abstract" or "References". */
+  section?: boolean;
 }
 
 /** What can stand in names and keys: letters of any language, digits and a few signs. */
@@ -41,7 +43,7 @@ function attributes(source: string): Attributes | null {
   const parts = source.match(/[\w-]+="[^"]*"|\S+/g) ?? [];
   if (!parts.every((part) => IS_ATTRIBUTE.test(part)) || !parts.some((part) => /^[#.]|^width=|^-$/.test(part))) return null;
   const width = /(?:^|\s)width="?(\d+(?:\.\d+)?)/.exec(source);
-  return { id: parts.find((part) => part.startsWith('#'))?.slice(1) ?? null, width: width ? Number(width[1]) : null, ...(parts.some((part) => part === '-' || part === '.unnumbered') && { unnumbered: true }) };
+  return { id: parts.find((part) => part.startsWith('#'))?.slice(1) ?? null, width: width ? Number(width[1]) : null, ...(parts.some((part) => part === '-' || part === '.unnumbered') && { unnumbered: true }), ...(parts.some((part) => part === '.section') && { section: true }) };
 }
 /** Takes {#name width=70%} or \label{name} off the end of a line. */
 function withoutAttributes(line: string): { text: string; found: Attributes } {
@@ -247,11 +249,11 @@ const KIND_WORDS = /(?:^|[\s(])(?:eqs?\.?|equations?|gl\.?|gleichung(?:en)?|éq\
 /** "Table 1: " and "Figure 2 – " in front of a caption, and ": ", which Pandoc uses for tables. */
 const TABLE_CAPTION = /^\s*(?:(?:table|tabelle|tableau|tabella|tbl|tab\.?)\s*\d*\s*(?:[:.]|\s[–—-])[*_]*|:)\s+(?=\S)/i;
 const FIGURE_CAPTION = /^\s*(?:figure|fig\.?|abbildung|abb\.?|figura)\s*\d*\s*(?:[:.]|\s[–—-])[*_]*\s+(?=\S)/i;
-const ABSTRACT = new Set(['abstract', 'summary', 'zusammenfassung', 'kurzfassung', 'résumé', 'resume', 'sommario', 'riassunto']);
 
-const SOURCES = new Set(['references', 'bibliography', 'sources', 'works cited', 'literatur', 'literaturverzeichnis', 'quellen', 'références', 'bibliographie', 'riferimenti', 'bibliografia']);
 
 class Reader {
+  /** Headings that are nothing else, whatever they are called. */
+  readonly sections = new Set<Node>();
   readonly notes: string[] = [];
   readonly pictures = new Map<string, string>();
   private readonly md = (parser ??= createParser());
@@ -400,7 +402,9 @@ class Reader {
       case 'heading_open': {
         const content = this.inline(inside[0]?.children ?? []);
         if (room !== 'page') return [schema.node('paragraph', null, content.map((node) => node.mark(schema.mark('bold').addToSet(node.marks))))];
-        return [schema.node('heading', { level: Math.min(3, Number(token.tag.slice(1))), id: this.id(meta?.id), numbered: !meta?.unnumbered }, content)];
+        const heading = schema.node('heading', { level: Math.min(3, Number(token.tag.slice(1))), id: this.id(meta?.id), numbered: !meta?.unnumbered }, content);
+        if (meta?.section) this.sections.add(heading);
+        return [heading];
       }
       case 'paragraph_open': return this.paragraph(inside[0]!, room);
       case 'math_block': {
@@ -442,6 +446,7 @@ class Reader {
     if (room === 'page') {
       if (/^\\(newpage|pagebreak|clearpage)(\{\})?$/.test(text)) return [schema.node('page_break')];
       if (/^(\[\[?toc\]?\]|\\tableofcontents)$/i.test(text)) return [schema.node('toc')];
+      if (/^(\[references\]|\\printbibliography)$/i.test(text)) return [schema.node('bibliography')];
     }
     if (/^<!--[^]*-->$/.test(text)) return [];
     const children = content.children ?? [];
@@ -820,16 +825,19 @@ export function readText(source: string, { isPart = false } = {}): ImportedText 
     front.push(...abstract(onlyText(read)));
     // Pictures and tables can't be in an abstract.
     blocks = [...read.filter((node) => node.type.name !== 'paragraph'), ...blocks];
-  } else if (blocks[0]?.type.name === 'heading' && ABSTRACT.has(blocks[0].textContent.trim().toLowerCase())) {
+  } else if (blocks[0]?.type.name === 'heading' && !reader.sections.has(blocks[0]) && ABSTRACT.has(blocks[0].textContent.trim().toLowerCase())) {
     const end = blocks.findIndex((node, i) => i > 0 && node.type.name !== 'paragraph');
     const text = blocks.slice(1, end < 0 ? undefined : end);
     front.push(...abstract(onlyText(text)));
     blocks = end < 0 ? [] : blocks.slice(end);
   }
 
-  if (!isPart && (reader.bibliography || reader.cites)) {
+  // There is one list of sources, and a document that something is pasted into has its own.
+  const list = blocks.findIndex((node) => node.type.name === 'bibliography');
+  blocks = blocks.filter((node, i) => node.type.name !== 'bibliography' || (!isPart && i === list));
+  if (!isPart && list < 0 && (reader.bibliography || reader.cites)) {
     // The list of sources is made by the document. A heading for it would stand there twice.
-    const at = blocks.findLastIndex((node) => node.type.name === 'heading' && node.childCount > 0 && SOURCES.has(node.textContent.trim().toLowerCase().replace(/^[\d.]+\s+/, '')));
+    const at = blocks.findLastIndex((node) => node.type.name === 'heading' && !reader.sections.has(node) && node.childCount > 0 && SOURCES.has(node.textContent.trim().toLowerCase().replace(/^[\d.]+\s+/, '')));
     if (at >= 0 && (at === blocks.length - 1 || blocks[at + 1]!.type.name === 'heading')) blocks = blocks.map((node, i) => (i === at ? schema.node('bibliography') : node));
     else blocks = [...blocks, schema.node('bibliography')];
   }

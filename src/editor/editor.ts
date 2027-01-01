@@ -1,7 +1,7 @@
-import { counted } from '../i18n';
+import { counted, t } from '../i18n';
 import { dropCursor } from 'prosemirror-dropcursor';
 import { gapCursor } from 'prosemirror-gapcursor';
-import { history, redo, undo } from 'prosemirror-history';
+import { closeHistory, history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
@@ -20,7 +20,7 @@ import { citationsIn, numberingOf, numbers, numbersKey } from './plugins/numbers
 import { copiedText } from './plugins/copy';
 import { cleanPastedHtml, lostPictures } from './plugins/paste';
 import { pasteBetter } from './pasteText';
-import { changeSettings, settingsAfter } from './settingsStep';
+import { changeSettings, settingsAfter, SettingsStep } from './settingsStep';
 import { sourceList } from './plugins/sourceList';
 import { suggest } from './plugins/suggest';
 import { emptyLine } from './emptyLine';
@@ -46,6 +46,8 @@ interface Options {
   onChange: (body: Node) => void;
   /** Called when something the person did can't be done completely. */
   onNotice: (message: string) => void;
+  /** Sources that came along with pasted text, as BibTeX. */
+  onSources?: (bibliography: string) => void;
 }
 
 /** The text editor, without any interface around it. */
@@ -60,7 +62,7 @@ export class ModuloEditor {
   /** Changes whenever a formula is opened, so that the field for it starts fresh. */
   fieldKey = 0;
 
-  constructor({ place, body, settings, bibliography = '', images, typography, spelling = true, onPictureWanted, onImages, onSettings, onChange, onNotice }: Options) {
+  constructor({ place, body, settings, bibliography = '', images, typography, spelling = true, onPictureWanted, onImages, onSettings, onChange, onNotice, onSources = () => {} }: Options) {
     this.settings = settings;
     this.bibliography = bibliography;
     const getSettings = () => this.settings;
@@ -102,7 +104,7 @@ export class ModuloEditor {
         class: 'sheet-text',
         role: 'textbox',
         'aria-multiline': 'true',
-        'aria-label': 'Document',
+        'aria-label': t('Document'),
         spellcheck: String(spelling),
         autocapitalize: 'sentences',
         lang: settings.language,
@@ -142,7 +144,7 @@ export class ModuloEditor {
         const files = imageFiles(event.clipboardData);
         // Word and Excel add a picture of the text they copy. The text is what people want.
         const text = event.clipboardData?.getData('text/plain') ?? '';
-        if (!files.length || text) return pasteBetter(view, html, text, slice, onNotice);
+        if (!files.length || text) return pasteBetter(view, html, text, slice, { onNotice, onSources });
         onImages(files, null);
         return true;
       },
@@ -178,7 +180,7 @@ export class ModuloEditor {
 
   /** What a cross-reference or citation reads as, where it can't be drawn by the numbers themselves. */
   private referenceTo(node: Node): string {
-    if (node.type.name === 'citation') return citationsIn(this.state).textOf(String(node.attrs.key));
+    if (node.type.name === 'citation') return citationsIn(this.state).textOf(node);
     const label = numberingOf(this.state).labels.get(String(node.attrs.target));
     return referenceText(label, node.attrs.form as 'full' | 'number', this.settings.language) ?? '??';
   }
@@ -200,9 +202,10 @@ export class ModuloEditor {
   }
 
   /** Replaces the whole text, for example with an earlier version. Can be undone. */
-  replaceBody(body: Node): void {
+  /** Brings back an earlier version. Undo takes back its settings together with its text. */
+  restore(body: Node, settings: DocumentSettings): void {
     const { tr, doc } = this.view.state;
-    this.view.dispatch(tr.replaceWith(0, doc.content.size, body.content));
+    this.view.dispatch(closeHistory(tr).replaceWith(0, doc.content.size, body.content).step(new SettingsStep(this.settings, settings)));
   }
 
   /** Shows other contents, for example from another window. Nothing before this can be undone. */

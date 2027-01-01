@@ -44,10 +44,11 @@ export async function identify(bytes: Uint8Array): Promise<string> {
 
 /**
  * Reads and fully checks a `.modulo` file. Throws an error with a message for people. `damaged` means that it
- * can be read but isn't what was once written, so the text may contain mistakes.
+ * can be read but isn't what was once written, so the text may contain mistakes. `folder` is where
+ * in the zip everything is, if not at the top.
  */
-export async function readDocumentFile(bytes: Uint8Array): Promise<{ saved: SavedDocument; assets: StoredAsset[]; damaged: boolean; changedText: string | null; files: Map<string, string> }> {
-  const { document, assets, damaged, changedText } = unpackModulo(bytes);
+export async function readDocumentFile(bytes: Uint8Array, folder = ''): Promise<{ saved: SavedDocument; assets: StoredAsset[]; damaged: boolean; changedText: string | null; files: Map<string, string> }> {
+  const { document, assets, damaged, changedText } = unpackModulo(bytes, folder);
   const saved = serializeDocument(parseDocument(document));
   const listed = (document as { assets?: unknown }).assets;
   const found: StoredAsset[] = [];

@@ -17,7 +17,7 @@ export interface Citations {
   /** The same by node, for the exporters. */
   byNode: Map<Node, string>;
   /** A citation that stands alone. */
-  textOf: (key: string) => string;
+  textOf: (node: Node) => string;
   /** Keys that are cited but not in the list of sources. */
   missing: Set<string>;
   /** The sources that are cited, in the order of the bibliography. */
@@ -92,7 +92,11 @@ export function computeCitations(body: Node, entries: ReadonlyMap<string, Entry>
   return {
     texts,
     byNode,
-    textOf: (key) => open + markOf(key) + close,
+    textOf: (node) => {
+      const key = String(node.attrs.key);
+      const place = placeIn(String(node.attrs.page), language);
+      return byNode.get(node) ?? (node.attrs.named === true ? named(key, place) : `${open}${markOf(key)}${place && `, ${place}`}${close}`);
+    },
     missing: new Set(found.map(({ key }) => key).filter((key) => !marks.has(key))),
     sources: unchanged(cited.map((entry, i) => ({ key: entry.key, label: style === 'numeric' ? `[${i + 1}]` : null, segments: formatEntry(entry, style, language, suffix(entry)) }))),
   };

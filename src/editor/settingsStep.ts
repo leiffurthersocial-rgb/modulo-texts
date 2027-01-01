@@ -28,18 +28,40 @@ Step.jsonID('modulo-settings', SettingsStep);
 export const settingsAfter = (tr: Transaction): DocumentSettings | null =>
   tr.steps.findLast((step) => step instanceof SettingsStep)?.after ?? null;
 
+/** Where quotation marks open and close. Alone, a sign can be one of another language, an apostrophe or an inch. */
+function pairs(text: string, [open, close]: readonly [string, string]): [number, number][] {
+  const found: [number, number][] = [];
+  let start = -1;
+  for (let i = 0; i < text.length; i++) {
+    const isInside = (at: number) => /[\p{L}\p{N}]/u.test(text[at - 1] ?? '') && /[\p{L}\p{N}]/u.test(text[at + 1] ?? '');
+    if (text.startsWith(open, i) && !isInside(i)) start = i;
+    else if (start >= 0 && text.startsWith(close, i) && !isInside(i)) {
+      found.push([start, i]);
+      start = -1;
+    }
+  }
+  return found;
+}
+
 export function changeSettings(state: EditorState, before: DocumentSettings, after: DocumentSettings): Transaction {
   const tr = closeHistory(state.tr);
-  const [from, to] = [termsFor(before.language).quotes, termsFor(after.language).quotes];
-  if (from[0] !== to[0] || from[1] !== to[1]) {
+  const [from, to] = [termsFor(before.language), termsFor(after.language)];
+  if (before.language !== after.language) {
     const places: { at: number; length: number; text: string }[] = [];
-    state.doc.descendants((node, pos, parent) => {
-      if (!node.isText || parent?.type.spec.code || node.marks.some((mark) => mark.type.name === 'code')) return;
-      for (const [i, sign] of from.entries()) {
-        for (let at = node.text!.indexOf(sign); at >= 0; at = node.text!.indexOf(sign, at + sign.length)) places.push({ at: pos + at, length: sign.length, text: to[i]! });
+    state.doc.descendants((block, pos) => {
+      if (!block.isTextblock) return true;
+      if (block.type.spec.code) return false;
+      // One letter for each position, so that quotation marks around something in bold are a pair as well.
+      let text = '';
+      block.forEach((node) => void (text += node.isText && !node.marks.some((mark) => mark.type.name === 'code') ? node.text : '\uFFFC'.repeat(node.nodeSize)));
+      for (const [signs, others] of [[from.quotes, to.quotes], [from.single, to.single]] as const) {
+        for (const [start, end] of pairs(text, signs)) {
+          places.push({ at: pos + 1 + start, length: signs[0].length, text: others[0] }, { at: pos + 1 + end, length: signs[1].length, text: others[1] });
+        }
       }
+      return true;
     });
-    for (const { at, length, text } of places.sort((a, b) => b.at - a.at)) tr.insertText(text, at, at + length);
+    for (const { at, length, text } of places.sort((a, b) => b.at - a.at)) tr.replaceWith(at, at + length, state.schema.text(text, tr.doc.resolve(at + 1).marks()));
   }
   return tr.step(new SettingsStep(before, after));
 }

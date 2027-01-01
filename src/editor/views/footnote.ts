@@ -103,7 +103,7 @@ class FootnoteView implements NodeView {
           placeholder,
         ],
       }),
-      attributes: { 'aria-label': 'Footnote', role: 'textbox', autocapitalize: 'sentences', lang: this.context.language() },
+      attributes: { 'aria-label': t('Footnote'), role: 'textbox', autocapitalize: 'sentences', lang: this.context.language() },
       dispatchTransaction: (tr) => this.forward(tr),
       handleKeyDown: (_view, event) => !event.isComposing && this.context.onKey(event),
       nodeViews: {

@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import { sayMathError } from '../../math/say';
 import type { Source } from '../../citations/citations';
 import type { Segment } from '../../citations/format';
 import type { Node } from 'prosemirror-model';
@@ -28,7 +29,7 @@ function mathView(display: boolean): NodeViewConstructor {
       drawn = error === null && latex.trim() !== '';
       dom.classList.toggle('is-empty', !latex.trim());
       dom.classList.toggle('is-wrong', error !== null);
-      dom.title = error ?? '';
+      dom.title = error === null ? '' : sayMathError(error);
       if (error !== null) content.textContent = latex;
       else content.innerHTML = latex.trim() ? html : display ? t('Equation') : t('math');
       dom.setAttribute('role', 'math');

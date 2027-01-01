@@ -19,7 +19,18 @@ export function tableFromLines(text: string): Node {
   return nodes.table_figure!.create(null, [nodes.caption!.create(), nodes.table!.create(null, rows.map((row, y) => nodes.table_row!.create(null, row.map((words) => cell(words, y)))))]);
 }
 
-const isBlank = (doc: Node) => !doc.textContent.trim() && doc.children.every((node) => node.isTextblock || node.type === nodes.abstract);
+/** Formulas and citations have no text of their own, and still somebody wrote them. */
+function isBlank(doc: Node): boolean {
+  let blank = doc.children.every((node) => node.isTextblock || node.type === nodes.abstract);
+  doc.descendants((node) => void (blank &&= node.isText ? !node.text!.trim() : !node.isInline || node.type === nodes.hard_break));
+  return blank;
+}
+
+interface PasteOptions {
+  onNotice: (text: string) => void;
+  /** Sources that came along, as BibTeX. */
+  onSources: (bibliography: string) => void;
+}
 
 /** A document that is nothing but a pasted one: the title and the other lines at the start find their places. */
 function wholeDocument(tr: Transaction, pasted: readonly Node[]): Transaction | null {
@@ -36,7 +47,7 @@ function wholeDocument(tr: Transaction, pasted: readonly Node[]): Transaction | 
  * Pastes what is better than the plain lines it would become. LaTeX and Markdown are pasted as they are first and then
  * read, as a step of its own, so that undo gives back what was copied.
  */
-export function pasteBetter(view: EditorView, html: string, text: string, slice: Slice, onNotice: (text: string) => void): boolean {
+export function pasteBetter(view: EditorView, html: string, text: string, slice: Slice, { onNotice, onSources }: PasteOptions): boolean {
   const { $from } = view.state.selection;
   if ($from.parent.type.spec.code) return false;
   const whole = slice.openStart <= 1 && slice.openEnd <= 1 ? wholeDocument(view.state.tr, slice.content.content) : null;
@@ -66,12 +77,14 @@ export function pasteBetter(view: EditorView, html: string, text: string, slice:
     // Whoever has gone on writing keeps the lines.
     if (view.isDestroyed || view.state.doc !== pasted) return;
     const source = kind === 'latex' ? latexToText(text) : text;
-    const { document: { body } } = readText(source, { isPart: !wasBlank });
+    const { document: { body, bibliography }, notes } = readText(source, { isPart: !wasBlank });
     const blocks = body.children.filter((node) => !(node.type === nodes.figure && !node.attrs.asset) || node.textContent).map((node) => (node.type === nodes.figure ? node.type.create({ ...node.attrs, asset: '' }, node.content) : node));
     const tr = (wasBlank && wholeDocument(view.state.tr.delete(0, pasted.content.size), blocks)) || placed(view.state.tr, start, end, blocks);
     if (!tr) return;
     view.dispatch(closeHistory(tr).scrollIntoView());
-    onNotice(t('{kind} was turned into text and formulas. Undo brings back what you pasted.', { kind: kind === 'latex' ? 'LaTeX' : 'Markdown' }));
+    if (bibliography.trim()) onSources(bibliography);
+    // That pictures have to be added by hand can be seen on the page.
+    onNotice([t('{kind} was turned into text and formulas. Undo brings back what you pasted.', { kind: kind === 'latex' ? 'LaTeX' : 'Markdown' }), ...notes].join(' '));
   })();
   return true;
 }

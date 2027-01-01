@@ -101,8 +101,7 @@ export function Versions({ store, session, editor, onOpen, onClose }: { store: S
       if (!version) throw new Error(t('This version is no longer stored.'));
       const { body, settings, bibliography } = parseDocument(version.saved);
       await session.keepVersion();
-      editor.replaceBody(body);
-      session.setSettings(settings);
+      editor.restore(body, settings);
       session.setBibliography(bibliography);
       onClose();
     } catch (reason) {

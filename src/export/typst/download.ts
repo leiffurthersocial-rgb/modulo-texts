@@ -15,7 +15,7 @@ async function load(url: string): Promise<Uint8Array<ArrayBuffer>> {
     .catch(() => {
       throw new Error('The PDF engine could not be downloaded. Check the connection and try again.');
     });
-  if (!response.ok) throw new Error(`The PDF engine could not be downloaded (${response.status}).`);
+  if (!response.ok) throw new Error('The PDF engine could not be downloaded. Check the connection and try again.');
   return new Uint8Array(await response.arrayBuffer());
 }
 

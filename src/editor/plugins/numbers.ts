@@ -1,0 +1,75 @@
+import type { Node } from 'prosemirror-model';
+import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
+import { Decoration, DecorationSet } from 'prosemirror-view';
+import { computeNumbering, referenceText, type Numbering } from '../../numbering/numbering';
+import { termsFor } from '../../numbering/terms';
+import type { DocumentSettings } from '../../schema/settings';
+
+interface NumbersState {
+  numbering: Numbering;
+  decorations: DecorationSet;
+}
+
+export const numbersKey = new PluginKey<NumbersState>('numbers');
+export const numberingOf = (state: EditorState): Numbering => numbersKey.getState(state)!.numbering;
+
+const PLACEHOLDERS: Record<string, string> = {
+  title: 'Title',
+  subtitle: 'Subtitle',
+  authors: 'Authors',
+  affiliation: 'Affiliation',
+  heading: 'Heading',
+  caption: 'Write a caption',
+};
+
+function compute(doc: Node, settings: DocumentSettings): NumbersState {
+  const numbering = computeNumbering(doc, settings);
+  const terms = termsFor(settings.language);
+  const decorations: Decoration[] = [];
+  const mark = (pos: number, node: Node, attrs: Record<string, string>, spec?: object) =>
+    decorations.push(Decoration.node(pos, pos + node.nodeSize, attrs, spec));
+
+  for (const { pos, kind, number } of numbering.ordered) {
+    const node = doc.nodeAt(pos)!;
+    if (kind === 'heading') {
+      if (number) mark(pos, node, { 'data-number': number });
+    } else if (kind === 'equation') {
+      if (number) mark(pos, node, { 'data-number': `(${number})` });
+    } else {
+      mark(pos + 1, node.firstChild!, { 'data-number': `${kind === 'table' ? terms.table : terms.figure} ${number}` });
+    }
+  }
+  for (const [pos, number] of numbering.footnotes) mark(pos, doc.nodeAt(pos)!, { 'data-number': String(number) });
+
+  const textBlocks = doc.childCount;
+  doc.descendants((node, pos, parent) => {
+    const name = node.type.name;
+    if (name === 'cross_ref') {
+      const text = referenceText(numbering.labels.get(String(node.attrs.target)), node.attrs.form as 'full' | 'number', settings.language);
+      mark(pos, node, text === null ? { 'data-text': 'missing reference', class: 'is-missing' } : { 'data-text': text });
+    } else if (name === 'toc') {
+      const entries = numbering.ordered.filter((label) => label.kind === 'heading' && label.text);
+      mark(pos, node, {}, { title: terms.contents, entries });
+    } else if (name === 'abstract') {
+      mark(pos, node, { 'data-label': terms.abstract });
+    }
+    if (node.isTextblock && node.childCount === 0) {
+      const first = parent === doc && textBlocks <= 2 && name === 'paragraph';
+      const hint = parent?.type.name === 'abstract' && parent.childCount === 1 ? 'Write a summary' : first ? 'Start writing, or press / to insert something' : PLACEHOLDERS[name];
+      if (hint) mark(pos, node, { 'data-placeholder': hint });
+    }
+    return !node.isTextblock || node.childCount > 0;
+  });
+  return { numbering, decorations: DecorationSet.create(doc, decorations) };
+}
+
+/** Shows numbers, reference texts and placeholders. They are drawn over the document, never stored in it. */
+export const numbers = (settings: () => DocumentSettings) =>
+  new Plugin<NumbersState>({
+    key: numbersKey,
+    state: {
+      init: (_config, state) => compute(state.doc, settings()),
+      apply: (tr, value) => (tr.docChanged || tr.getMeta(numbersKey) ? compute(tr.doc, settings()) : value),
+    },
+    props: { decorations: (state) => numbersKey.getState(state)!.decorations },
+  });

@@ -1,7 +1,8 @@
-import { EditorState, TextSelection } from 'prosemirror-state';
+import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { expect, test } from 'vitest';
-import { doc, equation, footnote, h, n, p, ref, table } from '../schema/build';
-import { exitCaption, insertBlock, insertFootnote, insertReference, insertTable, removeFigure, safeBackspace, setLink } from './insert';
+import { doc, equation, footnote, h, math, n, p, ref, table } from '../schema/build';
+import { exitCaption, insertBlock, insertFootnote, insertReference, insertTable, removeFigure, safeBackspace, setLink, typeOnSelectedNode } from './insert';
+import { mathField } from './mathField';
 import { run, stateAt } from './testing';
 
 test('a table goes below the current line and the cursor into its first cell', () => {
@@ -70,4 +71,16 @@ test('Return in a caption goes on below the figure', () => {
 test('a figure can be removed, also when it is the only thing there', () => {
   expect(run(stateAt(doc(table('t', 'cap', [['a']])), 'a'), removeFigure).doc.eq(doc(p()))).toBe(true);
   expect(run(stateAt(doc(h(1, null, 'x'), table('t', 'cap', [['a']])), 'a'), removeFigure).doc.eq(doc(h(1, null, 'x')))).toBe(true);
+});
+
+test('typing never replaces a selected element', () => {
+  const selected = (d: ReturnType<typeof doc>, pos: number) => EditorState.create({ doc: d, plugins: [mathField()], selection: NodeSelection.create(d, pos) });
+  const block = doc(n('figure', { id: 'f' }, n('caption', null, 'cap')), p('x'));
+  expect(run(selected(block, 0), typeOnSelectedNode('a')).doc.toString()).toBe('doc(figure(caption("cap")), paragraph("a"), paragraph("x"))');
+  expect(run(selected(doc(p('a', footnote('n'), 'b')), 2), typeOnSelectedNode('z')).doc.eq(doc(p('a', footnote('n'), 'zb')))).toBe(true);
+  expect(run(selected(doc(p('a', math('x'))), 2), typeOnSelectedNode('+')).doc.eq(doc(p('a', math('x+'))))).toBe(true);
+});
+
+test('typing in front of a formula is ordinary typing', () => {
+  expect(typeOnSelectedNode('z')(cursorAt(doc(p('a', math('x'))), 2))).toBe(false);
 });

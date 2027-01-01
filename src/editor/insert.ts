@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { NodeSelection, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import { FRONT_MATTER, isSafeLink, schema } from '../schema/schema';
+import { openMath } from './mathField';
 
 const { nodes, marks } = schema;
 const isFront = (node: Node) => (FRONT_MATTER as readonly string[]).includes(node.type.name);
@@ -146,5 +147,27 @@ export const removeFigure: Command = (state, dispatch) => {
   const others = state.doc.childCount > state.doc.children.filter(isFront).length + 1;
   const tr = others ? state.tr.delete(pos, pos + node.nodeSize) : state.tr.replaceWith(pos, pos + node.nodeSize, nodes.paragraph!.create());
   dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(pos))).scrollIntoView());
+  return true;
+};
+
+/**
+ * Typing while a formula, picture or other element is selected. The browser would replace the element with
+ * the letter. Instead, a formula opens with the letter added, and anything else is left alone: the letter goes after it.
+ */
+export const typeOnSelectedNode = (text: string): Command => (state, dispatch) => {
+  const { selection } = state;
+  if (!(selection instanceof NodeSelection)) return false;
+  const { from, to, node } = selection;
+  if (node.type === nodes.math_inline || node.type === nodes.math_block) {
+    return openMath(from)(state, dispatch && ((tr) =>
+      dispatch(tr.setNodeAttribute(from, 'latex', String(node.attrs.latex) + text).setSelection(NodeSelection.create(tr.doc, from)).setMeta('addToHistory', false))));
+  }
+  const tr = state.tr;
+  if (node.isInline) tr.insertText(text, to);
+  else {
+    tr.insert(to, nodes.paragraph!.create(null, schema.text(text)));
+    tr.setSelection(TextSelection.create(tr.doc, to + 1 + text.length));
+  }
+  dispatch?.(tr.scrollIntoView());
   return true;
 };

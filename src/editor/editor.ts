@@ -1,0 +1,156 @@
+import { dropCursor } from 'prosemirror-dropcursor';
+import { gapCursor } from 'prosemirror-gapcursor';
+import { history } from 'prosemirror-history';
+import { keymap } from 'prosemirror-keymap';
+import { baseKeymap } from 'prosemirror-commands';
+import type { Node } from 'prosemirror-model';
+import { EditorState, TextSelection, type Command } from 'prosemirror-state';
+import { tableEditing } from 'prosemirror-tables';
+import { EditorView } from 'prosemirror-view';
+import type { DocumentSettings } from '../schema/settings';
+import { fillIds, uniqueIds } from './ids';
+import { typingRules } from './inputRules';
+import { typeOnSelectedNode } from './insert';
+import { editorKeys } from './keymap';
+import { mathField, mathFieldKey } from './mathField';
+import { numbers, numbersKey } from './plugins/numbers';
+import { cleanPastedHtml } from './plugins/paste';
+import { suggest } from './plugins/suggest';
+import { nodeViews, type ImageSource } from './views';
+
+interface Options {
+  place: HTMLElement;
+  body: Node;
+  settings: DocumentSettings;
+  images: ImageSource;
+  /** Called with image files that were pasted or dropped. */
+  onImages: (files: File[], pos: number | null) => void;
+  /** Called after every change to the document's contents. */
+  onChange: (body: Node) => void;
+}
+
+/** The text editor, without any interface around it. */
+export class ModuloEditor {
+  readonly view: EditorView;
+  private settings: DocumentSettings;
+  private readonly listeners = new Set<() => void>();
+
+  constructor({ place, body, settings, images, onImages, onChange }: Options) {
+    this.settings = settings;
+    const getSettings = () => this.settings;
+    let state = EditorState.create({
+      doc: body,
+      plugins: [
+        typingRules(() => getSettings().language),
+        suggest(),
+        keymap(editorKeys),
+        keymap(baseKeymap),
+        history({ newGroupDelay: 400 }),
+        uniqueIds(),
+        numbers(getSettings),
+        mathField(),
+        dropCursor({ color: 'var(--accent)', width: 2 }),
+        gapCursor(),
+        tableEditing(),
+      ],
+    });
+    const filled = fillIds(state);
+    if (filled) state = state.apply(filled.setMeta('addToHistory', false));
+
+    const imageFiles = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((file) => file.type.startsWith('image/'));
+    this.view = new EditorView(place, {
+      state,
+      nodeViews: nodeViews(images),
+      attributes: {
+        class: 'sheet-text',
+        role: 'textbox',
+        'aria-multiline': 'true',
+        'aria-label': 'Document',
+        spellcheck: 'true',
+        autocapitalize: 'sentences',
+        lang: settings.language,
+      },
+      dispatchTransaction: (tr) => {
+        const next = this.view.state.applyTransaction(tr);
+        this.view.updateState(next.state);
+        if (next.transactions.some((t) => t.docChanged)) onChange(next.state.doc);
+        this.notify();
+      },
+      // Copies from this editor already have the right shape.
+      transformPastedHTML: (html) => (html.includes('data-pm-slice') ? html : cleanPastedHtml(html)),
+      handlePaste: (_view, event) => {
+        const files = imageFiles(event.clipboardData);
+        // Word and Excel add a picture of the text they copy. The text is what people want.
+        if (!files.length || event.clipboardData?.getData('text/plain')) return false;
+        onImages(files, null);
+        return true;
+      },
+      handleDrop: (view, event) => {
+        const files = imageFiles(event.dataTransfer);
+        if (!files.length) return false;
+        event.preventDefault();
+        onImages(files, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null);
+        return true;
+      },
+      handleTextInput: (view, _from, _to, text) => typeOnSelectedNode(text)(view.state, view.dispatch),
+      handleClickOn: (_view, _pos, node, _nodePos, event) => {
+        if (node.type.name !== 'cross_ref' || !(event.metaKey || event.ctrlKey)) return false;
+        this.reveal(String(node.attrs.target));
+        return true;
+      },
+    });
+  }
+
+  get state(): EditorState {
+    return this.view.state;
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  private notify(): void {
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Runs a command and returns the cursor to the text. */
+  run(command: Command): boolean {
+    const done = command(this.view.state, this.view.dispatch, this.view);
+    if (mathFieldKey.getState(this.view.state)!.pos === null) this.view.focus();
+    return done;
+  }
+
+  can(command: Command): boolean {
+    return command(this.view.state, undefined, this.view);
+  }
+
+  setSettings(settings: DocumentSettings): void {
+    this.settings = settings;
+    this.view.dom.lang = settings.language;
+    this.view.dispatch(this.view.state.tr.setMeta(numbersKey, true).setMeta('addToHistory', false));
+  }
+
+  setEditable(editable: boolean): void {
+    this.view.setProps({ editable: () => editable });
+  }
+
+  /** Puts the cursor at the end of the title of a new document, otherwise at the start of the text. */
+  focusStart(): void {
+    const { doc, tr } = this.view.state;
+    this.view.dispatch(tr.setSelection(TextSelection.near(doc.resolve(1))));
+    this.view.focus();
+  }
+
+  /** Scrolls to a heading, equation, figure or table. */
+  reveal(id: string): void {
+    const label = numbersKey.getState(this.view.state)!.numbering.labels.get(id);
+    if (!label) return;
+    const dom = this.view.nodeDOM(label.pos);
+    if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'center' });
+  }
+
+  destroy(): void {
+    this.listeners.clear();
+    this.view.destroy();
+  }
+}

@@ -1,14 +1,14 @@
 import { toggleMark } from 'prosemirror-commands';
-import type { Command, EditorState } from 'prosemirror-state';
-import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable, mergeCells, setCellAttr, splitCell, toggleHeaderRow } from 'prosemirror-tables';
+import { NodeSelection, type Command, type EditorState } from 'prosemirror-state';
+import { addColumnAfter, addRowAfter, isInTable, mergeCells, setCellAttr, splitCell } from 'prosemirror-tables';
 import { redo, undo } from 'prosemirror-history';
 import { STYLES, activeList, activeStyle, setStyle, toggleList, type Style } from '../editor/commands';
-import { insertBlock, insertFootnote, insertTable, linkRange, removeFigure } from '../editor/insert';
+import { currentFigure, headerRow, insertBlock, insertFootnote, insertTable, linkRange, onOwnLine, removeColumn, removeFigure, removeRow, setFigureWidth, toggleNumbered } from '../editor/insert';
 import { clearFormatting } from '../editor/keymap';
 import { insertMath } from '../editor/mathField';
 import { schema } from '../schema/schema';
 
-export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference';
+export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference' | 'describe';
 
 /** Things an action can ask the screen around the editor to do. */
 export interface Host {
@@ -17,6 +17,8 @@ export interface Host {
   pickImage: () => void;
   saveFile: () => void;
   saveSource: (format: 'latex' | 'markdown') => void;
+  /** Moves the keyboard to the toolbar, or back to the text. */
+  toToolbar: () => void;
   leave: () => void;
 }
 
@@ -27,7 +29,7 @@ export interface Action {
   words?: string;
   /** In ProseMirror notation, such as "Mod-Shift-m". */
   keys?: string;
-  group: 'Style' | 'Insert' | 'Format' | 'Table' | 'Document';
+  group: 'Style' | 'Insert' | 'Format' | 'Table' | 'Figure' | 'Equation' | 'Document';
   /** Offered in the "/" menu. */
   slash?: boolean;
   command?: Command;
@@ -40,8 +42,8 @@ const { marks } = schema;
 const STYLE_KEYS: Partial<Record<Style, string>> = { body: 'Mod-Alt-0', heading1: 'Mod-Alt-1', heading2: 'Mod-Alt-2', heading3: 'Mod-Alt-3' };
 const STYLE_WORDS: Partial<Record<Style, string>> = { body: 'paragraph text normal', heading1: 'section h1', heading2: 'subsection h2', heading3: 'subsubsection h3', quote: 'citation blockquote', code: 'program monospace', abstract: 'summary' };
 
-const mark = (name: string, label: string, keys: string, words = ''): Action => ({
-  id: name, name: label, keys, words, group: 'Format', command: toggleMark(marks[name]!),
+const mark = (name: string, label: string, keys: string, words = '', id = name): Action => ({
+  id, name: label, keys, words, group: 'Format', command: toggleMark(marks[name]!),
   isActive: ({ selection, storedMarks, doc }) =>
     selection.empty ? !!marks[name]!.isInSet(storedMarks ?? selection.$from.marks()) : doc.rangeHasMark(selection.from, selection.to, marks[name]!),
 });
@@ -69,19 +71,26 @@ export const ACTIONS: Action[] = [
   mark('superscript', 'Superscript', 'Mod-.', 'power raised'),
   mark('subscript', 'Subscript', 'Mod-;', 'index lowered'),
   mark('smallcaps', 'Small caps', 'Mod-Shift-h'),
-  mark('code', 'Code in the text', 'Mod-Shift-c', 'monospace'),
+  mark('code', 'Code in the text', 'Mod-Shift-c', 'monospace', 'inline-code'),
   { id: 'link', name: 'Link', group: 'Format', keys: 'Mod-Shift-k', words: 'web address url', host: (host) => host.open('link'), isActive: (s) => s.selection.empty && linkRange(s) !== null },
   { id: 'clear', name: 'Clear formatting', group: 'Format', keys: 'Mod-\\', words: 'remove plain', command: clearFormatting },
 
   { id: 'row-add', name: 'Add row below', group: 'Table', command: addRowAfter },
   { id: 'column-add', name: 'Add column to the right', group: 'Table', command: addColumnAfter },
-  { id: 'row-delete', name: 'Delete row', group: 'Table', command: deleteRow },
-  { id: 'column-delete', name: 'Delete column', group: 'Table', command: deleteColumn },
-  { id: 'header-row', name: 'Header row', group: 'Table', words: 'heading', command: toggleHeaderRow },
+  { id: 'row-delete', name: 'Delete row', group: 'Table', command: removeRow },
+  { id: 'column-delete', name: 'Delete column', group: 'Table', command: removeColumn },
+  { id: 'header-row', name: 'Header row', group: 'Table', words: 'heading', command: headerRow },
   { id: 'merge', name: 'Merge cells', group: 'Table', words: 'join combine', command: mergeCells },
   { id: 'split', name: 'Split cell', group: 'Table', command: splitCell },
   ...(['left', 'center', 'right'] as const).map((align): Action => ({ id: `align-${align}`, name: align === 'center' ? 'Center cell' : `Align cell ${align}`, group: 'Table', command: setCellAttr('align', align) })),
-  { id: 'figure-delete', name: 'Delete figure or table', group: 'Table', words: 'remove', command: removeFigure },
+  { id: 'table-delete', name: 'Delete table', group: 'Table', words: 'remove', command: removeFigure },
+
+  ...([['small', 'Small figure', 40], ['medium', 'Medium figure', 70], ['full', 'Full width figure', 100]] as const).map(([id, name, width]): Action => ({
+    id: `figure-${id}`, name, group: 'Figure', words: 'size picture image', command: setFigureWidth(width), isActive: (s) => currentFigure(s)?.node.attrs.width === width,
+  })),
+  { id: 'figure-describe', name: 'Describe for screen readers', group: 'Figure', words: 'alt alternative text accessibility', host: (host) => host.open('describe') },
+  { id: 'figure-delete', name: 'Delete figure', group: 'Figure', words: 'remove picture image', command: removeFigure },
+  { id: 'equation-number', name: 'Number this equation', group: 'Equation', words: 'numbered', command: toggleNumbered, isActive: (s) => s.selection instanceof NodeSelection && s.selection.node.attrs.numbered === true },
 
   { id: 'preview', name: 'Page preview', group: 'Document', keys: 'Mod-p', words: 'print pages view', host: (host) => host.togglePreview() },
   { id: 'export', name: 'Export PDF', group: 'Document', keys: 'Mod-Shift-e', words: 'share download print save', host: (host) => host.open('export') },
@@ -93,6 +102,7 @@ export const ACTIONS: Action[] = [
   { id: 'undo', name: 'Undo', group: 'Document', keys: 'Mod-z', command: undo },
   { id: 'redo', name: 'Redo', group: 'Document', keys: 'Mod-Shift-z', command: redo },
   { id: 'palette', name: 'Find an action', group: 'Document', keys: 'Mod-k', words: 'command palette search', host: (host) => host.open('palette') },
+  { id: 'toolbar', name: 'Go to the toolbar', group: 'Document', keys: 'F6', words: 'buttons menu focus', host: (host) => host.toToolbar() },
   { id: 'shortcuts', name: 'Keyboard shortcuts', group: 'Document', keys: 'Mod-/', words: 'cheat sheet help', host: (host) => host.open('shortcuts') },
   { id: 'library', name: 'All documents', group: 'Document', words: 'library close back', host: (host) => host.leave() },
 ];
@@ -137,4 +147,16 @@ export function searchActions(actions: Action[], query: string): Action[] {
 
 /** Actions that can be used right now. */
 export const usable = (actions: Action[], state: EditorState): Action[] =>
-  actions.filter((action) => (action.group === 'Table' && !isInTable(state) && action.id !== 'figure-delete' ? false : !action.command || action.command(state) || action.isActive?.(state)));
+  actions.filter((action) => {
+    if (action.group === 'Table' && !isInTable(state)) return false;
+    if (action.group === 'Figure' && currentFigure(state)?.node.type.name !== 'figure') return false;
+    return !action.command || onOwnLine(action.command)(state) || action.isActive?.(state);
+  });
+
+/** Whether a key press is a shortcut, exactly as written. A shortcut without Shift doesn't fire with it. */
+export function isShortcut(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>, keys: string, apple = isApple): boolean {
+  const parts = keys.split(/-(?=.)/);
+  const key = parts.pop()!;
+  const [mod, other] = apple ? [event.metaKey, event.ctrlKey] : [event.ctrlKey, event.metaKey];
+  return event.key.toLowerCase() === key.toLowerCase() && !other && mod === parts.includes('Mod') && event.shiftKey === parts.includes('Shift') && event.altKey === parts.includes('Alt');
+}

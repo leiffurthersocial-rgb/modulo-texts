@@ -49,8 +49,18 @@ export const marksForNode = (state: EditorState): readonly Mark[] =>
 
 export const insertMath = (kind: 'inline' | 'display'): Command => (state, dispatch) => {
   const { $from, $to, from, to } = state.selection;
+  if (state.selection instanceof NodeSelection) return isMath(state.selection.node.type) && openMath(from)(state, dispatch);
   if (!$from.sameParent($to) || !$from.parent.isTextblock) return false;
-  const latex = state.doc.textBetween(from, to, ' ').trim();
+  let latex = '';
+  let lost = false;
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (node.isText) latex += node.text!.slice(Math.max(0, from - pos), to - pos);
+    else if (isMath(node.type)) latex += String(node.attrs.latex);
+    else if (node.isInline && node.type !== nodes.hard_break) lost = true;
+  });
+  // A footnote or reference can't be part of a formula.
+  if (lost) return false;
+  latex = latex.trim();
   const tr = state.tr;
   let pos = from;
   if (kind === 'inline') {

@@ -1,9 +1,10 @@
 import type { Node } from 'prosemirror-model';
+import { NodeSelection } from 'prosemirror-state';
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { renderMath } from '../../math/render';
 import type { Label } from '../../numbering/numbering';
 import { mathFieldKey, openMath } from '../mathField';
-import { footnoteView } from './footnote';
+import { footnoteView, type FootnoteContext } from './footnote';
 
 /** Where the editor gets pictures from. Resolves to null when an image is missing. */
 export type ImageSource = (id: string) => Promise<string | null>;
@@ -51,13 +52,19 @@ function mathView(display: boolean): NodeViewConstructor {
   };
 }
 
-const figureView = (images: ImageSource): NodeViewConstructor => (initial) => {
+const figureView = (images: ImageSource): NodeViewConstructor => (initial, view, getPos) => {
   const dom = document.createElement('figure');
   const frame = dom.appendChild(document.createElement('div'));
   frame.className = 'figure-image';
   frame.contentEditable = 'false';
   const image = document.createElement('img');
   image.draggable = false;
+  frame.addEventListener('click', () => {
+    const pos = getPos();
+    if (pos === undefined) return;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)));
+    view.focus();
+  });
   const caption = dom.appendChild(document.createElement('div'));
   let node = initial;
   const draw = async (reload: boolean) => {
@@ -81,6 +88,8 @@ const figureView = (images: ImageSource): NodeViewConstructor => (initial) => {
       void draw(reload);
       return true;
     },
+    // A click on the picture selects it. The editor would put the cursor into the caption.
+    stopEvent: (event) => /^(mouse|pointer|click)/.test(event.type) && frame.contains(event.target as globalThis.Node),
     ignoreMutation: (mutation) => !caption.contains(mutation.target) || mutation.target === dom,
     selectNode: () => dom.classList.add('is-selected'),
     deselectNode: () => dom.classList.remove('is-selected'),
@@ -90,6 +99,7 @@ const figureView = (images: ImageSource): NodeViewConstructor => (initial) => {
 const tocView: NodeViewConstructor = (_node, view: EditorView, _getPos, initial) => {
   const dom = document.createElement('nav');
   dom.className = 'toc';
+  dom.setAttribute('aria-label', 'Table of contents');
   let key = '';
   const draw = (decorations: readonly Decoration[]) => {
     const spec = decorations.find((d) => 'entries' in (d.spec as object))?.spec as { title: string; entries: Label[] } | undefined;
@@ -98,9 +108,15 @@ const tocView: NodeViewConstructor = (_node, view: EditorView, _getPos, initial)
     if (nextKey === key) return;
     key = nextKey;
     const title = Object.assign(document.createElement('p'), { className: 'toc-title', textContent: spec.title });
-    const lines = spec.entries.map(({ number, text, level, id }) => {
+    const lines = spec.entries.map(({ number, parts, level, id }) => {
       const line = Object.assign(document.createElement('p'), { className: `toc-${level}` });
-      line.append(...(number ? [Object.assign(document.createElement('span'), { textContent: number })] : []), text);
+      line.setAttribute('role', 'link');
+      if (number) line.append(Object.assign(document.createElement('span'), { className: 'toc-number', textContent: number }));
+      for (const part of parts) {
+        const { html, error } = part.math ? renderMath(part.text, false) : { html: '', error: '' };
+        if (error === null) line.append(Object.assign(document.createElement('span'), { innerHTML: html }));
+        else line.append(part.text);
+      }
       line.addEventListener('click', () => view.dom.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' }));
       return line;
     });
@@ -111,10 +127,10 @@ const tocView: NodeViewConstructor = (_node, view: EditorView, _getPos, initial)
   return { dom, update: (next, decorations) => next.type.name === 'toc' && (draw(decorations), true), ignoreMutation: () => true };
 };
 
-export const nodeViews = (images: ImageSource): Record<string, NodeViewConstructor> => ({
+export const nodeViews = (images: ImageSource, footnotes: FootnoteContext): Record<string, NodeViewConstructor> => ({
   math_inline: mathView(false),
   math_block: mathView(true),
   figure: figureView(images),
   toc: tocView,
-  footnote: footnoteView,
+  footnote: footnoteView(footnotes),
 });

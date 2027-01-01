@@ -1,5 +1,5 @@
 import type { Node } from 'prosemirror-model';
-import { plainText } from '../schema/document';
+import { plainText, textParts, type TextPart } from '../schema/document';
 import type { DocumentSettings } from '../schema/settings';
 import { termsFor, type Language } from './terms';
 
@@ -12,6 +12,8 @@ export interface Label {
   number: string;
   /** Heading text, caption, or LaTeX source: what a person would recognise it by. */
   text: string;
+  /** The same, with formulas kept apart. */
+  parts: TextPart[];
   /** Heading level, 0 for everything else. */
   level: number;
   pos: number;
@@ -52,8 +54,9 @@ export function computeNumbering(body: Node, settings: Pick<DocumentSettings, 'n
     } else if (kind !== 'equation' || node.attrs.numbered) {
       number = String(++counts[kind]);
     }
-    const text = kind === 'equation' ? String(node.attrs.latex) : plainText(kind === 'heading' ? node : node.firstChild!);
-    ordered.push({ id: (node.attrs.id as string | null) ?? '', kind, number, text, level, pos });
+    const source = kind === 'heading' ? node : node.firstChild;
+    const text = source ? plainText(source) : String(node.attrs.latex);
+    ordered.push({ id: (node.attrs.id as string | null) ?? '', kind, number, text, parts: source ? textParts(source) : [{ text, math: true }], level, pos });
   });
 
   return { ordered, footnotes, labels: new Map(ordered.filter((l) => l.id).map((l) => [l.id, l])) };

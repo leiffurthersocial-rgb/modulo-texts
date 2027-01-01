@@ -4,7 +4,7 @@ import type { EditorState } from 'prosemirror-state';
 import { isInTable } from 'prosemirror-tables';
 import { STYLES, activeStyle } from '../editor/commands';
 import type { ModuloEditor } from '../editor/editor';
-import { currentFigure, removeFigure } from '../editor/insert';
+import { currentFigure } from '../editor/insert';
 import { countWords } from '../schema/words';
 import type { SaveState } from '../storage/autosave';
 import { ACTIONS, actionById, showKeys, type Action, type Host } from './actions';
@@ -12,6 +12,7 @@ import { BarButton, Menu, MenuItem } from './parts';
 
 interface Props {
   editor: ModuloEditor;
+  /** The state of the text or footnote the cursor is in. */
   state: EditorState;
   host: Host;
   save: SaveState;
@@ -84,6 +85,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
         <MenuItem
           key={id}
           hint={action.keys && showKeys(action.keys)}
+          checked={action.group === 'Figure' && action.isActive ? action.isActive(state) : undefined}
           disabled={action.command && !editor.can(action.command)}
           onPress={() => {
             close();
@@ -96,7 +98,6 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
     });
 
   const figure = currentFigure(state);
-  const width = figure?.node.type.name === 'figure' ? (figure.node.attrs.width as number) : null;
 
   return (
     <header className="bar" role="toolbar" aria-label="Formatting">
@@ -104,10 +105,10 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
         <BarButton label="All documents" onPress={host.leave}>
           <ChevronLeft aria-hidden />
         </BarButton>
-        <span className={`save-state save-${save.kind}`} role="status" title={save.kind === 'failed' ? save.message : undefined}>
+        <span className={`save-state save-${save.kind}`} role={save.kind === 'failed' || save.kind === 'conflict' ? 'status' : undefined} title={save.kind === 'failed' ? save.message : undefined}>
           {SAVE_TEXT[save.kind]}
         </span>
-        <WordCount state={state} />
+        <WordCount state={editor.state} />
       </div>
 
       <div className="bar-tools">
@@ -131,7 +132,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
           {toggle('numbers', <ListOrdered aria-hidden />)}
         </span>
         <Menu label="More formatting" button={<span className="format-sign">Aa</span>}>
-          {(close) => items(['underline', 'superscript', 'subscript', 'smallcaps', 'code', 'link', 'clear'], close)}
+          {(close) => items(['underline', 'superscript', 'subscript', 'smallcaps', 'inline-code', 'link', 'clear'], close)}
         </Menu>
         <Menu label="Insert" className="insert-button" button={<><Plus aria-hidden /> <span>Insert</span></>}>
           {(close) => items(ACTIONS.filter((a) => a.group === 'Insert').map((a) => a.id), close)}
@@ -141,28 +142,9 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
             {(close) => items(ACTIONS.filter((a) => a.group === 'Table').map((a) => a.id), close)}
           </Menu>
         )}
-        {figure && width !== null && (
+        {figure?.node.type.name === 'figure' && (
           <Menu label="Figure" className="context-button" button={<><span>Figure</span><ChevronDown aria-hidden size={16} /></>}>
-            {(close) => (
-              <>
-                {([['Small', 40], ['Medium', 70], ['Full width', 100]] as const).map(([name, value]) => (
-                  <MenuItem
-                    key={name}
-                    checked={width === value}
-                    onPress={() => {
-                      close();
-                      editor.run((s, dispatch) => {
-                        dispatch?.(s.tr.setNodeAttribute(figure.pos, 'width', value));
-                        return true;
-                      });
-                    }}
-                  >
-                    {name}
-                  </MenuItem>
-                ))}
-                <MenuItem onPress={() => { close(); editor.run(removeFigure); }}>Delete figure</MenuItem>
-              </>
-            )}
+            {(close) => items(ACTIONS.filter((a) => a.group === 'Figure').map((a) => a.id), close)}
           </Menu>
         )}
       </div>

@@ -6,7 +6,7 @@
   background: #fff;
   color-scheme: light;
   --accent: #1f5c3f;
-  --faint: #6f7a6e;
+  --faint: #667065;
   box-shadow: 0 1px 3px rgb(20 35 25 / 0.22);
 }
 .sheet-text {
@@ -62,7 +62,8 @@
 /* Math */
 .math-inline { cursor: pointer; border-radius: 3px; text-indent: 0; }
 .sheet-text .katex { font-size: 1.06em; line-height: 1.2; text-indent: 0; }
-.math-block { position: relative; margin: 0; padding: 0.3em 3em; text-align: center; cursor: pointer; border-radius: 4px; overflow-x: auto; overflow-y: hidden; }
+.math-block { position: relative; margin: 0; padding: 0.3em 3em; text-align: center; cursor: pointer; border-radius: 4px; }
+.math-block > .math-content { display: block; overflow-x: auto; overflow-y: hidden; }
 .math-block .katex-display { margin: 0; }
 .math-block[data-number]::after { content: attr(data-number); position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
 .sheet-text :is(.math-inline, .math-block):is(:hover, .ProseMirror-selectednode) { background: #e6efe8; outline: none; }
@@ -96,10 +97,11 @@
 .footnote-panel { position: absolute; top: 1.6em; z-index: 12; width: min(24rem, 80vw); padding: 0.6rem 0.8rem; border: 1px solid #c4cdbf; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgb(20 35 25 / 0.2); font-size: 0.94rem; line-height: 1.5; font-weight: 400; font-style: normal; text-align: left; cursor: text; white-space: normal; }
 .footnote-panel .ProseMirror { min-height: 1.5em; outline: none; white-space: pre-wrap; }
 .footnote-panel .ProseMirror::before { content: none; }
+.footnote-panel .ProseMirror[data-placeholder]::after { position: absolute; top: 0.6rem; }
 .toc { cursor: default; }
 .toc-title { font-weight: 700; margin-bottom: 0.4em !important; }
 .toc p { cursor: pointer; }
-.toc p span { display: inline-block; min-width: 1.8em; margin-right: 0.4em; }
+.toc-number { display: inline-block; min-width: 1.8em; margin-right: 0.4em; }
 .toc-2 { padding-left: 1.6em; }
 .toc-3 { padding-left: 3.2em; }
 .toc-empty { color: var(--faint); font-style: italic; }
@@ -108,7 +110,7 @@
 .sheet-text hr::after { content: 'Page break'; position: relative; top: -0.8em; padding: 0 0.7em; background: #fff; color: var(--faint); font: 0.85rem/1.4 'Source Sans 3', sans-serif; }
 
 /* Hints in empty lines */
-[data-placeholder]::after { content: attr(data-placeholder); color: #767f74; pointer-events: none; font-weight: inherit; }
+[data-placeholder]::after { content: attr(data-placeholder); color: #6a7368; pointer-events: none; font-weight: inherit; }
 [data-placeholder] > br.ProseMirror-trailingBreak { display: none; }
 .ProseMirror-gapcursor::after { border-top-color: #1f5c3f; width: 2em; border-top-width: 2px; }
 /* Skipped blocks clip what sticks out of them, which would cut off an open footnote. */

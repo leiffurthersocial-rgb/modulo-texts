@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentSession } from '../../app/session';
 import type { PdfResult, Typesetter } from '../../app/typesetter';
 import type { ModuloEditor } from '../../editor/editor';
-import { linkRange, setLink, toAddress } from '../../editor/insert';
+import { currentFigure, linkRange, setDescription, setLink, toAddress } from '../../editor/insert';
 import { downloadFile, shareFile } from '../../export/deliver';
 import { documentTitle, parseDocument } from '../../schema/document';
 import {
@@ -17,7 +17,7 @@ const isTouch = () => navigator.maxTouchPoints > 0;
 
 export function Palette({ editor, onClose, onRun }: { editor: ModuloEditor; onClose: () => void; onRun: (action: Action) => void }) {
   const [query, setQuery] = useState('');
-  const available = useMemo(() => usable(ACTIONS, editor.state).filter((action) => action.id !== 'palette'), [editor]);
+  const available = useMemo(() => usable(ACTIONS, editor.writing.state).filter((action) => action.id !== 'palette'), [editor]);
   return (
     <Dialog title="Find an action" className="palette" onClose={onClose}>
       <Picker
@@ -184,8 +184,22 @@ export function Versions({ store, session, editor, onClose }: { store: Store; se
   );
 }
 
+/** Words that stand in for a picture when somebody can't see it. */
+export function DescribeDialog({ editor, onClose }: { editor: ModuloEditor; onClose: () => void }) {
+  const [text, setText] = useState(String(currentFigure(editor.state)?.node.attrs.alt ?? ''));
+  return (
+    <Dialog title="Describe the picture" onClose={onClose}>
+      <form onSubmit={(event) => { event.preventDefault(); onClose(); editor.run(setDescription(text)); }}>
+        <p className="hint">Read out to people who can’t see the picture, here and in the PDF. Without it, they hear the caption.</p>
+        <label className="field stacked"><span>Description</span><input type="text" value={text} onChange={(event) => setText(event.target.value)} /></label>
+        <div className="dialog-actions"><button type="submit" className="primary">Save</button></div>
+      </form>
+    </Dialog>
+  );
+}
+
 export function LinkDialog({ editor, onClose }: { editor: ModuloEditor; onClose: () => void }) {
-  const range = linkRange(editor.state);
+  const range = linkRange(editor.writing.state);
   const [address, setAddress] = useState(range?.href ?? '');
   const wrong = address.trim() !== '' && !toAddress(address);
   if (!range) {

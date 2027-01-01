@@ -1,20 +1,22 @@
 import { dropCursor } from 'prosemirror-dropcursor';
 import { gapCursor } from 'prosemirror-gapcursor';
-import { history } from 'prosemirror-history';
+import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import type { Node } from 'prosemirror-model';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import { tableEditing } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
+import { referenceText } from '../numbering/numbering';
 import type { DocumentSettings } from '../schema/settings';
 import { fillIds, uniqueIds } from './ids';
 import { typingRules } from './inputRules';
-import { typeOnSelectedNode } from './insert';
+import { onOwnLine, typeOnSelectedNode } from './insert';
 import { editorKeys } from './keymap';
 import { mathField, mathFieldKey } from './mathField';
 import { currentBlock } from './plugins/current';
-import { numbers, numbersKey } from './plugins/numbers';
+import { numberingOf, numbers, numbersKey } from './plugins/numbers';
+import { copiedText } from './plugins/copy';
 import { cleanPastedHtml } from './plugins/paste';
 import { suggest } from './plugins/suggest';
 import { nodeViews, type ImageSource } from './views';
@@ -28,6 +30,8 @@ interface Options {
   onImages: (files: File[], pos: number | null) => void;
   /** Called after every change to the document's contents. */
   onChange: (body: Node) => void;
+  /** Called when something the person did can't be done completely. */
+  onNotice: (message: string) => void;
 }
 
 /** The text editor, without any interface around it. */
@@ -35,11 +39,13 @@ export class ModuloEditor {
   readonly view: EditorView;
   private settings: DocumentSettings;
   private readonly listeners = new Set<() => void>();
+  /** The editor of an open footnote. */
+  private note: EditorView | null = null;
   private keyHandler: ((event: KeyboardEvent) => boolean) | null = null;
   /** Changes whenever a formula is opened, so that the field for it starts fresh. */
   fieldKey = 0;
 
-  constructor({ place, body, settings, images, onImages, onChange }: Options) {
+  constructor({ place, body, settings, images, onImages, onChange, onNotice }: Options) {
     this.settings = settings;
     const getSettings = () => this.settings;
     let state = EditorState.create({
@@ -65,7 +71,16 @@ export class ModuloEditor {
     const imageFiles = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((file) => file.type.startsWith('image/'));
     this.view = new EditorView(place, {
       state,
-      nodeViews: nodeViews(images),
+      nodeViews: nodeViews(images, {
+        language: () => this.settings.language,
+        referenceTo: (node) => this.referenceTo(node),
+        onWriting: (note) => {
+          this.note = note;
+          queueMicrotask(() => this.notify());
+        },
+        onSelection: () => this.notify(),
+        onKey: (event) => this.keyHandler?.(event) ?? false,
+      }),
       attributes: {
         class: 'sheet-text',
         role: 'textbox',
@@ -86,7 +101,9 @@ export class ModuloEditor {
       handleKeyDown: (_view, event) => !event.isComposing && (this.keyHandler?.(event) ?? false),
       // Copies from this editor already have the right shape.
       transformPastedHTML: (html) => (html.includes('data-pm-slice') ? html : cleanPastedHtml(html)),
+      clipboardTextSerializer: (slice) => copiedText(slice, (node) => this.referenceTo(node)),
       handlePaste: (_view, event) => {
+        if (/<img[^>]+src=.?https?:/i.test(event.clipboardData?.getData('text/html') ?? '')) onNotice('Pictures from web pages can’t be pasted together with text. Copy or save the picture itself and insert it as a figure.');
         const files = imageFiles(event.clipboardData);
         // Word and Excel add a picture of the text they copy. The text is what people want.
         if (!files.length || event.clipboardData?.getData('text/plain')) return false;
@@ -111,6 +128,20 @@ export class ModuloEditor {
 
   get state(): EditorState {
     return this.view.state;
+  }
+
+  /** Where the cursor is: the text, or an open footnote. */
+  get writing(): EditorView {
+    return this.note ?? this.view;
+  }
+
+  focus(): void {
+    this.writing.focus();
+  }
+
+  private referenceTo(node: Node): string {
+    const label = numberingOf(this.state).labels.get(String(node.attrs.target));
+    return referenceText(label, node.attrs.form as 'full' | 'number', this.settings.language) ?? '??';
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -143,14 +174,21 @@ export class ModuloEditor {
 
   /** Runs a command and returns the cursor to the text. */
   run(command: Command): boolean {
+    const view = this.viewFor(command);
     if (!this.view.editable) return false;
-    const done = command(this.view.state, this.view.dispatch, this.view);
-    if (mathFieldKey.getState(this.view.state)!.pos === null) this.view.focus();
+    const done = onOwnLine(command)(view.state, view.dispatch, view);
+    if (mathFieldKey.getState(this.view.state)!.pos === null) this.focus();
     return done;
   }
 
   can(command: Command): boolean {
-    return this.view.editable && command(this.view.state, undefined, this.view);
+    const view = this.viewFor(command);
+    return this.view.editable && onOwnLine(command)(view.state, undefined, view);
+  }
+
+  /** Undo always belongs to the whole document. */
+  private viewFor(command: Command): EditorView {
+    return command === undo || command === redo ? this.view : this.writing;
   }
 
   setSettings(settings: DocumentSettings): void {

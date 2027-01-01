@@ -48,3 +48,18 @@ test.each([['-3', 1], ['99999999', 1], ['x', 1], ['0', 0], ['4', 4]])('a pasted 
   expect(list.attrs.start).toBe(expected);
   expect(() => list.check()).not.toThrow();
 });
+
+const WORD = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>
+<h1><![if !supportLists]><span style='mso-list:Ignore'>1<span style='font:7.0pt "Times New Roman"'>&nbsp;&nbsp; </span></span><![endif]>Introduction</h1>
+<p class=MsoListParagraphCxSpFirst style='text-indent:-18.0pt;mso-list:l0 level1 lfo1'><![if !supportLists]><span style='font-family:Symbol'><span style='mso-list:Ignore'>·<span>&nbsp;&nbsp;&nbsp; </span></span></span><![endif]>First item</p>
+<p class=MsoListParagraphCxSpMiddle style='mso-list:l0 level2 lfo1'><span style='mso-list:Ignore'>o<span>&nbsp; </span></span>Inner</p>
+<p class=MsoListParagraphCxSpLast style='mso-list:l0 level1 lfo1'><span style='mso-list:Ignore'>·<span>&nbsp; </span></span>Second</p>
+<p class=MsoNormal>Text</p>
+<p class=MsoListParagraph style='mso-list:l1 level1 lfo2'><span style='mso-list:Ignore'>3.<span>&nbsp; </span></span>Three</p>
+</body></html>`;
+test('lists from Word stay lists', () => {
+  expect(pasted(WORD).toString()).toBe(
+    'doc(heading("Introduction"), bullet_list(list_item(paragraph("First item"), bullet_list(list_item(paragraph("Inner")))), list_item(paragraph("Second"))), paragraph("Text"), ordered_list(list_item(paragraph("Three"))))',
+  );
+  expect(pasted(WORD).lastChild!.attrs.start).toBe(3);
+});

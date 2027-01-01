@@ -2,7 +2,7 @@ import { GapCursor } from 'prosemirror-gapcursor';
 import { history, redo, undo } from 'prosemirror-history';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { describe, expect, test } from 'vitest';
-import { doc, equation, math, p, t } from '../schema/build';
+import { doc, equation, footnote, math, p, ref, t } from '../schema/build';
 import { closeMath, insertMath, mathField, mathFieldKey, openMath, updateMath } from './mathField';
 import { run, stateAt, type } from './testing';
 
@@ -91,4 +91,22 @@ describe('leaving an equation that another equation follows', () => {
 test('a formula written in italic text is followed by italic text', () => {
   const s = run(run(run(at(doc(p(t('ab', 'italic'))), 'a'), insertMath('inline')), updateMath('x')), closeMath('after'));
   expect(type(s, 'c').doc.toString()).toBe('doc(paragraph(italic("a"), italic(math_inline), italic("cb")))');
+});
+
+test('a selected formula is opened, never replaced by an empty one', () => {
+  const d = doc(p('a', math('x'), 'b'));
+  const s = run(EditorState.create({ doc: d, plugins: plugins(), selection: NodeSelection.create(d, 2) }), insertMath('inline'));
+  expect(s.doc.eq(d)).toBe(true);
+  expect(mathFieldKey.getState(s)!.pos).toBe(2);
+});
+
+test('formulas inside selected text stay, and nothing else is ever lost', () => {
+  const mixed = doc(p('a', math('x'), 'b'));
+  const all = EditorState.create({ doc: mixed, plugins: plugins(), selection: TextSelection.create(mixed, 1, 4) });
+  expect(run(all, insertMath('inline')).doc.eq(doc(p(math('axb'))))).toBe(true);
+  for (const node of [footnote('note'), ref('e')]) {
+    const d = doc(p('a', node, 'b'));
+    expect(insertMath('inline')(EditorState.create({ doc: d, plugins: plugins(), selection: TextSelection.create(d, 1, d.content.size - 1) }))).toBe(false);
+    expect(insertMath('inline')(EditorState.create({ doc: d, plugins: plugins(), selection: NodeSelection.create(d, 2) }))).toBe(false);
+  }
 });

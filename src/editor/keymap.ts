@@ -61,7 +61,8 @@ const always = (command: Command): Command => (state, dispatch, view) => {
 /** The same, and the change is undone separately from the typing before it. */
 const ownStep = (command: Command): Command => always((state, dispatch, view) => command(state, dispatch && ((tr) => dispatch(closeHistory(tr))), view));
 
-export const editorKeys: Record<string, Command> = {
+/** Shortcuts that also work in footnotes. */
+export const FORMAT_KEYS: Record<string, Command> = {
   'Mod-b': ownStep(toggleMark(marks.bold!)),
   'Mod-i': ownStep(toggleMark(marks.italic!)),
   'Mod-u': ownStep(toggleMark(marks.underline!)),
@@ -70,6 +71,10 @@ export const editorKeys: Record<string, Command> = {
   'Mod-Shift-c': ownStep(toggleMark(marks.code!)),
   'Mod-Shift-h': ownStep(toggleMark(marks.smallcaps!)),
   'Mod-\\': ownStep(clearFormatting),
+};
+
+export const editorKeys: Record<string, Command> = {
+  ...FORMAT_KEYS,
   'Mod-Alt-0': always(setStyle('body')),
   'Mod-Alt-1': always(setStyle('heading1')),
   'Mod-Alt-2': always(setStyle('heading2')),

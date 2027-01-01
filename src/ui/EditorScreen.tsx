@@ -1,5 +1,4 @@
-import { keydownHandler } from 'prosemirror-keymap';
-import { Selection, type Command } from 'prosemirror-state';
+import { Selection } from 'prosemirror-state';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { flushSync } from 'react-dom';
 import { ImageCache, importImage } from '../app/images';
@@ -17,12 +16,13 @@ import { fileName, writeDocumentFile } from '../storage/files';
 import { local } from '../storage/local';
 import type { Store } from '../storage/store';
 import { layoutFor, type Layout } from '../template/layout';
-import { ACTIONS, type Host, type Panel } from './actions';
+import { ACTIONS, isShortcut, type Host, type Panel } from './actions';
 import { Bar, StyleItems, runAction } from './Bar';
 import { MathPanel } from './MathPanel';
-import { ExportDialog, LinkDialog, Palette, Settings, Shortcuts, Versions } from './panels/Panels';
+import { DescribeDialog, ExportDialog, LinkDialog, Palette, Settings, Shortcuts, Versions } from './panels/Panels';
 import { Menu } from './parts';
 import { SuggestMenu } from './SuggestMenu';
+import { useResize } from './useResize';
 
 const ZOOM_KEY = 'modulo-zoom';
 const storedZoom = () => {
@@ -115,6 +115,7 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
       images: images.url,
       onImages: (files, pos) => void addImages(created, files, pos),
       onChange: (body) => session.setBody(body),
+      onNotice: setMessage,
     });
     created.setEditable(canWrite);
     setEditor(created);
@@ -167,35 +168,46 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
       if (next !== 'reference') return setPanel(next);
       editor?.run((state, dispatch) => {
         const { $from } = state.selection;
+        if (!$from.parent.inlineContent) return false;
         const before = $from.parent.textBetween(0, $from.parentOffset, null, 'x').slice(-1);
         dispatch?.(state.tr.insertText(before && !/\s/.test(before) ? ' @' : '@'));
         return true;
       });
     },
-    togglePreview: () => setPreviewOpen((open) => !open),
+    togglePreview: () => {
+      setPreviewOpen((open) => !open);
+      editor?.focus();
+    },
     pickImage: () => picker.current?.click(),
     saveFile: () => void saveFile(),
     saveSource: (format) => void saveSource(format),
+    toToolbar: () => {
+      if (document.activeElement?.closest('.bar')) editor?.focus();
+      else document.querySelector<HTMLElement>('.bar-tools button')?.focus();
+    },
     leave: onLeave,
   }), [editor, saveFile, saveSource, onLeave]);
 
   // Shortcuts of the screen also work while the cursor is in a field or a menu.
   useEffect(() => {
     if (!editor) return;
-    const bindings = Object.fromEntries(ACTIONS.flatMap((action): [string, Command][] =>
-      action.keys && action.host ? [[action.keys, () => { runAction(action, editor, host); return true; }]] : []));
-    const handle = keydownHandler(bindings);
     const onKey = (event: KeyboardEvent) => {
-      if (!event.isComposing && handle(editor.view, event)) event.preventDefault();
+      const action = event.isComposing ? undefined : ACTIONS.find(({ keys, host: act }) => keys && act && isShortcut(event, keys));
+      if (action) runAction(action, editor, host);
+      else if (event.key === 'Escape' && (event.target as HTMLElement).closest?.('.bar') && !document.querySelector('.menu')) editor.focus();
+      else return;
+      event.preventDefault();
+      event.stopPropagation();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Before the text sees the keys, which would take Shift and E for E alone.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [editor, host]);
 
   const closePanel = () => {
     // The text can't take the focus while a dialog is still there. iPadOS only allows it during the tap itself.
     flushSync(() => setPanel(null));
-    editor?.view.focus();
+    editor?.focus();
   };
   const changeZoom = (value: number) => {
     setZoom(value);
@@ -223,7 +235,18 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
 
   const layout = useMemo(() => layoutFor(current.settings), [current.settings]);
   return (
-    <div className={`screen ${previewOpen ? 'with-preview' : ''}`}>
+    <div
+      className={`screen ${previewOpen ? 'with-preview' : ''}`}
+      // A file dropped beside the text would otherwise replace the whole app.
+      onDragOver={(event) => event.dataTransfer.types.includes('Files') && event.preventDefault()}
+      onDrop={(event) => {
+        if (event.defaultPrevented || !event.dataTransfer.files.length) return;
+        event.preventDefault();
+        const pictures = [...event.dataTransfer.files].filter((file) => file.type.startsWith('image/'));
+        if (editor && pictures.length) void addImages(editor, pictures, null);
+        else setMessage('Only pictures can be dropped into a document.');
+      }}
+    >
       {editor && <LiveBar editor={editor} host={host} save={save} previewOpen={previewOpen} />}
       <div className="banners">
         {!writable && save.kind !== 'conflict' && (
@@ -270,6 +293,7 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
       {panel === 'shortcuts' && <Shortcuts onClose={closePanel} />}
       {panel === 'settings' && <Settings settings={current.settings} zoom={zoom} onZoom={changeZoom} onChange={(settings) => session.setSettings(settings)} onClose={closePanel} />}
       {editor && panel === 'versions' && <Versions store={store} session={session} editor={editor} onClose={closePanel} />}
+      {editor && panel === 'describe' && <DescribeDialog editor={editor} onClose={closePanel} />}
       {editor && panel === 'link' && <LinkDialog editor={editor} onClose={closePanel} />}
       {panel === 'export' && <ExportDialog session={session} typesetter={typesetter} onClose={closePanel} />}
     </div>
@@ -279,13 +303,15 @@ export function EditorScreen({ store, session, isNew, onLeave }: Props) {
 const useEditorState = (editor: ModuloEditor) => useSyncExternalStore(editor.subscribe, () => editor.state);
 
 function LiveBar(props: Omit<Parameters<typeof Bar>[0], 'state'>) {
-  const state = useEditorState(props.editor);
+  useEditorState(props.editor);
+  const state = useSyncExternalStore(props.editor.subscribe, () => props.editor.writing.state);
   return <Bar {...props} state={state} />;
 }
 
 /** What is drawn on top of the page: the style name in the margin, the formula field and the typing menus. */
 function OnPage({ editor, frame, host, session }: { editor: ModuloEditor; frame: React.RefObject<HTMLDivElement | null>; host: Host; session: DocumentSession }) {
   const state = useEditorState(editor);
+  useSyncExternalStore(editor.subscribe, () => editor.writing.state);
   const mathOpen = mathFieldKey.getState(state)!.pos !== null;
   const language = session.getState().document.settings.language;
   return (
@@ -302,6 +328,7 @@ function MarginMark({ editor, frame, host }: { editor: ModuloEditor; frame: Reac
   const state = useEditorState(editor);
   const [top, setTop] = useState<number | null>(null);
   const style = activeStyle(state);
+  const resized = useResize(frame);
   const { $from } = state.selection;
   const start = $from.depth ? $from.start() : null;
 
@@ -309,7 +336,7 @@ function MarginMark({ editor, frame, host }: { editor: ModuloEditor; frame: Reac
     if (start === null || !frame.current) return setTop(null);
     const line = editor.view.coordsAtPos(start);
     setTop((line.top + line.bottom) / 2 - frame.current.getBoundingClientRect().top);
-  }, [editor, state, start, frame]);
+  }, [editor, state, start, frame, resized]);
 
   if (top === null || !style || style === 'caption') return null;
   return (

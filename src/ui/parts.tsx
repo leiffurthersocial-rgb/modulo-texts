@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 interface ButtonProps {
   children: ReactNode;
@@ -41,6 +41,7 @@ interface MenuProps {
 export function Menu({ button, label, className, align = 'left', children }: MenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const id = useId();
 
   useEffect(() => {
@@ -51,7 +52,11 @@ export function Menu({ button, label, className, align = 'left', children }: Men
     const keys = (event: KeyboardEvent) => {
       const items = [...(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
       const at = items.indexOf(document.activeElement as HTMLElement);
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        // Back to where the keyboard was: the button if it was in the menu, otherwise the text.
+        if (at >= 0) root.current?.querySelector('button')?.focus();
+        setOpen(false);
+      }
       else if (event.key === 'ArrowDown') items[(at + 1) % items.length]?.focus();
       else if (event.key === 'ArrowUp') items[(at <= 0 ? items.length : at) - 1]?.focus();
       else return;
@@ -66,13 +71,22 @@ export function Menu({ button, label, className, align = 'left', children }: Men
     };
   }, [open]);
 
+  // Near the bottom of the window there is more room above.
+  const [above, setAbove] = useState(false);
+  useLayoutEffect(() => {
+    if (!open) return setAbove(false);
+    const box = menu.current!.getBoundingClientRect();
+    const visible = window.visualViewport?.height ?? window.innerHeight;
+    setAbove(box.bottom > visible && root.current!.getBoundingClientRect().top > box.height);
+  }, [open]);
+
   return (
     <div className="menu-root" ref={root}>
       <BarButton label={label} className={className} expanded={open} onPress={() => setOpen(!open)}>
         {button}
       </BarButton>
       {open && (
-        <div className={`menu menu-${align}`} role="menu" id={id} aria-label={label}>
+        <div ref={menu} className={`menu menu-${align} ${above ? 'is-above' : ''}`} role="menu" id={id} aria-label={label}>
           {children(() => setOpen(false))}
         </div>
       )}
@@ -115,6 +129,7 @@ interface DialogProps {
 
 export function Dialog({ title, className = '', onClose, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const pressed = useRef<EventTarget | null>(null);
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current!;
@@ -133,8 +148,10 @@ export function Dialog({ title, className = '', onClose, children }: DialogProps
         event.preventDefault();
         onClose();
       }}
-      onPointerDown={(event) => {
-        if (event.target === ref.current) onClose();
+      // Both halves of the click have to be outside, so that selecting text in a field and letting go outside doesn't close it.
+      onPointerDown={(event) => (pressed.current = event.target)}
+      onClick={(event) => {
+        if (event.target === ref.current && pressed.current === ref.current) onClose();
       }}
     >
       <div className="dialog-body">
@@ -165,7 +182,7 @@ export function Picker<T>({ items, placeholder, empty, onSearch, onPick, render,
   const current = Math.min(at, Math.max(0, items.length - 1));
   const id = useId();
   useEffect(() => {
-    list.current?.children[current]?.scrollIntoView({ block: 'nearest' });
+    void list.current?.children[current]?.scrollIntoView({ block: 'nearest' });
   }, [current]);
   return (
     <div className="picker">

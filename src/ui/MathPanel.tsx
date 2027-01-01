@@ -5,6 +5,7 @@ import { closeMath, mathFieldKey, updateMath } from '../editor/mathField';
 import { applyCompletion, completions, insertLatex, nextGap } from '../math/complete';
 import { renderMath } from '../math/render';
 import { SYMBOLS } from '../math/symbols';
+import { useResize } from './useResize';
 
 interface Props {
   editor: ModuloEditor;
@@ -38,7 +39,8 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
   const [choice, setChoice] = useState(0);
   const [dismissed, setDismissed] = useState(false);
   const [symbols, setSymbols] = useState(0);
-  const [place, setPlace] = useState({ left: 0, top: 0 });
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const resized = useResize(frame);
   const nextCursor = useRef<number | null>(null);
   const problem = useMemo(() => (latex.trim() ? renderMath(latex, display).error : null), [latex, display]);
   const suggestions = dismissed ? null : completions(latex, cursor);
@@ -59,7 +61,7 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
     const width = panel.current.offsetWidth;
     const wanted = display ? at.left + at.width / 2 - width / 2 : at.left - 12;
     setPlace({ left: Math.max(8, Math.min(wanted - box.left, box.width - width - 8)), top: at.bottom - box.top + 8 });
-  }, [editor, pos, latex, display, frame]);
+  }, [editor, pos, latex, display, frame, resized]);
 
   useLayoutEffect(() => {
     if (nextCursor.current === null) return;
@@ -67,9 +69,19 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
     nextCursor.current = null;
   });
 
-  useEffect(() => {
-    panel.current?.scrollIntoView({ block: 'nearest' });
-  }, []);
+  // Long formulas get as many lines as they need.
+  useLayoutEffect(() => {
+    const input = field.current!;
+    input.style.height = 'auto';
+    input.style.height = `${input.scrollHeight + input.offsetHeight - input.clientHeight}px`;
+  }, [latex]);
+
+  // Only once it is in its place. Suggestions make the panel taller, so it may have to move again.
+  const isPlaced = place !== null;
+  const isTall = suggestions !== null;
+  useLayoutEffect(() => {
+    if (isPlaced) void panel.current?.scrollIntoView({ block: 'nearest' });
+  }, [isPlaced, isTall]);
 
   // A tap anywhere else ends editing. The tap itself then places the cursor as usual.
   useEffect(() => {
@@ -102,8 +114,7 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
     const input = event.currentTarget;
-    const { selectionStart, selectionEnd, value } = input;
-    const empty = selectionStart === selectionEnd;
+    const { value } = input;
     const command = event.metaKey || event.ctrlKey;
     if (suggestions && !command) {
       const { items } = suggestions;
@@ -111,16 +122,23 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
       const isDone = items[0]!.insert === value.slice(suggestions.from, suggestions.to);
       if (event.key === 'ArrowDown') setChoice((choice + 1) % items.length);
       else if (event.key === 'ArrowUp') setChoice((choice + items.length - 1) % items.length);
-      else if (event.key === 'Tab' || (event.key === 'Enter' && !isDone)) replace(applyCompletion(value, suggestions, picked));
+      else if (event.key === 'Tab' || (event.key === 'Enter' && !(isDone && choice === 0))) replace(applyCompletion(value, suggestions, picked));
       else if (event.key === 'Escape') setDismissed(true);
-      else return;
+      else return finish(event);
       event.preventDefault();
       event.stopPropagation();
       return;
     }
+    finish(event);
+  };
+  /** Keys that leave the field. A command that is typed out completely doesn't keep them from working. */
+  const finish = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const { selectionStart, selectionEnd, value } = event.currentTarget;
+    const empty = selectionStart === selectionEnd;
+    const command = event.metaKey || event.ctrlKey;
     if (event.key === 'Escape') leave('after');
     else if (event.key === 'Enter' && !(display && event.shiftKey)) leave('next');
-    else if (event.key === 'Tab') replace({ value, cursor: nextGap(value, selectionEnd) });
+    else if (event.key === 'Tab' && !event.shiftKey && nextGap(value, selectionEnd) !== selectionEnd) replace({ value, cursor: nextGap(value, selectionEnd) });
     else if (event.key === 'ArrowRight' && empty && selectionEnd === value.length) leave('after');
     else if (event.key === 'ArrowLeft' && empty && selectionStart === 0) leave('before');
     else if (event.key === 'Backspace' && value === '') leave('before');
@@ -131,11 +149,25 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
   };
 
   return (
-    <div className="math-panel" ref={panel} style={place} role="group" aria-label={display ? 'Equation' : 'Formula'}>
+    <div
+      className="math-panel"
+      ref={panel}
+      style={place ?? undefined}
+      role="group"
+      aria-label={display ? 'Equation' : 'Formula'}
+      onKeyDown={(event) => {
+        // Also from the symbols and the checkbox. The field stops its own keys before they get here.
+        const isButton = (event.target as HTMLElement).tagName === 'BUTTON';
+        if (event.key !== 'Escape' && (event.key !== 'Enter' || isButton || event.target === field.current)) return;
+        leave(event.key === 'Enter' ? 'next' : 'after');
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
       <textarea
         ref={field}
         value={latex}
-        rows={Math.min(8, latex.split('\n').length)}
+        rows={1}
         aria-label="LaTeX"
         aria-invalid={error !== null}
         placeholder="Type LaTeX, such as \frac{a}{b}"
@@ -165,6 +197,7 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
           ))}
         </div>
       )}
+      <span className="visually-hidden" role="status">{suggestions ? `Suggestion: ${suggestions.items[Math.min(choice, suggestions.items.length - 1)]!.name}` : ''}</span>
       <p className={error ? 'math-note is-error' : 'math-note'} role="status">
         {error ?? (display ? 'Return to finish, Shift Return for a new line' : 'Return to finish')}
       </p>

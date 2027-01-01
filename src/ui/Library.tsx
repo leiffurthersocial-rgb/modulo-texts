@@ -114,7 +114,7 @@ export function Library({ store, notice, onOpen }: Props) {
       {message && <p className="notice is-error" role="alert">{message}</p>}
       {undo && (
         <p className="notice" role="status">
-          “{undo.title || 'Untitled'}” was deleted. <button type="button" className="quiet" onClick={restore(undo)}>Undo</button>
+          “{undo.title || 'Untitled'}” was deleted. <button type="button" className="quiet" autoFocus onClick={restore(undo)}>Undo</button>
         </p>
       )}
 

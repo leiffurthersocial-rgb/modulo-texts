@@ -68,6 +68,24 @@ export function plainText(node: Node): string {
   return text;
 }
 
+export interface TextPart {
+  text: string;
+  math: boolean;
+}
+
+/** A line of text with its formulas kept apart, for showing it somewhere else. */
+export function textParts(node: Node): TextPart[] {
+  const parts: TextPart[] = [];
+  node.forEach((child) => {
+    const math = child.type.name === 'math_inline';
+    const text = child.isText ? child.text! : math ? String(child.attrs.latex) : child.type.name === 'hard_break' ? ' ' : '';
+    const last = parts.at(-1);
+    if (last && !last.math && !math) last.text += text;
+    else if (text) parts.push({ text, math });
+  });
+  return parts;
+}
+
 export function documentTitle(body: Node): string {
   let found = '';
   body.forEach((node) => {

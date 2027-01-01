@@ -1,8 +1,10 @@
+import { GapCursor } from 'prosemirror-gapcursor';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { expect, test } from 'vitest';
 import { doc, equation, footnote, h, math, n, p, ref, table } from '../schema/build';
-import { exitCaption, insertBlock, insertFootnote, insertReference, insertTable, removeFigure, safeBackspace, setLink, typeOnSelectedNode } from './insert';
-import { mathField } from './mathField';
+import { setStyle, toggleList } from './commands';
+import { exitCaption, headerRow, insertBlock, insertFootnote, insertReference, insertTable, onOwnLine, removeColumn, removeFigure, removeRow, safeBackspace, setLink, toAddress, typeOnSelectedNode } from './insert';
+import { insertMath, mathField } from './mathField';
 import { run, stateAt } from './testing';
 
 test('a table goes below the current line and the cursor into its first cell', () => {
@@ -83,4 +85,38 @@ test('typing never replaces a selected element', () => {
 
 test('typing in front of a formula is ordinary typing', () => {
   expect(typeOnSelectedNode('z')(cursorAt(doc(p('a', math('x'))), 2))).toBe(false);
+});
+
+test('addresses: a DOI becomes a link to it, words with spaces are refused', () => {
+  expect(toAddress('10.1000/xyz123')).toBe('https://doi.org/10.1000/xyz123');
+  expect(toAddress('doi:10.1000/xyz123')).toBe('https://doi.org/10.1000/xyz123');
+  expect(toAddress('not a link')).toBeNull();
+  expect(toAddress('example.org/a b')).toBeNull();
+  expect(toAddress('me@example.org')).toBe('mailto:me@example.org');
+});
+
+test('the header row is always the first one', () => {
+  const s = run(stateAt(doc(table('t', '', [['a', 'b'], ['c', 'd']]), p('x')), 'c'), headerRow);
+  const types = (d: typeof s.doc) => d.firstChild!.child(1).children.map((row) => row.firstChild!.type.name);
+  expect(types(s.doc)).toEqual(['table_cell', 'table_cell']);
+  expect(types(run(s, headerRow).doc)).toEqual(['table_header', 'table_cell']);
+});
+
+test('the last row and column can’t be deleted', () => {
+  const s = stateAt(doc(table('t', '', [['a']]), p('x')), 'a');
+  expect(removeRow(s)).toBe(false);
+  expect(removeColumn(s)).toBe(false);
+  expect(removeRow(stateAt(doc(table('t', '', [['a'], ['b']]), p('x')), 'b'))).toBe(true);
+});
+
+test('nothing but text goes into a footnote', () => {
+  const s = EditorState.create({ doc: footnote('note') });
+  for (const command of [insertTable(2, 2), insertBlock('toc'), insertFootnote, setStyle('heading1'), toggleList('bullet_list'), insertMath('display')]) expect(command(s)).toBe(false);
+  expect(run(s, insertReference('e')).doc.childCount).toBe(2);
+});
+
+test('with the cursor between two blocks, an action first makes a line there', () => {
+  const d = doc(equation('a', 'x'), equation('b', 'y'), p('end'));
+  const s = EditorState.create({ doc: d, selection: new GapCursor(d.resolve(1)) });
+  expect(run(s, onOwnLine(setStyle('heading1'))).doc.children.map((c) => c.type.name)).toEqual(['math_block', 'heading', 'math_block', 'paragraph']);
 });

@@ -272,7 +272,7 @@ export function setStyle(style: Style): Command {
     affiliation: [leaveContainers, toFrontMatter('affiliation')],
     abstract: [leaveContainers, toFrontMatter('abstract')],
   };
-  return (state, dispatch) => (isAll(state, style) ? false : sequence(selectText, ...commands[style])(state, dispatch));
+  return (state, dispatch) => (state.doc.type !== nodes.doc || isAll(state, style) ? false : sequence(selectText, ...commands[style])(state, dispatch));
 }
 
 /** Some library commands say they apply and then do nothing. This finds out by trying. */
@@ -285,6 +285,7 @@ const honest = (command: Command): Command => (state, dispatch) => {
 
 export function toggleList(type: ListType): Command {
   return (state, dispatch) => {
+    if (state.doc.type !== nodes.doc) return false;
     const { $from, $to } = state.selection;
     const range = $from.blockRange($to, isList) ?? $from.blockRange($to, (node) => node.type === nodes.list_item);
     for (let depth = range?.depth ?? 0; depth > 0; depth--) {

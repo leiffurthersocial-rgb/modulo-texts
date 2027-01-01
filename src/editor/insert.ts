@@ -1,6 +1,8 @@
 import type { Node } from 'prosemirror-model';
 import { NodeSelection, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import { FRONT_MATTER, isSafeLink, schema } from '../schema/schema';
+import { deleteColumn, deleteRow, isInTable, selectedRect, toggleHeader } from 'prosemirror-tables';
+import { GapCursor } from 'prosemirror-gapcursor';
 import { marksForNode, openMath } from './mathField';
 
 const { nodes, marks } = schema;
@@ -23,6 +25,7 @@ function blockSlot(state: EditorState): { from: number; to: number } {
 /** Inserts a block and, if it comes last, a line below it to go on writing. */
 export function insertNode(node: Node, cursor: 'inside' | 'after'): Command {
   return (state, dispatch) => {
+    if (state.doc.type !== nodes.doc) return false; // A footnote.
     if (!dispatch) return true;
     const { from, to } = blockSlot(state);
     const last = to >= state.doc.content.size;
@@ -41,6 +44,7 @@ export function insertTable(rows: number, columns: number): Command {
   const table = nodes.table!.create(null, Array.from({ length: rows }, (_, i) => row(i === 0 ? 'table_header' : 'table_cell')));
   const figure = nodes.table_figure!.create(null, [nodes.caption!.create(), table]);
   return (state, dispatch) => {
+    if (state.doc.type !== nodes.doc) return false;
     const { from } = blockSlot(state);
     return insertNode(figure, 'after')(state, dispatch && ((tr) => {
       // Past the figure, the empty caption, the table, the row and the cell, into the first paragraph.
@@ -92,7 +96,9 @@ export function linkRange(state: EditorState): { from: number; to: number; href:
 export function toAddress(input: string): string | null {
   const text = input.trim();
   if (/^[^\s@/:]+@[^\s@/]+\.[^\s@/]+$/.test(text)) return `mailto:${text}`;
-  const address = /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`;
+  const doi = /^(?:doi:\s*)?(10\.\d{4,9}\/\S+)$/i.exec(text);
+  if (/\s/.test(text) && !doi) return null;
+  const address = doi ? `https://doi.org/${doi[1]}` : /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`;
   return isSafeLink(address) && URL.canParse(address) ? address : null;
 }
 
@@ -169,5 +175,52 @@ export const typeOnSelectedNode = (text: string): Command => (state, dispatch) =
     tr.setSelection(TextSelection.create(tr.doc, to + 1 + text.length));
   }
   dispatch?.(tr.scrollIntoView());
+  return true;
+};
+
+/** With the cursor between two blocks, where there is no text, a command gets a new line of its own. */
+export const onOwnLine = (command: Command): Command => (state, dispatch, view) => {
+  if (!(state.selection instanceof GapCursor)) return command(state, dispatch, view);
+  const { from } = state.selection;
+  const tr = state.tr.insert(from, nodes.paragraph!.create());
+  tr.setSelection(TextSelection.create(tr.doc, from + 1));
+  return command(state.apply(tr), dispatch && ((result) => {
+    for (const step of result.steps) tr.step(step);
+    tr.setSelection(Selection.fromJSON(tr.doc, result.selection.toJSON()));
+    for (const [key, value] of Object.entries((result as unknown as { meta: Record<string, unknown> }).meta)) tr.setMeta(key, value);
+    dispatch(tr.scrollIntoView());
+  }), view);
+};
+
+/** Makes the first row a header row, or an ordinary one. */
+export const headerRow: Command = toggleHeader('row', { useDeprecatedLogic: false });
+
+/** A table keeps at least one row and one column. To remove all of it, there is "Delete table". */
+const keepSome = (command: Command, all: (rect: ReturnType<typeof selectedRect>) => boolean): Command => (state, dispatch) =>
+  isInTable(state) && !all(selectedRect(state)) && command(state, dispatch);
+export const removeRow = keepSome(deleteRow, ({ top, bottom, map }) => top === 0 && bottom === map.height);
+export const removeColumn = keepSome(deleteColumn, ({ left, right, map }) => left === 0 && right === map.width);
+
+/** Numbers the selected equation, or stops numbering it. */
+export const toggleNumbered: Command = (state, dispatch) => {
+  const { selection } = state;
+  if (!(selection instanceof NodeSelection) || selection.node.type !== nodes.math_block) return false;
+  const tr = state.tr.setNodeAttribute(selection.from, 'numbered', !selection.node.attrs.numbered);
+  dispatch?.(tr.setSelection(NodeSelection.create(tr.doc, selection.from)));
+  return true;
+};
+
+export const setFigureWidth = (width: number): Command => (state, dispatch) => {
+  const found = currentFigure(state);
+  if (!found || found.node.type !== nodes.figure) return false;
+  dispatch?.(state.tr.setNodeAttribute(found.pos, 'width', width));
+  return true;
+};
+
+/** Describes the picture for people who can't see it. */
+export const setDescription = (alt: string): Command => (state, dispatch) => {
+  const found = currentFigure(state);
+  if (!found || found.node.type !== nodes.figure) return false;
+  dispatch?.(state.tr.setNodeAttribute(found.pos, 'alt', alt.trim()));
   return true;
 };

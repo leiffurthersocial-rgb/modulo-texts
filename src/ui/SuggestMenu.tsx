@@ -30,22 +30,26 @@ export function referenceTargets(state: EditorState, query: string, language: La
   });
 }
 
-function preview({ kind, text }: Label): React.ReactNode {
-  if (kind !== 'equation') return text;
-  const { html, error } = renderMath(text, false);
-  return error ? text : <span dangerouslySetInnerHTML={{ __html: html }} />;
-}
+const preview = ({ parts }: Label): React.ReactNode =>
+  parts.map(({ text, math }, i) => {
+    const { html, error } = math ? renderMath(text, false) : { html: '', error: '' };
+    return error === null ? <span key={i} dangerouslySetInnerHTML={{ __html: html }} /> : text;
+  });
 
 export function SuggestMenu({ editor, state, host, language }: { editor: ModuloEditor; state: EditorState; host: Host; language: Language }) {
-  const active = suggestKey.getState(state)!.active;
+  const active = suggestKey.getState(editor.writing.state)!.active;
   return active ? <List key={active.from} active={active} editor={editor} state={state} host={host} language={language} /> : null;
 }
 
 function List({ active, editor, state, host, language }: { active: Suggestion; editor: ModuloEditor; state: EditorState; host: Host; language: Language }) {
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState<number | null>(null);
   const [place, setPlace] = useState({ left: 0, top: 0 });
   const list = useRef<HTMLDivElement>(null);
   const { trigger, query, from } = active;
+  const view = editor.writing;
+  // "200 /h" is more likely a unit than the start of an action. Then Return only takes what was clearly asked for.
+  const inText = trigger === '/' && from > view.state.doc.resolve(from).start();
+  const unsure = inText && query.length < 2;
 
   const entries = useMemo<Entry[]>(() => {
     if (trigger === '@') {
@@ -54,8 +58,11 @@ function List({ active, editor, state, host, language }: { active: Suggestion; e
       }));
     }
     // What applies is judged without the typed "/…", which is removed first.
-    const actions = usable(SLASH_ACTIONS, state.apply(state.tr.delete(from, active.to)));
-    return searchActions(actions, query).map((action) => ({
+    const local = view.state;
+    const actions = usable(SLASH_ACTIONS, local.apply(local.tr.delete(from, active.to))).filter((action) => !inText || action.group !== 'Style');
+    // "either /or" is not a search for "Formula".
+    const begins = (action: (typeof actions)[number]) => !inText || ` ${action.name} ${action.words ?? ''}`.toLowerCase().includes(` ${query.toLowerCase().trim()}`);
+    return searchActions(actions, query).filter(begins).map((action) => ({
       key: action.id,
       name: action.name,
       run: () => {
@@ -66,35 +73,52 @@ function List({ active, editor, state, host, language }: { active: Suggestion; e
         }
       },
     }));
-  }, [trigger, query, from, active.to, state, editor, host, language]);
-  const current = Math.min(at, Math.max(0, entries.length - 1));
+  }, [trigger, query, from, active.to, state, view, inText, editor, host, language]);
+  const current = at === null && unsure ? -1 : Math.min(at ?? 0, Math.max(0, entries.length - 1));
 
-  useEffect(() => setAt(0), [query]);
+  useEffect(() => setAt(null), [query]);
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    const scrolled = (event: Event) => event.target !== list.current && setMoved((n) => n + 1);
+    const outside = (event: PointerEvent) => {
+      if (!list.current?.contains(event.target as Node)) cancelSuggestion(view.state, view.dispatch);
+    };
+    document.addEventListener('scroll', scrolled, true);
+    document.addEventListener('pointerdown', outside, true);
+    return () => {
+      document.removeEventListener('scroll', scrolled, true);
+      document.removeEventListener('pointerdown', outside, true);
+    };
+  }, [view]);
   useLayoutEffect(() => {
-    const box = editor.view.coordsAtPos(from);
+    const box = view.coordsAtPos(from);
     const { offsetHeight: height, offsetWidth: width } = list.current!;
     const room = (window.visualViewport?.height ?? window.innerHeight) - box.bottom;
     setPlace({
       left: Math.max(8, Math.min(box.left, window.innerWidth - width - 8)),
       top: room < height + 12 && box.top > height + 12 ? box.top - height - 6 : box.bottom + 6,
     });
-  }, [editor, from, entries.length]);
+  }, [view, from, entries.length, moved]);
   useEffect(() => {
     // Newer browsers return a promise here, which React would take for a cleanup function.
-    void list.current?.children[current]?.scrollIntoView({ block: 'nearest' });
+    void list.current?.querySelectorAll('.option')[current]?.scrollIntoView({ block: 'nearest' });
   }, [current]);
 
   useEffect(() => {
     return editor.captureKeys((event) => {
-      if (event.key === 'Escape') cancelSuggestion(editor.state, editor.view.dispatch);
+      if (event.key === 'Escape') cancelSuggestion(view.state, view.dispatch);
       else if (entries.length === 0) return false;
       else if (event.key === 'ArrowDown') setAt((current + 1) % entries.length);
-      else if (event.key === 'ArrowUp') setAt((current + entries.length - 1) % entries.length);
+      else if (event.key === 'ArrowUp') setAt((Math.max(current, 0) + entries.length - 1) % entries.length);
+      else if (current < 0) {
+        if (event.key === 'Enter') cancelSuggestion(view.state, view.dispatch);
+        return false;
+      }
       else if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') entries[current]!.run();
       else return false;
       return true;
     });
-  }, [editor, entries, current]);
+  }, [editor, view, entries, current]);
 
   // Nothing fits: most likely an ordinary slash. An empty reference list is worth explaining, though.
   if (entries.length === 0 && (trigger === '/' || query)) return <div ref={list} hidden />;
@@ -106,6 +130,7 @@ function List({ active, editor, state, host, language }: { active: Suggestion; e
           {entry.detail && <span className="option-detail">{entry.detail}</span>}
         </div>
       ))}
+      <span className="visually-hidden" role="status">{entries[current] ? `${entries[current].name}, ${current + 1} of ${entries.length}` : ''}</span>
       {entries.length === 0 && <p className="picker-empty">Add a heading, equation, figure or table first. Then you can refer to it here.</p>}
     </div>
   );

@@ -1,26 +1,38 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 const DOCUMENT = 'document.json';
+const TEXT = 'document.md';
 const ASSETS = 'assets/';
 
 export interface ModuloContents {
   document: unknown;
   assets: Record<string, Uint8Array>;
+  /** The document in a form that people and other programs can read and change. */
+  text?: string;
 }
 
-export interface UnpackedModulo extends ModuloContents {
+export interface UnpackedModulo extends Omit<ModuloContents, 'text'> {
+  /** The readable text, if somebody changed it after the file was written. */
+  changedText: string | null;
   /** Names of the parts whose contents are not what was once written. */
   damaged: Set<string>;
 }
 
 export class ModuloFileError extends Error {}
 
-/** A `.modulo` file is a zip: `document.json` plus an `assets/` folder. */
-export function packModulo({ document, assets }: ModuloContents): Uint8Array<ArrayBuffer> {
-  const json = JSON.stringify({ format: 'modulo', formatVersion: 1, document }, null, 2);
+/** Editors change line ends and the last line without being asked. */
+const sumOf = (text: string) => crc32(strToU8(text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').trim()));
+
+/**
+ * A `.modulo` file is a zip: the exact document as `document.json`, the same as readable text in `document.md`, and the
+ * pictures in `assets/`. The text only counts if it was changed, which its sum in `document.json` tells.
+ */
+export function packModulo({ document, assets, text }: ModuloContents): Uint8Array<ArrayBuffer> {
+  const json = JSON.stringify({ format: 'modulo', formatVersion: 1, ...(text === undefined ? {} : { textSum: sumOf(text) }), document });
   const entries: Record<string, Uint8Array> = { [DOCUMENT]: strToU8(json) };
+  if (text !== undefined) entries[TEXT] = strToU8(text);
   for (const [name, bytes] of Object.entries(assets)) entries[ASSETS + name] = bytes;
-  return new Uint8Array(zipSync(entries));
+  return new Uint8Array(zipSync(entries, { level: 9 }));
 }
 
 export function unpackModulo(bytes: Uint8Array): UnpackedModulo {
@@ -44,13 +56,17 @@ export function unpackModulo(bytes: Uint8Array): UnpackedModulo {
   const assets: Record<string, Uint8Array> = {};
   for (const [path, data] of Object.entries(entries)) {
     const name = path.startsWith(ASSETS) ? path.slice(ASSETS.length) : path;
-    if (sums.get(path) !== crc32(data)) damaged.add(name);
+    // A mistake in the readable copy does no harm.
+    if (sums.get(path) !== crc32(data) && path !== TEXT) damaged.add(name);
     if (path.startsWith(ASSETS) && name) assets[name] = data;
   }
-  return { document: parsed.document, assets, damaged };
+  const copy = entries[TEXT];
+  const text = copy && sums.get(TEXT) === crc32(copy) ? strFromU8(copy) : null;
+  const changedText = text !== null && typeof parsed.textSum === 'number' && parsed.textSum !== sumOf(text) ? text : null;
+  return { document: parsed.document, assets, damaged, changedText };
 }
 
-function isModulo(value: unknown): value is { format: 'modulo'; document: unknown } {
+function isModulo(value: unknown): value is { format: 'modulo'; document: unknown; textSum?: unknown } {
   return typeof value === 'object' && value !== null && 'format' in value && value.format === 'modulo' && 'document' in value;
 }
 

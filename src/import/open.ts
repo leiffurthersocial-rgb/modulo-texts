@@ -1,7 +1,8 @@
 import { strFromU8, unzipSync } from 'fflate';
-import type { Node } from 'prosemirror-model';
-import { parseDocument, serializeDocument, type SavedDocument } from '../schema/document';
-import { readDocumentFile } from '../storage/files';
+import { Fragment, type Node } from 'prosemirror-model';
+import { withReadableNames } from '../export/text';
+import { parseDocument, plainText, serializeDocument, type ModuloDocument, type SavedDocument } from '../schema/document';
+import { readableText, readDocumentFile } from '../storage/files';
 import { ModuloFileError } from '../storage/moduloFile';
 import type { StoredAsset } from '../storage/store';
 
@@ -27,7 +28,11 @@ const NOT_MODULO = 'This is not a Modulo file. Files that end in .modulo, .md or
 export async function openFile(bytes: Uint8Array, readPicture: PictureReader): Promise<OpenedFile> {
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
     const entries = unzipped(bytes);
-    if (entries['document.json']) return { ...(await readDocumentFile(bytes)), notes: [] };
+    if (entries['document.json']) {
+      const { saved, assets, damaged, changedText, files } = await readDocumentFile(bytes);
+      if (changedText === null) return { saved, assets, damaged, notes: [] };
+      return openChanged(changedText, parseDocument(saved), { assets, files, damaged, entries }, readPicture);
+    }
     const texts = Object.keys(entries).filter((path) => /\.(md|txt|modulo)$/i.test(path) && !/(^|\/)(__MACOSX|\.)/.test(path));
     const main = texts.find((path) => /(^|\/)document\.\w+$/i.test(path)) ?? texts[0];
     if (!main) throw new ModuloFileError(NOT_MODULO);
@@ -51,6 +56,74 @@ function unzipped(bytes: Uint8Array): Record<string, Uint8Array> {
   }
 }
 
+interface Contents {
+  assets: StoredAsset[];
+  /** Where every picture is in the file. */
+  files: Map<string, string>;
+  damaged: boolean;
+  entries: Record<string, Uint8Array>;
+}
+
+/**
+ * Somebody changed the readable text inside a file. What they didn't touch is taken from the exact document, as the
+ * text can't say everything: that cells are merged, for example.
+ */
+async function openChanged(text: string, original: ModuloDocument, { assets, files, damaged, entries }: Contents, readPicture: PictureReader): Promise<OpenedFile> {
+  const { readText } = await import('./text');
+  const ids = new Map([...files].map(([id, file]) => [`assets/${file}`, id]));
+  /** With the pictures of the file in place. */
+  const read = (source: string) => {
+    const { document, pictures, notes } = readText(source);
+    const known = new Map([...pictures].flatMap(([temporary, path]) => (ids.has(path) ? [[temporary, ids.get(path)!] as const] : [])));
+    return { notes, pictures, known, document };
+  };
+  const exact = withReadableNames(original.body).children.filter((node) => node.type.name !== 'paragraph' || plainText(node).trim());
+  const before = read(readableText(original, files));
+  const after = read(text);
+  const key = (node: Node, known: ReadonlyMap<string, string>) => JSON.stringify(node.type.name === 'figure' ? node.type.create({ ...node.attrs, asset: known.get(String(node.attrs.asset)) ?? node.attrs.asset }, node.content) : node);
+  const was = before.document.body.children;
+  const isAligned = was.length === exact.length && was.every((node, i) => node.type === exact[i]!.type);
+  const exactly = new Map(isAligned ? was.map((node, i) => [key(node, before.known), exact[i]!]) : []);
+  const used = new Set<Node>();
+  const blocks = after.document.body.children.map((node) => {
+    const same = exactly.get(key(node, after.known));
+    if (same) used.add(same);
+    return same ?? node;
+  });
+  const notes = ['The text inside this file was changed outside Modulo Texts. You see the changed version.', ...after.notes.filter((note) => !before.notes.includes(note))];
+  const hasMerged = (node: Node) => {
+    let any = false;
+    node.descendants((cell) => void (any ||= Number(cell.attrs.colspan) > 1 || Number(cell.attrs.rowspan) > 1));
+    return any;
+  };
+  if (exact.some((node) => !used.has(node) && node.type.name === 'table_figure' && hasMerged(node))) notes.push('A table with merged cells was changed too. Its cells are no longer merged.');
+
+  const found = new Map(after.known);
+  const added: StoredAsset[] = [];
+  for (const [temporary, path] of after.pictures) {
+    if (found.has(temporary)) continue;
+    const asset = await pictureFrom(path, entries, '', readPicture, notes);
+    if (asset) {
+      added.push(asset);
+      found.set(temporary, asset.id);
+    }
+  }
+  const made = withPictures(original.body.copy(Fragment.fromArray(blocks)), found);
+  made.check();
+  return { saved: serializeDocument({ ...after.document, body: made }), assets: [...assets, ...added], damaged, notes };
+}
+
+async function pictureFrom(path: string, files: Record<string, Uint8Array>, folder: string, readPicture: PictureReader, notes: string[]): Promise<StoredAsset | null> {
+  const blob = pictureAt(path, files, folder);
+  try {
+    if (blob) return await readPicture(blob);
+  } catch {
+    // Said below.
+  }
+  notes.push(blob ? `The picture “${short(path)}” can’t be read.` : `The picture “${short(path)}” isn’t in the file. Tap its frame to add it.`);
+  return null;
+}
+
 export async function openText(text: string, readPicture: PictureReader, files: Record<string, Uint8Array> = {}, folder = ''): Promise<OpenedFile> {
   // The contents of document.json without the zip around them.
   if (/^\s*\{\s*"/.test(text)) {
@@ -69,15 +142,10 @@ export async function openText(text: string, readPicture: PictureReader, files: 
   const assets: StoredAsset[] = [];
   const found = new Map<string, string>();
   for (const [temporary, path] of pictures) {
-    const blob = pictureAt(path, files, folder);
-    try {
-      if (!blob) throw new Error('missing');
-      const asset = await readPicture(blob);
-      assets.push(asset);
-      found.set(temporary, asset.id);
-    } catch {
-      notes.push(blob ? `The picture “${short(path)}” can’t be read.` : `The picture “${short(path)}” isn’t in the file. Tap its frame to add it.`);
-    }
+    const asset = await pictureFrom(path, files, folder, readPicture, notes);
+    if (!asset) continue;
+    assets.push(asset);
+    found.set(temporary, asset.id);
   }
   return { saved: serializeDocument({ ...document, body: withPictures(document.body, found) }), assets, damaged: false, notes };
 }
@@ -104,7 +172,7 @@ function withPictures(body: Node, found: ReadonlyMap<string, string>): Node {
   let content = body.content;
   body.forEach((node, _offset, index) => {
     if (node.type.name !== 'figure') return;
-    content = content.replaceChild(index, node.type.create({ ...node.attrs, asset: found.get(String(node.attrs.asset)) ?? '' }, node.content));
+    content = content.replaceChild(index, node.type.create({ ...node.attrs, asset: found.get(String(node.attrs.asset)) ?? (/^picture-\d+$/.test(String(node.attrs.asset)) ? '' : node.attrs.asset) }, node.content));
   });
   return body.copy(content);
 }

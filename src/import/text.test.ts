@@ -258,3 +258,10 @@ describe('nothing is lost, however it is written', () => {
       'ordered_list(list_item(paragraph: one | bullet_list(list_item(paragraph: a | bullet_list(list_item(paragraph: deep))) | list_item(paragraph: b))) | list_item(paragraph: two))');
   });
 });
+
+test('a citation at the start of a paragraph may have a colon behind it', () => {
+  const { document, notes } = readText('[@one]: the first to say so.\n\n```bibtex\n@book{one, title={One}}\n```\n');
+  expect(document.body.firstChild!.firstChild!.attrs.key).toBe('one');
+  expect(document.body.firstChild!.textContent).toBe(': the first to say so.');
+  expect(notes).toEqual([]);
+});

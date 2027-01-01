@@ -1,0 +1,30 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the readable text inside a file > can be read 1`] = `
+"---
+modulo: 1
+title: Clocks
+template: paper
+language: en-GB
+---
+
+# One {#sec-1}
+
+The frist word, see @sec-1 and @tab-1.
+
+$$
+E
+$$ {#eq-1}
+
+Table: Merged {#tab-1}
+
+|  |  |
+| :--- | :--- |
+| wide |  |
+| a | b |
+
+![A clock](assets/figure-1.png){width=70%}
+
+End
+"
+`;

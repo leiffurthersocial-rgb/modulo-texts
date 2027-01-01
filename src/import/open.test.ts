@@ -1,9 +1,10 @@
-import { strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, test } from 'vitest';
-import { doc, n, p } from '../schema/build';
+import { doc, equation, figure, h, n, p, ref } from '../schema/build';
 import { parseDocument, serializeDocument } from '../schema/document';
 import { DEFAULT_SETTINGS } from '../schema/settings';
 import type { StoredAsset } from '../storage/store';
+import { identify, writeDocumentFile } from '../storage/files';
 import { openFile } from './open';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
@@ -67,5 +68,50 @@ describe('opening a file', () => {
   test('figures keep their caption and name', async () => {
     const opened = await open(zipSync({ 'a.md': strToU8('![Cap](a.png){#fig-a}'), 'a.png': PNG }));
     expect(body(opened).textContent).toContain('Cap');
+  });
+});
+
+describe('the readable text inside a file', async () => {
+  const picture = { id: await identify(PNG), type: 'image/png', width: 3, height: 2, bytes: PNG };
+  const cells = (...words: string[]) => words.map((word) => n('table_cell', null, p(word)));
+  const merged = n('table_figure', { id: 'random9999' }, n('caption', null, 'Merged'), n('table', null, n('table_row', null, n('table_cell', { colspan: 2 }, p('wide'))), n('table_row', null, ...cells('a', 'b'))));
+  const given = serializeDocument({
+    body: doc(n('title', null, 'Clocks'), h(1, 'abcdef', 'One'), p('The frist word, see ', ref('abcdef'), ' and ', ref('random9999'), '.'), p(), equation('xyz', 'E'), merged, figure('ffff', picture.id, 'A clock'), p('End')),
+    settings: DEFAULT_SETTINGS, bibliography: '',
+  });
+  const file = writeDocumentFile(given, [picture]);
+  const changed = (change: (text: string) => string, more: Record<string, Uint8Array> = {}) => {
+    const entries = unzipSync(file);
+    return zipSync({ ...entries, 'document.md': strToU8(change(strFromU8(entries['document.md']!))), ...more });
+  };
+
+  test('can be read', () => {
+    expect(strFromU8(unzipSync(file)['document.md']!)).toMatchSnapshot();
+  });
+
+  test('doesn’t count while nobody changed it, nor for its line ends', async () => {
+    for (const bytes of [file, changed((text) => `\ufeff${text.replace(/\n/g, '\r\n')}\r\n`)]) {
+      const opened = await open(bytes);
+      expect(opened.saved).toEqual(given);
+      expect(opened.notes).toEqual([]);
+    }
+  });
+
+  test('counts when it was changed, and everything else stays exact', async () => {
+    const opened = await open(changed((text) => text.replace('frist', 'first').replace('End', 'End\n\n![New](new.png)'), { 'new.png': PNG }));
+    const result = body(opened);
+    expect(result.textBetween(0, result.content.size, ' ')).toContain('The first word');
+    expect(result.children.find((node) => node.type.name === 'table_figure')!.firstChild!.textContent).toBe('Merged');
+    expect(result.children.find((node) => node.type.name === 'table_figure')!.lastChild!.firstChild!.firstChild!.attrs.colspan).toBe(2);
+    expect(figures(opened)).toEqual([picture.id, opened.assets[1]!.id]);
+    expect(opened.notes).toEqual([expect.stringMatching(/changed outside/)]);
+    const targets: unknown[] = [];
+    result.descendants((node) => void (node.type.name === 'cross_ref' && targets.push(node.attrs.target)));
+    expect(targets).toEqual([result.child(1).attrs.id, result.children.find((node) => node.type.name === 'table_figure')!.attrs.id]);
+  });
+
+  test('says so when merged cells are lost', async () => {
+    const opened = await open(changed((text) => text.replace('wide', 'wider')));
+    expect(opened.notes).toContainEqual(expect.stringMatching(/no longer merged/));
   });
 });

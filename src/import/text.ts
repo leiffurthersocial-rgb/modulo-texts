@@ -207,6 +207,8 @@ function createParser(): MarkdownIt {
   md.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
   // An indented line is not code, and a formula or reference is found before its signs are taken for emphasis.
   md.disable(['code', 'html_block', 'footnote_tail', 'strikethrough']);
+  // Kept apart, so that a quotation mark or dash behind a backslash stays as it was typed.
+  md.disable('text_join');
   md.block.ruler.before('fence', 'math_block', mathBlock, { alt: ['paragraph', 'reference', 'blockquote', 'list'] });
   md.inline.ruler.before('escape', 'math_inline', mathInline);
   md.inline.ruler.before('escape', 'cross_reference', reference);
@@ -368,6 +370,7 @@ class Reader {
 
   /** The words of a caption without "Table 1:" in front of them, or null if the line isn't one. */
   private caption(content: Token, start: RegExp): Node[] | null {
+    if (start === TABLE_CAPTION && /^Table:$/.test(content.content.trim())) return [];
     if (!start.test(content.content.replace(/^[*_]+/, ''))) return null;
     const nodes = this.inline(content.children ?? []);
     let length = start.exec(nodes.map((node) => node.text ?? '\ufffc').join(''))?.[0].length ?? 0;
@@ -492,7 +495,8 @@ class Reader {
     };
     for (const token of tokens) {
       switch (token.type) {
-        case 'text': case 'text_special': text(this.typography(token.content, previous)); break;
+        case 'text': text(this.typography(token.content, previous)); break;
+        case 'text_special': text(token.content); break;
         case 'code_inline': text(token.content, schema.mark('code').addToSet(marks)); break;
         case 'strong_open': add('bold'); break;
         case 'strong_close': drop('bold'); break;
@@ -637,7 +641,7 @@ function findDocument(text: string): string {
 
 /** Stands for a bar in a formula while the rows of a table are taken apart. */
 const BAR = '\ue000';
-const IN_ROW = new RegExp(`(\`+)[^\`\\n]+?\\1|${DOLLARS}|\\\\\\([^]+?\\\\\\)|\\\\[^]`, 'g');
+const IN_ROW = new RegExp(`(?<!\`)(\`+)(?!\`)[^\\n]+?(?<!\`)\\1(?!\`)|${DOLLARS}|\\\\\\([^]+?\\\\\\)|\\\\[^]`, 'g');
 /** A bar inside a formula or code does not end a cell. */
 function withoutInnerBars(line: string): string {
   return line.replace(IN_ROW, (part) => {
@@ -674,6 +678,8 @@ function prepared(text: string, note: (text: string) => void): string {
     else if (!fence) {
       // The line below a table would become another row of it.
       if (out.at(-1)?.trim().startsWith('|') && !line.includes('|') && line.trim()) out.push('');
+      // The address of a link looks like this too.
+      line = line.replace(/^(\s{0,3})(?=\[-?@[^\]]*\]:)/, '$1<!-- -->');
       if (line.trim().startsWith('|')) {
         line = withoutInnerBars(line);
         const cells = cellsOf(line);
@@ -698,7 +704,7 @@ function prepared(text: string, note: (text: string) => void): string {
 }
 
 const HEADER = ['modulo', 'title', 'subtitle', 'authors', 'author', 'affiliation', 'affiliations', 'institution', 'abstract', 'lang'];
-const SETTINGS = ['template', 'font', 'language', 'paper', 'citationStyle', 'margins', 'fontSize', 'lineSpacing', 'columns', 'lineNumbers', 'titlePage', 'justify', 'numberHeadings', 'runningHeader', 'pageNumbers'];
+const SETTINGS = ['template', 'font', 'language', 'paper', 'citationStyle', 'margins', 'fontSize', 'lineSpacing', 'columns', 'lineNumbers', 'titlePage', 'justify', 'paragraphs', 'numberHeadings', 'runningHeader', 'pageNumbers'];
 const KNOWN = new Set([...HEADER, ...SETTINGS].map((name) => name.toLowerCase()));
 
 function settingsFrom(header: ReadonlyMap<string, string>, note: (text: string) => void): DocumentSettings {
@@ -718,6 +724,7 @@ function settingsFrom(header: ReadonlyMap<string, string>, note: (text: string) 
     paper: /letter/i.test(given('paper')) ? 'us-letter' : /a4/i.test(given('paper')) ? 'a4' : undefined,
     citationStyle: /author|year|apa|harvard/i.test(given('citationStyle')) ? 'author-year' : /num|ieee|vancouver/i.test(given('citationStyle')) ? 'numeric' : undefined,
     margins: given('margins').toLowerCase() || undefined,
+    paragraphs: given('paragraphs').toLowerCase() || undefined,
     fontSize: Number.parseFloat(given('fontSize')) || undefined,
     lineSpacing: Number.parseFloat(given('lineSpacing')) || undefined,
     columns: { '1': 1, '2': 2 }[given('columns')],

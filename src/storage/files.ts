@@ -1,4 +1,5 @@
-import { parseDocument, serializeDocument, type SavedDocument } from '../schema/document';
+import { toText, withReadableNames } from '../export/text';
+import { parseDocument, serializeDocument, type ModuloDocument, type SavedDocument } from '../schema/document';
 import { packModulo, unpackModulo } from './moduloFile';
 import type { StoredAsset } from './store';
 
@@ -6,10 +7,24 @@ export const IMAGE_TYPES: Record<string, string> = {
   'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg',
 };
 
+/** The document as text, with the pictures at the places they have in the file. */
+export function readableText(document: ModuloDocument, files: ReadonlyMap<string, string>): string {
+  const paths = new Map([...files].map(([id, file]) => [id, `assets/${file}`]));
+  return toText({ ...document, body: withReadableNames(document.body) }, paths);
+}
+
 export function writeDocumentFile(saved: SavedDocument, assets: StoredAsset[]): Uint8Array<ArrayBuffer> {
-  const entries = assets.map(({ bytes: _bytes, ...rest }) => ({ ...rest, file: `${rest.id}.${IMAGE_TYPES[rest.type] ?? 'bin'}` }));
+  const document = parseDocument(saved);
+  const order: string[] = [];
+  document.body.descendants((node) => void (node.type.name === 'figure' && order.push(String(node.attrs.asset))));
+  const places = [...new Set(order)];
+  const entries = assets.map(({ bytes: _bytes, ...rest }) => {
+    const place = places.indexOf(rest.id) + 1;
+    return { ...rest, file: `${place ? `figure-${place}` : rest.id}.${IMAGE_TYPES[rest.type] ?? 'bin'}` };
+  });
   return packModulo({
     document: { ...saved, assets: entries },
+    text: readableText(document, new Map(entries.map(({ id, file }) => [id, file]))),
     assets: Object.fromEntries(assets.map((asset, i) => [entries[i]!.file, asset.bytes])),
   });
 }
@@ -31,11 +46,12 @@ export async function identify(bytes: Uint8Array): Promise<string> {
  * Reads and fully checks a `.modulo` file. Throws an error with a message for people. `damaged` means that it
  * can be read but isn't what was once written, so the text may contain mistakes.
  */
-export async function readDocumentFile(bytes: Uint8Array): Promise<{ saved: SavedDocument; assets: StoredAsset[]; damaged: boolean }> {
-  const { document, assets, damaged } = unpackModulo(bytes);
+export async function readDocumentFile(bytes: Uint8Array): Promise<{ saved: SavedDocument; assets: StoredAsset[]; damaged: boolean; changedText: string | null; files: Map<string, string> }> {
+  const { document, assets, damaged, changedText } = unpackModulo(bytes);
   const saved = serializeDocument(parseDocument(document));
   const listed = (document as { assets?: unknown }).assets;
   const found: StoredAsset[] = [];
+  const files = new Map<string, string>();
   const renamed = new Map<string, string>();
   for (const entry of (Array.isArray(listed) ? listed : []) as unknown[]) {
     if (!isEntry(entry) || !Object.hasOwn(assets, entry.file) || damaged.has(entry.file)) continue;
@@ -43,10 +59,11 @@ export async function readDocumentFile(bytes: Uint8Array): Promise<{ saved: Save
     // Somebody may have replaced the image inside the file. Then it is a different image.
     const id = await identify(data);
     if (id !== entry.id) renamed.set(entry.id, id);
+    files.set(id, entry.file);
     found.push({ id, bytes: data, type: entry.type, width: entry.width, height: entry.height });
   }
   if (renamed.size) saved.body = rename(saved.body, renamed);
-  return { saved, assets: found, damaged: damaged.size > 0 };
+  return { saved, assets: found, damaged: damaged.size > 0, changedText, files };
 }
 
 const rename = (body: unknown, names: Map<string, string>): unknown =>

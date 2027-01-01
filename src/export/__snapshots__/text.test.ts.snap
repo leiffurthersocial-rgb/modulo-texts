@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the example document, as text 1`] = `
+"---
+modulo: 1
+title: The pendulum that keeps almost perfect time
+authors: An example document
+abstract: |
+  A pendulum is a good clock only while its swings are small. We derive how quickly it falls behind as the swings grow, compare the result with a table of measurements, and find that a swing of 20 degrees costs about eleven minutes a day.
+template: paper
+language: en-GB
+---
+
+# Small swings
+
+Take a mass $m$ on a light rod of length $\\ell$, displaced by an angle $\\theta$. Newton’s second law gives
+
+$$
+\\ddot{\\theta} + \\frac{g}{\\ell}\\sin\\theta = 0.
+$$ {#eq-motion}
+
+For small angles $\\sin\\theta \\approx \\theta$, and equation [-@eq-motion] becomes that of a harmonic oscillator.^[The error of this approximation is below 1% for angles up to 14 degrees.] Its period does not depend on how far the pendulum swings:
+
+$$
+T_0 = 2\\pi\\sqrt{\\frac{\\ell}{g}}.
+$$ {#eq-period}
+
+# Large swings
+
+Without the approximation, the period depends on the largest angle $\\theta_0$ through an elliptic integral. Expanding it gives
+
+$$
+\\frac{T}{T_0} = \\sum_{n=0}^{\\infty} \\left( \\frac{(2n)!}{2^{2n}(n!)^2} \\right)^{\\!2} \\sin^{2n}\\frac{\\theta_0}{2} = 1 + \\frac{1}{16}\\theta_0^2 + \\frac{11}{3072}\\theta_0^4 + \\cdots
+$$ {#eq-series}
+
+## What it means for a clock {#sec-clock}
+
+Two things follow from @eq-series:
+
+- a pendulum always runs *slower* than @eq-period predicts;
+- the error grows with the square of the swing, so halving the swing makes it four times smaller.
+
+@tab-loss lists the time a clock loses in a day.
+
+Table: Time lost per day for different swings {#tab-loss}
+
+| Largest angle | Period ratio | Lost per day |
+| :--- | :--- | :--- |
+| 5° | 1.0005 | 41 s |
+| 10° | 1.0019 | 2 min 44 s |
+| 20° | 1.0077 | 11 min |
+
+# Conclusion
+
+Clockmakers keep the swing below about three degrees for the reason given in @sec-clock. At that size the loss is **small and, above all, constant**, so it can be corrected by shortening the rod.
+"
+`;

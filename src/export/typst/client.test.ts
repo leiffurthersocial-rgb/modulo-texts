@@ -18,7 +18,7 @@ class FakeWorker implements WorkerLike {
   }
   finish(pdfText: string, memoryBytes = 50 * MB) {
     const id = this.requests.at(-1)!.id;
-    this.onmessage?.({ data: { id, ok: true, pdf: new TextEncoder().encode(pdfText), broken: [], badImages: 0, missing: [], memoryBytes } });
+    this.onmessage?.({ data: { id, ok: true, pdf: new TextEncoder().encode(pdfText), broken: [], badImages: 0, missing: [], small: { equation: 0, table: 0 }, memoryBytes } });
   }
   fail(message: string) {
     this.onmessage?.({ data: { id: this.requests.at(-1)!.id, ok: false, message } });

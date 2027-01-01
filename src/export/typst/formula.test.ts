@@ -28,6 +28,25 @@ test('fractions, roots and scripts', () => {
   expect(readable("f'")).toBe('attach(f,tr:#math.primes(1))');
 });
 
+test('a script belongs to everything in front of it', () => {
+  expect(source('\\text{CO}_2')).toBe('attach(class("normal",words("CO")),br:2)'.replace('br:2', 'br:\\u{32}'));
+  for (const [latex, letters] of [['\\textcolor{red}{abc}^2', 'abc'], ['{\\color{red}ab+c}^2', 'ab+c'], ['\\mbox{rate}_i', 'rate'], ['{\\displaystyle ab}_c', 'ab'], ['{\\small xy}^2', 'xy'], ['\\pmb{AB}^2', 'AB'], ['\\text{Größe}_{\\text{max}}', 'Größe']] as const)
+    for (const letter of letters) expect(readable(latex), latex).toContain(letter);
+});
+
+test('spaces next to a sign are added up, as Typst keeps only one', () => {
+  expect(readable('a\\!=b')).toMatch(/^agap\(#\{[^}]+\+[^}]+\}\)class\("relation",=\)b$/);
+  expect(readable('a\\!=\\!b', false)).not.toMatch(/gap\([^()]*\)gap\(/);
+});
+
+test('double lines between columns stay double', () => {
+  expect(source('\\begin{array}{c||c}a&b\\end{array}')).toContain('vline:(1,2,)');
+});
+
+test('an empty cell at the end of a row leaves the next row alone', () => {
+  expect(source('\\begin{aligned}a\\\\\\\\b\\end{aligned}')).not.toMatch(/#\[\];/);
+});
+
 test('limits stand below in an equation and beside in the text', () => {
   expect(readable('\\sum_i x')).toBe('attach(limits(class("large",∑),inline:#false),b:i)x');
 });

@@ -35,6 +35,10 @@ function str(text: string): string {
 
 /** Code with spaces up to the next stop, every four letters, in place of tabs. */
 const withSpaces = (code: string) => code.split('\n').map((line) => line.split('\t').reduce((out, part) => out + ' '.repeat(4 - (out.length % 4)) + part)).join('\n');
+/** The parts of a word that must stay whole. The same lengths as in "breakable" in template.typ. */
+const unbroken = (word: string): string[] =>
+  word.length <= 24 ? [word].filter(Boolean) : (word.match(/[^/\\.,;:_?&=%+@#-]*[/\\.,;:_?&=%+@#-]?/g) ?? []).filter(Boolean).map((part) => (part.length <= 24 || (part.length <= 40 && /^\p{L}+$/u.test(part)) ? part : part.slice(0, 12)));
+
 /** Text in a paragraph. Typst would turn a tab into a plain space. */
 const words = (text: string) => text.split('\t').map((part) => (part ? `#${str(part)}` : '')).join('#h(2em)');
 
@@ -186,8 +190,12 @@ export function toTypst(
         const content = node.children.map(inline).filter(Boolean).join('#parbreak()');
         const body = node.type.name === 'table_header' ? `strong[${content}]` : `[${content}]`;
         // The longest words decide how narrow a column can get.
-        const long = node.children.flatMap((p) => p.textContent.split(/[\s\u00ad-]+/)).sort((a, b) => b.length - a.length).slice(0, 2).filter(Boolean);
-        return `(x: ${at}, colspan: ${colspan}, rowspan: ${rowspan}, align: ${align}, body: ${body}, words: (${long.map((word) => `${str(word.length > 24 ? word.slice(0, 12) : word)},`).join('')}))`;
+        const long = node.children.flatMap((p) => p.textContent.split(/[\s\u00ad-]+/)).flatMap(unbroken).sort((a, b) => b.length - a.length).slice(0, 3).map((word) => `${str(word)},`);
+        node.descendants((part) => {
+          if (part.type.name !== 'math_inline' || !String(part.attrs.latex).trim() || 'error' in toTypstFormula(String(part.attrs.latex), false)) return;
+          long.push(`[${formula(String(part.attrs.latex), false)}],`);
+        });
+        return `(x: ${at}, colspan: ${colspan}, rowspan: ${rowspan}, align: ${align}, body: ${body}, words: (${long.join('')}))`;
       });
       return `(${cells.map((cell) => `${cell},`).join('')})`;
     });
@@ -201,7 +209,7 @@ export function toTypst(
   function block(node: Node, pos: number, inList = false): string {
     switch (node.type.name) {
       case 'paragraph':
-        return inline(node);
+        return node.children.some(isNote) ? `#noted[${inline(node)}]` : inline(node);
       case 'title':
       case 'subtitle':
       case 'authors':
@@ -255,13 +263,16 @@ export function toTypst(
   const readable = (node: Node | undefined) => (node ? textParts(node).map((part) => (part.math ? formulaText(part.text) : part.text)).join('').replace(/\s+/g, ' ').trim() : '');
   const title = readable(front('title'));
   const authors = readable(front('authors'));
+  /** The title word by word, so that it can be shortened at the top of the pages. */
+  const headerPieces = (node: Node): string[] =>
+    node.isText ? (node.text!.match(/\s*\S+\s*/g) ?? [node.text!]).map((word) => marked([node.type.schema.text(word, node.marks)], 0)) : isNote(node) ? [] : node.type.name === 'hard_break' ? [words(' ')] : [marked([node], 0)];
   const [lang, region] = settings.language.split('-');
   const info = [
     `title: ${title ? str(title) : 'none'}`,
     `authors: (${authors ? `${str(authors)},` : ''})`,
     `lang: ${str(lang!)}`,
     `region: ${region ? str(region) : 'none'}`,
-    `header: ${settings.runningHeader && title ? `[${marked(front('title')!.children.filter((node) => !isNote(node) && node.type.name !== 'hard_break'), 0)}]` : 'none'}`,
+    `header: ${settings.runningHeader && title ? `(${front('title')!.children.flatMap(headerPieces).map((piece) => `[${piece}],`).join('')})` : 'none'}`,
     `numbers: ${settings.pageNumbers}`,
   ].join(', ');
 

@@ -31,6 +31,8 @@ export interface Typeset {
   badImages: number;
   /** Characters that none of the fonts has. */
   missing: string[];
+  /** How many equations and tables had to be made much smaller to fit on the page. */
+  small: { equation: number; table: number };
 }
 
 export interface Engine {
@@ -55,10 +57,23 @@ export async function createEngine(parts: { wasm: Uint8Array; fonts: Uint8Array[
   const put = (path: string, text: string) => compiler.mapShadow(path, encoder.encode(text));
   let mapped: string[] = [];
 
-  async function compile(mainFilePath: string) {
-    const { result, diagnostics } = await compiler.compile({ mainFilePath, format: PDF_FORMAT, diagnostics: 'full' });
-    const message = diagnostics?.map((d) => d.message).join('\n') || 'The document could not be typeset.';
-    return result ? { pdf: new Uint8Array(result) } : { message };
+  async function compile(mainFilePath: string): Promise<Pick<Typeset, 'pdf' | 'small'> | { pdf?: undefined; message: string }> {
+    const made = await compiler.runWithWorld({ mainFilePath }, async (world) => {
+      try {
+        await world.compile({ diagnostics: 'none' });
+        const { result } = world.pdf({ diagnostics: 'none' }) as unknown as { result?: Uint8Array };
+        if (!result) return null;
+        const marked = await world.query<string[]>({ selector: '<small>', field: 'value' });
+        const count = (kind: string) => marked.filter((value) => value === kind).length;
+        return { pdf: new Uint8Array(result), small: { equation: count('equation'), table: count('table') } };
+      } catch {
+        return null;
+      }
+    });
+    if (made) return made;
+    // Only this way of compiling says in words what is wrong.
+    const { diagnostics } = await compiler.compile({ mainFilePath, format: PDF_FORMAT, diagnostics: 'full' });
+    return { message: diagnostics?.map((d) => d.message).join('\n') || 'The document could not be typeset.' };
   }
 
   /** Finds the formulas or pictures that stop the document from compiling, by halving the list again and again. */
@@ -86,7 +101,7 @@ export async function createEngine(parts: { wasm: Uint8Array; fonts: Uint8Array[
       compiler.addSource(MAIN, source);
 
       const first = await compile(MAIN);
-      if (first.pdf) return { pdf: first.pdf, broken: [], badImages: 0, missing };
+      if (first.pdf) return { pdf: first.pdf, broken: [], badImages: 0, missing, small: first.small };
       const broken = await findBroken(formulas.map((_, i) => i), (i) => (formulas[i]!.display ? `#display-math(${i}, none)` : `#inline-math(${i})`));
       const badImages = await findBroken(files.map((_, i) => i), (i) => `#image(${JSON.stringify(files[i]!.path)})`);
       if (broken.size + badImages.size === 0) throw new Error(first.message);
@@ -94,7 +109,7 @@ export async function createEngine(parts: { wasm: Uint8Array; fonts: Uint8Array[
       put('/bad-images.json', JSON.stringify([...badImages.keys()].map((i) => files[i]!.path)));
       const second = await compile(MAIN);
       if (!second.pdf) throw new Error(second.message);
-      return { pdf: second.pdf, broken: [...broken].map(([i, message]) => ({ latex: formulas[i]!.latex, message })), badImages: badImages.size, missing };
+      return { pdf: second.pdf, broken: [...broken].map(([i, message]) => ({ latex: formulas[i]!.latex, message })), badImages: badImages.size, missing, small: second.small };
     },
   };
 }

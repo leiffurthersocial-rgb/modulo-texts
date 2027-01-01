@@ -19,18 +19,34 @@
 #let atop(a, b) = math.mat(delim: none, row-gap: 0.25em, (a,), (b,))
 #let words(s, bold: false, italic: false, mono: false, sans: false) = text(font: if mono { "DejaVu Sans Mono" } else { l.font }, size: if mono { 0.82em } else { 1em }, weight: if bold { "bold" } else { "regular" }, style: if italic { "italic" } else { "normal" }, s)
 #let strut(h, d) = { box(height: h); box(height: d, baseline: 100%) }
-#let framed(body, fill: none, stroke: 0.4pt) = box(fill: fill, stroke: stroke, inset: 0.34em, $body$)
+// Typst takes a part of the distance between lines off tall formulas in the text, which would make boxes too small.
+#let exactly(body) = { set par(leading: 0pt); body }
+// How far a formula reaches below the line.
+// Never exactly nothing, as Typst then centres a box on the height of the minus sign.
+#let depth(body) = calc.max(0.001pt, measure($body#box(height: 100pt)$).height - 100pt)
+#let framed(body, fill: none, stroke: 0.4pt) = exactly(context box(fill: fill, stroke: stroke, inset: 0.34em, baseline: depth(body) + 0.34em, $body$))
 #let under(arrow, body) = context { let w = measure($body$).width; math.attach(math.limits(body), b: math.stretch(arrow, size: w)) }
 #let over(arrow, above, below) = context {
   let w = calc.max(..(above, below).filter(x => x != none).map(x => measure($script(#x)$).width)) + 0.9em
   math.attach(math.limits(math.stretch(arrow, size: w)), t: above, b: below)
 }
-#let lap(side, body) = box(width: 0pt, align(if side == "llap" { right } else if side == "clap" { center } else { left }, $body$))
+// Takes no room, and reaches out to one side or both.
+#let lap(side, body) = exactly(context {
+  let w = measure($body$).width
+  let back = if side == "llap" { w } else if side == "clap" { w / 2 } else { 0pt }
+  box(width: 0pt, baseline: depth(body), align(left, move(dx: -back, box(width: w + 1pt, $body$))))
+})
 #let hidden(body) = hide($body$)
-#let raised(d, body) = box(baseline: -d, $body$)
+#let raised(d, body) = exactly(context box(baseline: depth(body) - d, $body$))
+#let text-width = (l.paper.widthMm - 2 * l.margin.xMm) * 1mm
+// Made smaller if it is wider than a line.
+#let fitting(body) = exactly(context {
+  let w = measure($body$).width
+  if w > text-width { box(baseline: depth(body) * (text-width / w), { set text(size: 1em * (text-width / w) * 0.99); $body$ }) } else { body }
+})
 #let bar(w, h, d) = box(width: w, height: h, baseline: -d, fill: black)
 #let math-scope = (
-  gap: h, hidden: hidden, raised: raised, bar: bar, heavy: heavy, paint: paint, sized: sized, big: big, atop: atop, words: words, strut: strut, framed: framed, under: under, over: over, lap: lap)
+  gap: h, hidden: hidden, raised: raised, bar: bar, heavy: heavy, paint: paint, sized: sized, big: big, atop: atop, words: words, strut: strut, framed: framed, under: under, over: over, lap: lap, fitting: fitting)
 
 #let from-math(source) = eval(source, mode: "math", scope: math-scope)
 #let formula(i) = from-math(formulas.at(i).source)
@@ -39,15 +55,23 @@
 #let display-source(latex, number) = block(width: 100%, grid(columns: (1fr, auto), align: (center + horizon, right + horizon), source-text(latex), number))
 #let inline-math(i) = if i in broken { inline-source(formulas.at(i).latex) } else { math.equation(block: false, formula(i)) }
 #let display-math(i, number) = if i in broken { display-source(formulas.at(i).latex, number) } else {
-  let equation(size) = {
-    set text(size: size * 1em)
-    math.equation(block: true, numbering: if number != none { (..n) => text(size: 1em / size, number) }, formula(i))
-  }
-  // An equation that is wider than the page is made smaller.
+  // Only equations of several lines can go on over a page break.
+  let has-lines = formulas.at(i).source.contains("\\ ")
+  // An equation that is larger than the page is made smaller.
   layout(area => {
     let free = area.width - if number != none { 2 * measure(number).width + 1em.to-absolute() } else { 0pt }
-    let width = measure(math.equation(block: true, numbering: none, formula(i))).width
-    equation(if width > free { free / width } else { 1 })
+    let (width, height) = measure(math.equation(block: true, numbering: none, formula(i)))
+    let size = calc.min(1, if width > free { free / width } else { 1 }, if not has-lines and height > area.height { 0.99 * area.height / height } else { 1 })
+    if size < 0.7 [#metadata("equation")<small>]
+    set text(size: size * 1em)
+    if has-lines and height * size > area.height / 2 {
+      // Typst would repeat the number on every page.
+      show math.equation: set block(breakable: true)
+      if number != none { place(top + right, text(font: l.font, size: 1em / size, number)) }
+      math.equation(block: true, numbering: none, formula(i))
+    } else {
+      math.equation(block: true, numbering: if number != none { (..n) => text(font: l.font, size: 1em / size, number) }, formula(i))
+    }
   })
 }
 
@@ -91,6 +115,8 @@
   radius: 2pt,
   { set par(justify: false, leading: 0.45em); raw(block: true, lang: lang, theme: none, body) },
 )
+// Typst can put a note on the page before its mark when it moves a line to avoid a single one. It must not do that here.
+#let noted(body) = { set text(costs: (widow: 0%, orphan: 0%)); body }
 // A list inside a list sits as close as its items do.
 #let nested(body) = { set block(above: leading(l.lineHeight), below: leading(l.lineHeight)); body }
 // An empty line the writer left between two paragraphs.
@@ -99,16 +125,35 @@
 
 #let picture(path, width, alt) = if path in bad-images { missing-image } else { image(path, width: width, alt: alt) }
 
-#let captioned(kind, name, number, caption, body) = figure(
-  body,
-  kind: kind,
-  supplement: name,
-  numbering: (..n) => number,
-  caption: figure.caption(caption, position: if kind == "table" { top } else { bottom }),
-)
+#let captioned(kind, name, number, caption, body) = {
+  let whole = figure(
+    body,
+    kind: kind,
+    supplement: name,
+    numbering: (..n) => number,
+    caption: figure.caption(caption, position: if kind == "table" { top } else { bottom }),
+  )
+  if kind != "table" { return whole }
+  // Only a table that is long goes on over a page break.
+  layout(area => {
+    show figure: set block(breakable: measure(width: area.width, whole).height > area.height * 0.5)
+    whole
+  })
+}
+// Long words and addresses may break after a sign, or anywhere if they have none.
+#let breakable(word) = {
+  let parts = word.replace(regex("([/\\\\.,;:_?&=%+@#-])"), m => m.captures.at(0) + "\u{0}").split("\u{0}")
+  // A space of exactly nothing would be skipped, and not be a place to break.
+  let gap = h(0.001pt)
+  // The same lengths as in serialize.ts, where the columns of tables get their widths.
+  let stays(part) = part.clusters().len() <= 24 or (part.clusters().len() <= 40 and part.match(regex("^\pL+$")) != none)
+  parts.map(part => if stays(part) { part } else { part.clusters().join(gap) }).join(gap)
+}
+
 // Rows are lists of cells with their place, so that the columns can be measured.
 #let data-table(columns, header, repeated, rows) = {
   let pad = 0.7em
+  show regex("\S{25,}"): it => breakable(it.text)
   let build(widths, size) = {
     set text(size: size * 1em)
     let cells(row) = row.map(c => table.cell(x: c.x, colspan: c.colspan, rowspan: c.rowspan, align: c.align, c.body))
@@ -120,7 +165,7 @@
       ..if repeated { (table.header(..rows.slice(0, header).map(cells).flatten()),) } else { rows.slice(0, header).map(cells).flatten() },
       ..if header > 0 { (table.hline(y: header, stroke: 0.5pt),) },
       ..rows.slice(header).map(cells).flatten(),
-      table.hline(stroke: 0.8pt),
+      table.hline(y: rows.len(), stroke: 0.8pt),
     )
   }
   layout(area => {
@@ -129,13 +174,26 @@
     let natural = range(columns).map(x => widest(x, c => measure(c.body).width))
     if natural.sum() <= area.width { return build(columns, 1) }
     // Columns share the width, but never get narrower than their longest word. If the words don't fit, the table gets smaller.
-    let least = range(columns).map(x => widest(x, c => calc.max(0pt, ..c.words.map(w => measure(strong(w)).width))))
+    let least = range(columns).map(x => widest(x, c => calc.max(0pt, ..c.words.map(w => measure(if type(w) == str { strong(w) } else { w }).width))))
     let size = if least.sum() > area.width { area.width / least.sum() } else { 1 }
     let least = least.map(w => w * size)
     let wish = range(columns).map(x => calc.max(0pt, natural.at(x) * size - least.at(x)))
     let spare = calc.max(0pt, area.width - least.sum())
-    let total = wish.sum()
-    build(range(columns).map(x => least.at(x) + if total > 0pt { calc.min(wish.at(x), spare * (wish.at(x) / total)) } else { 0pt }), size)
+    // Columns that need little more get all of it. The others share the rest.
+    let extra = range(columns).map(x => 0pt)
+    let open = range(columns)
+    while open.len() > 0 {
+      let share = spare / open.len()
+      let small = open.filter(x => wish.at(x) <= share)
+      for x in (if small.len() > 0 { small } else { open }) {
+        extra.at(x) = calc.min(wish.at(x), share)
+        spare -= extra.at(x)
+      }
+      if small.len() == 0 { break }
+      open = open.filter(x => x not in small)
+    }
+    if size < 0.7 [#metadata("table")<small>]
+    build(range(columns).map(x => least.at(x) + extra.at(x)), size)
   })
 }
 
@@ -148,10 +206,10 @@
   show outline.entry: set block(above: em(0.55), below: 0pt)
   show outline.entry.where(level: 1): set block(above: em(0.9), below: 0pt)
   show outline.entry.where(level: 1): strong
-  set outline.entry(fill: repeat(gap: 0.35em, text(fill: luma(140), ".")))
+  set outline.entry(fill: repeat(gap: 0.35em, text(top-edge: "baseline", bottom-edge: "baseline", fill: luma(140), ".")))
   block(above: em(l.headings.at(0).above), below: em(l.headings.at(0).below), sticky: true, text(size: em(l.headings.at(0).size), weight: "bold", name))
   in-contents.update(true)
-  outline(title: none, depth: 3, indent: auto)
+  block(below: em(1.8), outline(title: none, depth: 3, indent: auto))
   in-contents.update(false)
 }
 
@@ -170,17 +228,11 @@
 
 // Page
 
-// Long words and addresses may break after a sign, or anywhere if they have none.
-#let breakable(word) = {
-  let parts = word.replace(regex("([/\\\\.,;:_?&=%+@#-])"), m => m.captures.at(0) + "\u{0}").split("\u{0}")
-  // A space of exactly nothing would be skipped, and not be a place to break.
-  let gap = h(0.001pt)
-  parts.map(part => if part.clusters().len() <= 28 { part } else { part.clusters().join(gap) }).join(gap)
-}
-
-#let running-header(content, words) = layout(area => {
+#let running-header(pieces, words) = layout(area => {
   let line(body) = emph(body)
-  if measure(line(content)).width <= area.width { return line(content) }
+  if measure(line(pieces.join())).width <= area.width { return line(pieces.join()) }
+  let fits = range(1, pieces.len()).filter(n => measure(line(pieces.slice(0, n).join() + "…")).width <= area.width)
+  if fits.len() > 0 { return line(pieces.slice(0, fits.last()).join() + "…") }
   let letters = words.clusters()
   let (low, high) = (0, letters.len())
   while low < high {
@@ -246,17 +298,17 @@
   set math.equation(supplement: none)
   show math.equation: set text(font: ("New Computer Modern Math", l.font))
   // The lines of an equation bring their own height, see "strut".
-  show math.equation.where(block: true): set block(breakable: true)
   show math.equation.where(block: true): set par(leading: 0.3em)
   // Without this, the number stands a little higher than the equation.
   show math.equation.where(block: true): set text(top-edge: "cap-height", bottom-edge: "baseline")
   show regex("\S{30,}"): it => breakable(it.text)
 
+  // STIX Two Text has no root sign, and the one of the math font hangs below the line.
+  show "√": set text(font: if l.font == "STIX Two Text" { ("DejaVu Sans Mono", l.font) } else { l.font })
   show raw: set text(font: "DejaVu Sans Mono", size: em(l.codeSize))
   show link: it => if type(it.dest) == str { text(fill: rgb("#1d4f7c"), it) } else { it }
 
   show figure: set block(above: em(l.blockGap + 0.3), below: em(l.blockGap + 0.3))
-  show figure.where(kind: "table"): set block(breakable: true)
   show figure: set par(first-line-indent: 0pt, justify: false)
   set figure(gap: em(0.75))
   show figure.caption: it => {

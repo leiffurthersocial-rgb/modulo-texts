@@ -35,6 +35,8 @@ interface Item {
   /** Letters of ordinary text. Neighbours are joined. */
   text?: string;
   look?: Look;
+  /** The length of a space. */
+  space?: string;
 }
 interface Length {
   number: number;
@@ -121,7 +123,8 @@ const LOWER_GREEK = /[\u03b1-\u03c9\u03d1\u03d5\u03d6\u03f0\u03f1\u03f5]/;
 
 const smaller = (style: Style): Style => (style === 'display' ? 'text' : 'script');
 const ord = (source: string): Item => ({ source, kind: 'ord', natural: true });
-const space = (source: string): Item => ({ source: `gap(#{${source}})`, kind: null });
+const gap = (length: string) => `gap(#{${length}})`;
+const space = (length: string): Item => ({ source: '', kind: null, space: length });
 
 /** One letter or digit in a math font. */
 function letter(char: string, font: string, slanted: boolean): string {
@@ -179,9 +182,12 @@ const items = (nodes: Node[], place: Place): Item[] => nodes.flatMap((node, i) =
   return convert(node, place);
 });
 
+/** Several symbols as one, for what can only be attached to one. */
+const together = (list: Item[], place: Place): Item => (list.length === 1 && list[0]!.kind ? list[0]! : ord(list.length ? `class("normal",${row(list, place)})` : ''));
+
 function crossedOut(node: Node | undefined, place: Place): Item {
-  const item = node && convert(node, place)[0];
-  if (!item) throw new Unsupported('\\not needs a symbol after it');
+  const item = node && together(convert(node, place), place);
+  if (!item?.source) throw new Unsupported('\\not needs a symbol after it');
   const char = /^\\u\{([\da-f]+)\}$/.exec(item.source)?.[1];
   const joined = char ? `${String.fromCodePoint(parseInt(char, 16))}\u0338`.normalize('NFC') : '';
   return [...joined].length === 1 ? { source: hex(joined), kind: 'rel' } : { source: `cancel(length:#{100%+.2em},angle:#20deg,${item.source})`, kind: 'rel' };
@@ -207,9 +213,12 @@ function row(list: Item[], place: Place, before: Class | null = null, after: Cla
   let out = '';
   let previous: Item | null = null;
   let apart = false;
+  // Neighbouring spaces are added up, as Typst only keeps one of them.
+  let spaces: string[] = [];
   for (const item of joined) {
     if (!item.kind) {
-      out += item.source;
+      if (item.space) spaces.push(item.space);
+      else out += item.source;
       apart = true;
       continue;
     }
@@ -221,17 +230,21 @@ function row(list: Item[], place: Place, before: Class | null = null, after: Cla
       const already = apart ? 0 : SPACING[typst][item.kind === 'inner' ? 'ord' : item.kind] ?? 0;
       const visible = (n: number) => (n < 0 && place.style === 'script' ? 0 : Math.abs(n));
       const missing = visible(distance) - visible(already);
-      if (byHand && missing > 0) out += `gap(#${round(missing / 18)}em)`;
+      if (byHand && missing > 0) spaces.push(`${round(missing / 18)}em`);
     }
+    if (spaces.length) out += gap(spaces.join('+'));
+    spaces = [];
     out += emit(item);
     apart = item.source === '' && item.text === undefined;
     previous = item;
   }
-  return out;
+  return spaces.length ? out + gap(spaces.join('+')) : out;
 }
 
 function emit(item: Item): string {
   if (item.text !== undefined) {
+    // Only the math font has letters without serifs.
+    if (item.look?.sans && /^[A-Za-z\d ]+$/.test(item.text)) return `class("normal",${[...item.text].map((c) => (c === ' ' ? 'gap(#0.3em)' : (item.look!.bold ? `bold(sans(upright(${hex(c)})))` : `sans(upright(${hex(c)}))`))).join('')})`;
     const look = Object.entries(item.look ?? {}).filter(([, on]) => on).map(([name]) => `,${name}:#true`).join('');
     return `words(${quote(item.text.normalize('NFC'))}${look})`;
   }
@@ -245,12 +258,14 @@ function emit(item: Item): string {
 /** The content of an argument. It can't be empty, as Typst would take the next argument for it. */
 const argument = (node: Node | Node[], place: Place): string => row(items(Array.isArray(node) ? node : node.type === 'ordgroup' ? node.body : [node], place), place) || '#[]';
 
+const inStyle = (source: string, { style }: Place) => (style === 'display' ? `display(${source})` : style === 'script' ? `script(${source})` : source);
+
 const wrapped = (list: Item[], wrap: (source: string) => string): Item[] =>
   list.map((item) => (item.kind && (item.source || item.text !== undefined) ? { kind: item.kind, natural: item.natural, source: wrap(item.text === undefined ? item.source : emit(item)) } : item));
 
 function convert(node: Node, place: Place): Item[] {
   // A box starts again in text style.
-  const boxed = (body: Node) => (place.style === 'display' ? `display(${argument(body, place)})` : argument(body, place));
+  const boxed = (body: Node) => inStyle(argument(body, place), place);
   switch (node.type) {
     case 'mathord': case 'textord': case 'atom':
       return [symbol(node, place)];
@@ -322,8 +337,11 @@ function convert(node: Node, place: Place): Item[] {
       const body = argument(node.body, place);
       return [ord(index && index !== '#[]' ? `root(${index},${body})` : `sqrt(${body})`)];
     }
-    case 'leftright':
-      return [{ source: lr(node.left, row(items(node.body, place), place, 'open', 'close'), node.right), kind: 'inner' }];
+    case 'leftright': {
+      const source = lr(node.left, row(items(node.body, place), place, 'open', 'close'), node.right);
+      // In the text, what stands between growing brackets can't be broken into lines.
+      return [{ source: place.style === 'text' && source.length > 400 ? `fitting(${source})` : source, kind: 'inner' }];
+    }
     case 'middle':
       return [{ source: node.delim === '.' ? '' : `mid(${delimiter(node.delim)})`, kind: 'ord' }];
     case 'delimsizing': {
@@ -361,7 +379,7 @@ function convert(node: Node, place: Place): Item[] {
       }
     }
     case 'hbox': return items(node.body, place);
-    case 'phantom': return wrapped(items(node.body, place), (source) => `hidden(${place.style === 'display' ? `display(${source})` : source})`);
+    case 'phantom': return wrapped(items(node.body, place), (source) => `hidden(${inStyle(source, place)})`);
     case 'vphantom': return [ord(`lap("rlap",hidden(${boxed(node.body)}))`)];
     // Without this, a line may be a little further from the next one. Nothing else changes.
     case 'smash': return convert(node.body, place);
@@ -420,7 +438,7 @@ function scripts(node: Node, place: Place): Item {
   const base = node.base;
   if (base && ['op', 'operatorname', 'horizBrace'].includes(base.type)) return withLimits(base, place, top, bottom);
 
-  const item: Item = base ? (convert(base.type === 'ordgroup' && base.body.length === 1 ? base.body[0] : base, place)[0] ?? ord('')) : ord('');
+  const item = base ? together(convert(base.type === 'ordgroup' && base.body.length === 1 ? base.body[0] : base, place), place) : ord('');
   const source = (item.text !== undefined ? emit(item) : item.source) || '#[]';
   return { source: `attach(${source}${top && `,tr:${top}`}${bottom && `,br:${bottom}`})`, kind: item.kind ?? 'ord', natural: item.natural && item.kind === 'ord' };
 }
@@ -485,7 +503,7 @@ function cells(node: Node): Cells {
   });
   const gap = small ? 0.2778 : 0.5;
   const outer = Boolean(node.hskipBeforeAndAfter);
-  const rows = node.body.map((line: Node[], r: number) => {
+  const rows: string[][] = node.body.map((line: Node[], r: number) => {
     const last = r === node.body.length - 1;
     const extra = node.rowGaps[r] as Length | null;
     // TeX keeps lines apart with an invisible bar of at least this height and depth.
@@ -508,6 +526,13 @@ function cells(node: Node): Cells {
       return spec.align === 'l' ? `&${source}` : spec.align === 'r' ? `${source}&` : source || '#[]';
     });
   });
+  // Two lines side by side get a narrow column between them. One above the other are printed as one line,
+  // because Typst makes every row at least as high as a bracket.
+  for (let i = vertical.length - 1; i > 0; i--) {
+    if (vertical[i] !== vertical[i - 1]) continue;
+    rows.forEach((line) => line.splice(vertical[i]!, 0, 'inline(gap(#0.14em))'));
+    for (let j = i; j < vertical.length; j++) vertical[j]!++;
+  }
   return { rows, lines: { horizontal, vertical, dashed } };
 }
 
@@ -519,7 +544,8 @@ function array(node: Node): string {
   const augment = horizontal.length || vertical.length
     ? `,augment:#(${horizontal.length ? `hline:${list(horizontal)},` : ''}${vertical.length ? `vline:${list(vertical)},` : ''}stroke:(thickness:.4pt,cap:"butt"${dashed ? ',dash:"dashed"' : ''}))`
     : '';
-  return `mat(delim:#none,row-gap:#${node.addJot ? '0.3em' : '0pt'},column-gap:#0pt${augment},${rows.map((r) => r.join(',')).join(';')})`;
+  // The space before the semicolon matters: right after "#[]" it would end that, and not the row.
+  return `mat(delim:#none,row-gap:#${node.addJot ? '0.3em' : '0pt'},column-gap:#0pt${augment},${rows.map((r) => r.join(',')).join(' ;')})`;
 }
 
 function build(latex: string, display: boolean): { source: string; tag: string | null } {

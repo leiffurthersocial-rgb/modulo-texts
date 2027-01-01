@@ -278,6 +278,83 @@ describe('citations and the list of sources', () => {
   });
 });
 
+describe('on the page', () => {
+  /** Where pieces of text are: the page, and the distance from its left and its lower edge. */
+  async function places(body: ReturnType<typeof doc>, settings: Partial<DocumentSettings> = {}) {
+    const { warnings: _, ...request } = toTypst({ body, settings: { ...DEFAULT_SETTINGS, ...settings }, bibliography: '' }, new Map());
+    const pdf = await getDocument({ data: (await engine.typeset(request)).pdf.slice(), verbosity: 0 }).promise;
+    const found: { page: number; text: string; x: number; y: number; width: number; size: number }[] = [];
+    for (let page = 1; page <= pdf.numPages; page++)
+      for (const item of (await (await pdf.getPage(page)).getTextContent()).items)
+        if ('str' in item && item.str.trim()) found.push({ page, text: item.str, x: item.transform[4], y: item.transform[5], width: item.width, size: Math.hypot(item.transform[0], item.transform[1]) });
+    return found;
+  }
+  const line = 'The quick brown fox jumps over the lazy dog while the experiment measures the temperature dependence of the conductivity. ';
+  const cellsOf = (...rows: Parameters<typeof p>[]) => rows.map((row, r) => n('table_row', null, ...row.map((content) => n(r ? 'table_cell' : 'table_header', null, content === '' ? p() : p(content)))));
+
+  test('a footnote is on the page of its mark', async () => {
+    for (const before of [38, 39, 40, 41]) for (const lines of [2, 3, 4]) {
+      const found = await places(doc(...Array.from({ length: before }, (_, i) => p(`Line ${i}.`)), p(line.repeat(lines - 1), 'MARKX', footnote('NOTEX'), ' tail of the paragraph.'), p(line), p(line)));
+      const pageOf = (word: string) => found.find((item) => item.text.includes(word))!.page;
+      expect(pageOf('NOTEX'), `${before} ${lines}`).toBe(pageOf('MARKX'));
+    }
+  });
+
+  test.each([math('\\displaystyle\\frac{1}{\\sqrt{2\\pi\\sigma^2}}\\exp\\left(-\\frac{(x-\\mu)^2}{2\\sigma^2}\\right)'), 'ENSG00000139618_BRCA2_ex11', 'Methylenedioxymethamphetamine', 'NM_000059.4:c.5946delT_hg38'])('a cell stays in its column: %#', async (wide) => {
+    for (const template of ['paper', 'report'] as const) {
+      const found = await places(doc(n('table_figure', { id: 't' }, n('caption', null), n('table', null, ...cellsOf(['A', 'B', 'C'], [line, wide, `ZZZ ${line}`])))), { template });
+      const next = found.find((item) => item.text.includes('ZZZ'))!.x;
+      const inside = found.filter((item) => item.x < next - 1);
+      expect(Math.max(...inside.map((item) => item.x + item.width))).toBeLessThan(next);
+    }
+  });
+
+  test('short columns keep their lines whole beside a long one', async () => {
+    const rows = Array.from({ length: 8 }, (_, i) => [`${i}`, `Sample ${i + 10}`, '3.14', i ? '' : line.repeat(2)]);
+    expect((await places(doc(n('table_figure', { id: 't' }, n('caption', null), n('table', null, ...cellsOf(['No.', 'Name', 'Value', 'Comment'], ...rows)))))).map((item) => item.text)).toContain('Sample 10');
+  });
+
+  test('a short table moves to the next page whole, a long one goes on there', async () => {
+    const make = (rows: number) => places(doc(...Array.from({ length: 37 }, (_, i) => p(`Line ${i}.`)), n('table_figure', { id: 't' }, n('caption', null), n('table', null, ...cellsOf(['Head'], ...Array.from({ length: rows }, (_, i) => [`cell${i}`]))))));
+    const pages = (found: Awaited<ReturnType<typeof make>>) => new Set(found.filter((item) => item.text.startsWith('cell')).map((item) => item.page)).size;
+    expect(pages(await make(4))).toBe(1);
+    expect(pages(await make(60))).toBeGreaterThan(1);
+  });
+
+  test('a long equation has its number once, in the font of the text', async () => {
+    const latex = `\\begin{aligned}${Array.from({ length: 50 }, (_, i) => `a_{${i}}&=b`).join('\\\\')}\\end{aligned}`;
+    const found = await places(doc(equation('e', latex), p('x')));
+    expect(new Set(found.map((item) => item.page)).size).toBeGreaterThan(1);
+    expect(found.filter((item) => item.text === '(1)')).toHaveLength(1);
+  });
+
+  test('what is made much smaller to fit is reported', async () => {
+    const { warnings: _, ...request } = toTypst({ body: doc(equation('e', Array.from({ length: 30 }, (_, i) => `\\alpha_{${i}}x^{${i}}`).join('+')), p('x')), settings: DEFAULT_SETTINGS, bibliography: '' }, new Map());
+    expect((await engine.typeset(request)).small).toEqual({ equation: 1, table: 0 });
+    const plain = toTypst({ body: doc(equation('e', 'x')), settings: DEFAULT_SETTINGS, bibliography: '' }, new Map());
+    expect((await engine.typeset(plain)).small).toEqual({ equation: 0, table: 0 });
+  });
+
+  test('a matrix taller than the page, and a long formula in brackets in the text, stay on the paper', async () => {
+    const tall = `\\begin{pmatrix}${Array.from({ length: 60 }, (_, i) => `a_{${i}}`).join('\\\\')}\\end{pmatrix}`;
+    const wide = `\\left(${Array.from({ length: 16 }, (_, i) => `a_{${i}}x^{${i}}`).join('+')}\\right)`;
+    const found = await places(doc(equation('e', tall), p('Here ', math(wide), ' end.')));
+    for (const item of found.filter((item) => !(/^\d$/.test(item.text) && Math.abs(item.x - 295) < 8 && item.y < 50))) {
+      expect(item.y).toBeGreaterThan(50);
+      expect(item.x + item.width).toBeLessThan(595 - 50);
+    }
+  });
+
+  test('a shortened header leaves formulas whole', async () => {
+    const title = n('title', null, 'On the Convergence of ', math('\\sum_{n=1}^\\infty\\frac{1}{n^s}'), ` and ${'the Unreasonable Effectiveness of It '.repeat(4)}`);
+    const found = await places(doc(title, n('page_break', null), p('x')), { runningHeader: true });
+    const header = found.filter((item) => item.page === 2 && item.y > 750).map((item) => item.text).join('');
+    expect(header).toContain('…');
+    expect(header).not.toContain('∑n=1');
+    expect(header.length).toBeGreaterThan(40);
+  });
+});
+
 describe('document settings', () => {
   const long = doc(n('title', null, 'Running'), ...Array.from({ length: 60 }, () => p('Words that fill a page. '.repeat(20))));
 

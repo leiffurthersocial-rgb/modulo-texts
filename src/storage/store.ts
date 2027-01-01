@@ -170,7 +170,8 @@ export class Store {
       // Times in the future come from a clock that was wrong for a while.
       if (now - Math.max(-Infinity, ...earlier.map((v) => v.at).filter((at) => at <= now)) >= VERSION_EVERY) {
         const before = await contents.get(id);
-        if (before) await versions.add({ documentId: id, at: info.updatedAt, title: info.title, words: info.words, saved: before.saved });
+        // It may have been kept already, when the document was opened.
+        if (before && !earlier.some(({ at }) => at === info.updatedAt)) await versions.add({ documentId: id, at: info.updatedAt, title: info.title, words: info.words, saved: before.saved });
         for (const key of versionsToDrop(earlier as Version[], now)) await versions.delete(key);
       }
       await contents.put({ id, saved });

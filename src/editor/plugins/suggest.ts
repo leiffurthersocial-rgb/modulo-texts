@@ -10,12 +10,15 @@ export interface Suggestion {
 
 interface SuggestState {
   active: Suggestion | null;
+  /** Whether the "@" came from a menu. Then it goes again if nothing is chosen. */
+  offered: boolean;
   /** Position of a trigger the person dismissed. */
   cancelled: number | null;
 }
 
 export const suggestKey = new PluginKey<SuggestState>('suggest');
-const TRIGGER = /(?:^|[\s(\ufffc])([/@])((?:[\p{L}\p{N}.\-]+ ?)?[\p{L}\p{N}.\-]*)$/u;
+/** "@" can be followed by a few words of a title, "/" by two. */
+const TRIGGER = /(?:^|[\s(\ufffc])(?:(@)((?:[\p{L}\p{N}.\-]+ ?){0,5})|(\/)((?:[\p{L}\p{N}.\-]+ ?)?[\p{L}\p{N}.\-]*))$/u;
 
 function find(state: EditorState): Suggestion | null {
   const { $from, empty } = state.selection;
@@ -24,9 +27,10 @@ function find(state: EditorState): Suggestion | null {
   const text = $from.nodeBefore?.isText ? $from.nodeBefore.text! : '';
   const match = TRIGGER.exec(text);
   if (!match) return null;
-  const length = 1 + match[2]!.length;
+  const query = match[2] ?? match[4]!;
+  const length = 1 + query.length;
   if (length === text.length && $from.pos - length > $from.start() && $from.parent.childBefore($from.parentOffset - length).node?.isText) return null;
-  return { trigger: match[1] as '/' | '@', query: match[2]!, from: $from.pos - length, to: $from.pos };
+  return { trigger: match[1] ? '@' : '/', query, from: $from.pos - length, to: $from.pos };
 }
 
 /** Notices "/" and "@" followed by a search text. The menus themselves are part of the interface. */
@@ -34,21 +38,37 @@ export const suggest = () =>
   new Plugin<SuggestState>({
     key: suggestKey,
     state: {
-      init: () => ({ active: null, cancelled: null }),
+      init: () => ({ active: null, offered: false, cancelled: null }),
       apply(tr, value, _before, state) {
-        if (tr.getMeta(suggestKey) === 'cancel') return { active: null, cancelled: value.active?.from ?? null };
+        if (tr.getMeta(suggestKey) === 'cancel') return { active: null, offered: false, cancelled: value.active && !tr.docChanged ? value.active.from : null };
         const cancelled = value.cancelled === null ? null : tr.mapping.map(value.cancelled, -1);
         const active = find(state);
         // Only typing opens a menu. Clicking into text that happens to contain "/" doesn't.
-        if (!active || active.from === cancelled || (!value.active && !tr.docChanged)) return { active: null, cancelled: active ? cancelled : null };
-        return { active, cancelled: null };
+        if (!active || active.from === cancelled || (!value.active && !tr.docChanged)) return { active: null, offered: false, cancelled: active ? cancelled : null };
+        return { active, offered: tr.getMeta(suggestKey) === 'offer' || value.offered, cancelled: null };
       },
     },
   });
 
 export const cancelSuggestion: Command = (state, dispatch) => {
-  if (!suggestKey.getState(state)?.active) return false;
-  dispatch?.(state.tr.setMeta(suggestKey, 'cancel'));
+  const { active, offered } = suggestKey.getState(state) ?? {};
+  if (!active) return false;
+  const tr = state.tr;
+  if (offered && !active.query) {
+    // With the space that was put before it.
+    const space = state.doc.textBetween(Math.max(active.from - 1, state.selection.$from.start()), active.from) === ' ';
+    tr.delete(active.from - (space ? 1 : 0), active.to);
+  }
+  dispatch?.(tr.setMeta(suggestKey, 'cancel'));
+  return true;
+};
+
+/** Opens the list of everything that can be referred to, as if "@" had been typed. */
+export const offerReference: Command = (state, dispatch) => {
+  const { $from } = state.selection;
+  if (!$from.parent.inlineContent || $from.parent.type.spec.code) return false;
+  const before = $from.parent.textBetween(0, $from.parentOffset, null, 'x').slice(-1);
+  dispatch?.(state.tr.insertText(before && !/\s/.test(before) ? ' @' : '@').setMeta(suggestKey, 'offer'));
   return true;
 };
 

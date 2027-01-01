@@ -18,6 +18,7 @@ import { currentBlock } from './plugins/current';
 import { citationsIn, numberingOf, numbers, numbersKey } from './plugins/numbers';
 import { copiedText } from './plugins/copy';
 import { cleanPastedHtml } from './plugins/paste';
+import { changeSettings, settingsAfter } from './settingsStep';
 import { sourceList } from './plugins/sourceList';
 import { suggest } from './plugins/suggest';
 import { emptyLine } from './emptyLine';
@@ -37,6 +38,8 @@ interface Options {
   onPictureWanted?: () => void;
   /** Called with image files that were pasted or dropped. */
   onImages: (files: File[], pos: number | null) => void;
+  /** Called when the settings change with the text's history, also by undo. */
+  onSettings?: (settings: DocumentSettings) => void;
   /** Called after every change to the document's contents. */
   onChange: (body: Node) => void;
   /** Called when something the person did can't be done completely. */
@@ -55,7 +58,7 @@ export class ModuloEditor {
   /** Changes whenever a formula is opened, so that the field for it starts fresh. */
   fieldKey = 0;
 
-  constructor({ place, body, settings, bibliography = '', images, typography, spelling = true, onPictureWanted, onImages, onChange, onNotice }: Options) {
+  constructor({ place, body, settings, bibliography = '', images, typography, spelling = true, onPictureWanted, onImages, onSettings, onChange, onNotice }: Options) {
     this.settings = settings;
     this.bibliography = bibliography;
     const getSettings = () => this.settings;
@@ -104,9 +107,12 @@ export class ModuloEditor {
       },
       dispatchTransaction: (tr) => {
         const wasOpen = mathFieldKey.getState(this.view.state)!.pos !== null;
+        const settings = settingsAfter(tr);
+        if (settings) this.show(settings);
         const next = this.view.state.applyTransaction(tr);
         if (!wasOpen && mathFieldKey.getState(next.state)!.pos !== null) this.fieldKey++;
         this.view.updateState(next.state);
+        if (settings) onSettings?.(settings);
         if (next.transactions.some((t) => t.docChanged)) onChange(next.state.doc);
         this.notify();
       },
@@ -121,7 +127,13 @@ export class ModuloEditor {
       // Copies from this editor already have the right shape.
       transformPastedHTML: (html) => (html.includes('data-pm-slice') ? html : cleanPastedHtml(html)),
       clipboardTextSerializer: (slice) => copiedText(slice, (node) => this.referenceTo(node)),
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
+        const { selection, tr, schema } = view.state;
+        // Something pasted while a picture or the list of sources is selected goes below it, not in its place.
+        if (selection instanceof NodeSelection && selection.node.isBlock && !selection.node.isTextblock) {
+          tr.insert(selection.to, schema.nodes.paragraph!.create());
+          view.dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)));
+        }
         if (/<img[^>]+src=.?https?:/i.test(event.clipboardData?.getData('text/html') ?? '')) onNotice('Pictures from web pages can’t be pasted together with text. Copy or save the picture itself and insert it as a figure.');
         const files = imageFiles(event.clipboardData);
         // Word and Excel add a picture of the text they copy. The text is what people want.
@@ -213,9 +225,20 @@ export class ModuloEditor {
     return command === undo || command === redo ? this.view : this.writing;
   }
 
-  setSettings(settings: DocumentSettings): void {
+  private show(settings: DocumentSettings): void {
     this.settings = settings;
     this.view.dom.lang = settings.language;
+  }
+
+  /** Changes the settings in a way that undo can take back. */
+  changeSettings(settings: DocumentSettings): void {
+    if (this.view.editable) this.view.dispatch(changeSettings(this.view.state, this.settings, settings));
+  }
+
+  /** Takes over settings that changed elsewhere. */
+  setSettings(settings: DocumentSettings): void {
+    if (settings === this.settings) return;
+    this.show(settings);
     this.view.dispatch(this.view.state.tr.setMeta(numbersKey, true).setMeta('addToHistory', false));
   }
 

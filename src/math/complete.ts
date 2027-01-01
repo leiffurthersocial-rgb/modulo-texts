@@ -9,7 +9,8 @@ export interface Completion {
 /** Suggestions for the command being typed just before the cursor. */
 export function completions(value: string, cursor: number): Completion | null {
   const match = /\\([a-zA-Z]+)$/.exec(value.slice(0, cursor));
-  if (!match || value[match.index - 1] === '\\') return null;
+  // In the middle of a command, a suggestion would be put in front of the rest of it.
+  if (!match || value[match.index - 1] === '\\' || /[a-zA-Z]/.test(value[cursor] ?? '')) return null;
   const query = match[1]!;
   const lower = query.toLowerCase();
   const score = ({ name, words }: MathCommand) => {

@@ -219,6 +219,7 @@ function createParser(): MarkdownIt {
     tokens.forEach((token, i) => {
       const inside = tokens[i - 1]?.type;
       if (token.type !== 'inline' || (inside !== 'heading_open' && inside !== 'paragraph_open')) return;
+      if (inside === 'paragraph_open' && /^!\[/.test(token.content)) return; // A picture takes its own.
       if (inside === 'paragraph_open' && !TABLE_CAPTION.test(token.content.replace(/^[*_]+/, '')) && !/^[^\n]*:\s/.test(token.content)) return;
       const { text, found } = withoutAttributes(token.content);
       token.content = text;
@@ -254,6 +255,7 @@ class Reader {
   bibliography = '';
   private sources: ReadonlyMap<string, unknown> = new Map();
   private cited = new Set<string>();
+  get cites(): boolean { return this.cited.size > 0; }
   /** Shared by all parts of the document, so that a footnote can be written anywhere. */
   private readonly env: { footnotes?: { list?: { label?: string; content?: string; tokens?: Token[] }[] }; references?: Record<string, { href: string; title: string }> } = {};
   private notesByLabel = new Map<string, Token[]>();
@@ -512,11 +514,10 @@ class Reader {
         case 'reference': {
           const before = out.at(-1)?.text ?? '';
           const { bracketed } = token.meta as { bracketed: boolean };
-          if (!this.known.has(token.content) && (this.sources.has(token.content) || (bracketed && this.sources.size && !KINDS.test(token.content)))) {
+          if (!this.known.has(token.content) && (this.sources.has(token.content) || (bracketed && !KINDS.test(token.content)))) {
             this.cited.add(token.content);
             atom(schema.node('citation', { key: token.content }));
           } else if (!this.known.has(token.content) && !KINDS.test(token.content)) {
-            if (bracketed) this.note(`“${token.content}” is cited, but the text has no sources as BibTeX. It stays as it was written.`);
             text(token.markup);
           }
           else atom(schema.node('cross_ref', { target: token.content, form: (token.meta as { number: boolean }).number || KIND_WORDS.test(before.slice(-20)) ? 'number' : 'full' }));
@@ -802,7 +803,7 @@ export function readText(source: string): ImportedText {
     blocks = end < 0 ? [] : blocks.slice(end);
   }
 
-  if (reader.bibliography) {
+  if (reader.bibliography || reader.cites) {
     // The list of sources is made by the document. A heading for it would stand there twice.
     const at = blocks.findLastIndex((node) => node.type.name === 'heading' && node.childCount > 0 && SOURCES.has(node.textContent.trim().toLowerCase().replace(/^[\d.]+\s+/, '')));
     if (at >= 0 && (at === blocks.length - 1 || blocks[at + 1]!.type.name === 'heading')) blocks = blocks.map((node, i) => (i === at ? schema.node('bibliography') : node));

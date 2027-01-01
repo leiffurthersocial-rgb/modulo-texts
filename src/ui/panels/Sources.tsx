@@ -87,7 +87,7 @@ export function Sources({ editor, session, onClose }: { editor: ModuloEditor; se
       <div className="dialog-actions">
         <label className="field">
           <span>Style</span>
-          <select value={settings.citationStyle} disabled={!writable} onChange={(event) => session.setSettings({ ...settings, citationStyle: event.target.value as DocumentSettings['citationStyle'] })}>
+          <select value={settings.citationStyle} disabled={!writable} onChange={(event) => editor.changeSettings({ ...settings, citationStyle: event.target.value as DocumentSettings['citationStyle'] })}>
             {Object.entries(CITATION_STYLES).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
           </select>
         </label>

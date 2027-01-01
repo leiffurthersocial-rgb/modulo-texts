@@ -13,6 +13,7 @@ import { ModuloEditor } from '../editor/editor';
 import { emptyLine } from '../editor/emptyLine';
 import { fillFigure, insertFigure } from '../editor/insert';
 import { mathFieldKey } from '../editor/mathField';
+import { offerReference } from '../editor/plugins/suggest';
 import { downloadFile, shareFile } from '../export/deliver';
 import { Preview } from '../preview/Preview';
 import { documentTitle, serializeDocument } from '../schema/document';
@@ -93,6 +94,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
         picker.current?.click();
       },
       onImages: (files, pos) => void addImages(created, files, pos),
+      onSettings: (settings) => session.setSettings(settings),
       onChange: (body) => session.setBody(body),
       onNotice: setMessage,
     });
@@ -147,13 +149,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
   const host = useMemo<Host>(() => ({
     open: (next) => {
       if (next !== 'reference') return setPanel(next);
-      editor?.run((state, dispatch) => {
-        const { $from } = state.selection;
-        if (!$from.parent.inlineContent) return false;
-        const before = $from.parent.textBetween(0, $from.parentOffset, null, 'x').slice(-1);
-        dispatch?.(state.tr.insertText(before && !/\s/.test(before) ? ' @' : '@'));
-        return true;
-      });
+      editor?.run(offerReference);
     },
     togglePreview: () => {
       setPreviewOpen((open) => !open);
@@ -273,7 +269,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
 
       {editor && panel === 'palette' && <Palette editor={editor} onClose={closePanel} onRun={(action) => { closePanel(); runAction(action, editor, host); }} />}
       {panel === 'shortcuts' && <Shortcuts onClose={closePanel} />}
-      {(panel === 'settings' || panel === 'tutorials') && <Settings key={panel} start={panel === 'tutorials' ? 'tutorials' : 'look'} className={beside} settings={current.settings} writable={writable} onChange={(settings) => session.setSettings(settings)} onClose={closePanel} />}
+      {(panel === 'settings' || panel === 'tutorials') && <Settings key={panel} start={panel === 'tutorials' ? 'tutorials' : 'look'} className={beside} settings={current.settings} writable={writable} onChange={(settings) => editor?.changeSettings(settings)} onClose={closePanel} />}
       {editor && panel === 'check' && <Check document={current} editor={editor} className={beside} onClose={closePanel} />}
       {editor && panel === 'versions' && <Versions store={store} session={session} editor={editor} onClose={closePanel} />}
       {editor && panel === 'describe' && <DescribeDialog editor={editor} onClose={closePanel} />}

@@ -1,9 +1,9 @@
 import { toggleMark } from 'prosemirror-commands';
 import { NodeSelection, type Command, type EditorState } from 'prosemirror-state';
-import { addColumnAfter, addRowAfter, isInTable, mergeCells, setCellAttr, splitCell } from 'prosemirror-tables';
+import { isInTable, mergeCells, setCellAttr, splitCell } from 'prosemirror-tables';
 import { redo, undo } from 'prosemirror-history';
 import { STYLES, activeList, activeStyle, isIndented, setStyle, toggleIndent, toggleList, type Style } from '../editor/commands';
-import { currentFigure, headerRow, insertBlock, insertFootnote, insertTable, linkRange, onOwnLine, removeColumn, removeFigure, removeRow, setFigureWidth, toggleNumbered } from '../editor/insert';
+import { addLine, currentFigure, headerRow, insertBlock, insertFootnote, insertTable, linkRange, onOwnLine, removeColumn, removeFigure, removeRow, setFigureWidth, toggleNumbered } from '../editor/insert';
 import { clearFormatting } from '../editor/keymap';
 import { insertMath } from '../editor/mathField';
 import { schema } from '../schema/schema';
@@ -80,8 +80,10 @@ export const ACTIONS: Action[] = [
   { id: 'indent', name: 'Indent the first line', group: 'Format', keys: 'Tab', words: 'paragraph tab further in', command: toggleIndent, isActive: isIndented },
   { id: 'clear', name: 'Clear formatting', group: 'Format', keys: 'Mod-\\', words: 'remove plain', command: clearFormatting },
 
-  { id: 'row-add', name: 'Add row below', group: 'Table', command: addRowAfter },
-  { id: 'column-add', name: 'Add column to the right', group: 'Table', command: addColumnAfter },
+  { id: 'row-above', name: 'Add row above', group: 'Table', words: 'insert', command: addLine('row', 'before') },
+  { id: 'row-add', name: 'Add row below', group: 'Table', words: 'insert', command: addLine('row', 'after') },
+  { id: 'column-left', name: 'Add column to the left', group: 'Table', words: 'insert', command: addLine('column', 'before') },
+  { id: 'column-add', name: 'Add column to the right', group: 'Table', words: 'insert', command: addLine('column', 'after') },
   { id: 'row-delete', name: 'Delete row', group: 'Table', command: removeRow },
   { id: 'column-delete', name: 'Delete column', group: 'Table', command: removeColumn },
   { id: 'header-row', name: 'Header row', group: 'Table', words: 'heading', command: headerRow },

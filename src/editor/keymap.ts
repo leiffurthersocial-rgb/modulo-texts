@@ -6,7 +6,7 @@ import { NodeSelection, type Command } from 'prosemirror-state';
 import { addRowAfter, goToNextCell, isInTable } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { schema } from '../schema/schema';
-import { backspaceInEmptyCode, backspaceOverIndent, downLeavesCode, enterInFrontMatter, enterLeavesCode, enterOverSelection, indentFirstLine, leaveCode, outdentFirstLine, protectFromCode, setStyle, toggleList } from './commands';
+import { backspaceInEmptyCode, backspaceOverIndent, downLeavesCode, endOfText, enterInFrontMatter, enterLeavesCode, enterOverSelection, indentFirstLine, intoEmptyLine, leaveCode, outdentFirstLine, protectFromCode, setStyle, toggleList } from './commands';
 import { exitCaption, insertFootnote, safeBackspace } from './insert';
 import { insertMath, openMath } from './mathField';
 
@@ -105,7 +105,12 @@ export const editorKeys: Record<string, Command> = {
   'Mod-Shift-z': always(redo),
   'Mod-y': always(redo),
   'Mod-Enter': chainCommands(leaveCode, lineBreak),
-  ArrowDown: downLeavesCode,
+  ArrowDown: chainCommands(downLeavesCode, intoEmptyLine(1)),
+  ArrowUp: intoEmptyLine(-1),
+  // The browser's own way stops at a list of sources, which is no text.
+  'Ctrl-End': endOfText,
+  'Mod-End': endOfText,
+  'Cmd-ArrowDown': endOfText,
   'Shift-Enter': lineBreak,
   Enter: chainCommands(editSelectedMath, protectFromCode('back'), enterOverSelection, enterInFrontMatter, enterCodeFence, enterLeavesCode, exitCaption, splitListItem(nodes.list_item!), baseKeymap.Enter!),
   Backspace: chainCommands(undoInputRule, backspaceInEmptyCode, backspaceOverIndent, safeBackspace, protectFromCode('back'), baseKeymap.Backspace!),

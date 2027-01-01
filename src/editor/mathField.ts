@@ -127,7 +127,9 @@ export const closeMath = (side: 'before' | 'after' | 'next'): Command => (state,
   if (node.isInline) tr.setSelection(TextSelection.create(tr.doc, target));
   else {
     const following = tr.doc.resolve(end).nodeAfter;
-    if (!following || (side === 'next' && !following.isTextblock)) tr.insert(end, nodes.paragraph!.create());
+    // What was typed after a new equation is not meant for the next heading, nor for a paragraph of its own.
+    const goesOn = following && following.type === nodes.paragraph && /^(?:$|[\s\p{Ll}\p{P}\ufffc])/u.test(following.textBetween(0, following.content.size, null, '\ufffc'));
+    if (!following || (side === 'next' && !(original === null ? goesOn : following.isTextblock))) tr.insert(end, nodes.paragraph!.create());
     const $target = tr.doc.resolve(target);
     const beside = side === 'before' ? $target.nodeBefore : $target.nodeAfter;
     // Between two equations there is no text to put the cursor in, and selecting the other one would edit it.

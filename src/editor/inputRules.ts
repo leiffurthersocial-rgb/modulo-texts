@@ -172,6 +172,9 @@ function onlyIf(wanted: () => boolean, rule: InputRule): InputRule {
   return new InputRule(pattern, (state, match, start, end) => (wanted() ? handler(state, match, start, end) : null), { inCodeMark: false });
 }
 
+/** What can go over a long passage. */
+const LONG = [markRule('**', 'bold'), markRule('*', 'italic'), markRule('_', 'italic')];
+
 export function typingRules(language: () => Language, improve: () => boolean = () => true): Plugin {
   const rules = [
     onlyInBody(textblockTypeInputRule(/^(#{1,3})\s$/, nodes.heading!, (match) => ({ level: match[1]!.length, id: newId() }))),
@@ -189,9 +192,7 @@ export function typingRules(language: () => Language, improve: () => boolean = (
     ...displayMathRules,
     mathRule,
     codeRule,
-    markRule('**', 'bold'),
-    markRule('*', 'italic'),
-    markRule('_', 'italic'),
+    ...LONG,
     // "--help" keeps its hyphens: a dash needs a word or a space on both sides.
     ...[
       dashRule(/([^\s-])---$/, '—'),
@@ -202,7 +203,24 @@ export function typingRules(language: () => Language, improve: () => boolean = (
       ...quoteRules(language),
     ].map((rule) => onlyIf(improve, rule)),
   ];
-  return inputRules({ rules: rules.map(asOwnStep) });
+  const plugin = inputRules({ rules: rules.map(asOwnStep) });
+  // The library only looks at the last 500 characters. A theorem in italics is easily longer.
+  const usual = plugin.props.handleTextInput!;
+  plugin.props.handleTextInput = (view, from, to, text, insert) => {
+    if (usual.call(plugin, view, from, to, text, insert)) return true;
+    const $from = view.state.doc.resolve(from);
+    if (view.composing || $from.parentOffset < 500 || (text !== '*' && text !== '_') || $from.parent.type.spec.code) return false;
+    const before = textBefore($from) + text;
+    for (const rule of LONG.map(asOwnStep) as unknown as { handler: Handler; match: RegExp }[]) {
+      const match = rule.match.exec(before);
+      const tr = match && rule.handler(view.state, match, from - (match[0].length - text.length), to);
+      if (!tr) continue;
+      view.dispatch(tr);
+      return true;
+    }
+    return false;
+  };
+  return plugin;
 }
 
 /** Lets one undo take back just the automatic change and leave what was typed. Makes a copy, as some rules are shared. */

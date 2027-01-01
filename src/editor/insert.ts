@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { NodeSelection, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import { FRONT_MATTER, isSafeLink, schema } from '../schema/schema';
-import { deleteColumn, deleteRow, isInTable, selectedRect, toggleHeader } from 'prosemirror-tables';
+import { TableMap, addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, deleteColumn, deleteRow, isInTable, selectedRect, toggleHeader } from 'prosemirror-tables';
 import { GapCursor } from 'prosemirror-gapcursor';
 import { marksForNode, openMath } from './mathField';
 
@@ -159,9 +159,13 @@ export const removeFigure: Command = (state, dispatch) => {
   const found = currentFigure(state);
   if (!found) return false;
   const { pos, node } = found;
-  const others = state.doc.childCount > state.doc.children.filter(isFront).length + 1;
-  const tr = others ? state.tr.delete(pos, pos + node.nodeSize) : state.tr.replaceWith(pos, pos + node.nodeSize, nodes.paragraph!.create());
-  dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(pos))).scrollIntoView());
+  const $pos = state.doc.resolve(pos);
+  const after = state.doc.resolve(pos + node.nodeSize).nodeAfter;
+  // The cursor needs text to stand in, before or after. What isn't text would be selected, and typed or pasted over.
+  const forward = after?.isTextblock === true;
+  const back = !forward && $pos.nodeBefore?.isTextblock === true;
+  const tr = forward || back ? state.tr.delete(pos, pos + node.nodeSize) : state.tr.replaceWith(pos, pos + node.nodeSize, nodes.paragraph!.create());
+  dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(pos), back ? -1 : 1)).scrollIntoView());
   return true;
 };
 
@@ -203,6 +207,19 @@ export const onOwnLine = (command: Command): Command => (state, dispatch, view) 
 
 /** Makes the first row a header row, or an ordinary one. */
 export const headerRow: Command = toggleHeader('row', { useDeprecatedLogic: false });
+
+const LINES = { row: { before: addRowBefore, after: addRowAfter }, column: { before: addColumnBefore, after: addColumnAfter } };
+/** Adds a row or a column and goes on writing in it. */
+export const addLine = (what: 'row' | 'column', side: 'before' | 'after'): Command => (state, dispatch) => {
+  if (!isInTable(state)) return false;
+  const { top, bottom, left, right, tableStart } = selectedRect(state);
+  return LINES[what][side](state, dispatch && ((tr) => {
+    const map = TableMap.get(tr.doc.nodeAt(tableStart - 1)!);
+    const row = what === 'column' || side === 'before' ? top : bottom;
+    const column = what === 'row' || side === 'before' ? left : right;
+    dispatch(tr.setSelection(Selection.near(tr.doc.resolve(tableStart + map.map[row * map.width + column]! + 1), 1)).scrollIntoView());
+  }));
+};
 
 /** A table keeps at least one row and one column. To remove all of it, there is "Delete table". */
 const keepSome = (command: Command, all: (rect: ReturnType<typeof selectedRect>) => boolean): Command => (state, dispatch) =>

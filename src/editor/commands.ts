@@ -273,12 +273,23 @@ const joinCode: Command = (state, dispatch) => {
   const { tr } = state;
   const { from, to } = state.selection;
   const edges: number[] = [];
+  let language = '';
+  let start = 0;
   state.doc.forEach((node, offset, index) => {
+    if (node.type !== nodes.code_block) return;
     const before = index ? state.doc.child(index - 1) : null;
-    if (offset <= from || offset >= to || node.type !== nodes.code_block || before?.type !== nodes.code_block) return;
-    if (!node.attrs.language || node.attrs.language === before.attrs.language) edges.push(offset);
+    const own = String(node.attrs.language);
+    // A box that the selection only touches is a neighbour: the line between two boxes came out of them.
+    const near = before?.type === nodes.code_block && offset + node.nodeSize > from && offset - before.nodeSize < to;
+    if (near && (!own || !language || own === language)) {
+      edges.push(offset);
+      if (own && !language) tr.setNodeAttribute(start, 'language', own);
+      language ||= own;
+    } else [language, start] = [own, offset];
   });
   for (const edge of edges.reverse()) tr.insertText('\n', edge - 1).join(edge + 1);
+  // At the end of a line, the cursor stays there and doesn't go to the next one.
+  if (edges.length && state.selection instanceof TextSelection) tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(state.selection.anchor, -1), tr.mapping.map(state.selection.head, -1)));
   dispatch?.(tr);
   return true;
 };
@@ -507,5 +518,24 @@ export const enterOverSelection: Command = (state, dispatch) => {
   const tr = state.tr.deleteSelection();
   if (tr.selection.$from.parent.isTextblock) return false;
   dispatch?.(tr.scrollIntoView());
+  return true;
+};
+
+/** The end of what is written. A list of sources or a table of contents at the end is not text to write in. */
+export const endOfText: Command = (state, dispatch) => {
+  const { doc, tr } = state;
+  const last = Selection.findFrom(doc.resolve(doc.content.size), -1, true);
+  if (!last) return false;
+  dispatch?.(tr.setSelection(TextSelection.create(doc, last.to)).scrollIntoView());
+  return true;
+};
+
+/** Arrow up or down into an empty line, such as an abstract that isn't written yet. Browsers jump over those. */
+export const intoEmptyLine = (direction: -1 | 1): Command => (state, dispatch, view) => {
+  const { $from, empty } = state.selection;
+  if (!empty || !view || !$from.parent.isTextblock || inTable($from) || !view.endOfTextblock(direction < 0 ? 'up' : 'down')) return false;
+  const next = Selection.findFrom(state.doc.resolve(direction < 0 ? $from.before() : $from.after()), direction);
+  if (!(next instanceof TextSelection) || next.$from.parent.childCount || inTable(next.$from)) return false;
+  dispatch?.(state.tr.setSelection(next).scrollIntoView());
   return true;
 };

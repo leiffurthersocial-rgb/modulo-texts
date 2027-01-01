@@ -230,8 +230,8 @@ describe('nothing is lost, however it is written', () => {
     expect(document.body.children.map((node) => node.type.name)).toEqual(['paragraph', 'bibliography']);
     expect(document.body.firstChild!.children.filter((node) => node.type.name === 'citation')).toHaveLength(4);
     expect(found).toEqual([]);
-    expect(lines('See [@smith2020].')).toEqual(['paragraph: See [@smith2020].']);
-    expect(notes('See [@smith2020].')).toEqual(['“smith2020” is cited, but the text has no sources as BibTeX. It stays as it was written.']);
+    expect(lines('See [@smith2020].')).toEqual(['paragraph: See citation.', 'bibliography']);
+    expect(notes('See [@smith2020].')).toEqual(['“smith2020” is cited, but isn’t among the sources.']);
   });
 
   test('captions written differently', () => {
@@ -264,4 +264,22 @@ test('a citation at the start of a paragraph may have a colon behind it', () => 
   expect(document.body.firstChild!.firstChild!.attrs.key).toBe('one');
   expect(document.body.firstChild!.textContent).toBe(': the first to say so.');
   expect(notes).toEqual([]);
+});
+
+describe('what simulated users ran into', () => {
+  test('a caption with a colon keeps its name', () => {
+    for (const caption of ['Setup: the beam', 'Uses $x$: a symbol', 'The ratio 3: 4']) {
+      const { document, notes } = readText(`See @fig-x.\n\n![${caption}](placeholder){#fig-x width=40%}`);
+      expect(document.body.lastChild!.attrs).toMatchObject({ id: 'fig-x', width: 40 });
+      expect(notes).toHaveLength(1);
+    }
+  });
+
+  test('a citation stays one when its source can’t be read, so that it works once the source is repaired', () => {
+    const source = 'As shown [@chen2020].\n\n```bibtex\n@article{chen2020, title={A}, year={2020}\n```';
+    expect(show(readText(source).document.body.firstChild!)).toBe('paragraph: As shown citation.');
+    expect(readText(source).document.bibliography).toContain('chen2020');
+    expect(readText('As shown [@chen2020].').document.body.firstChild!.child(1).type.name).toBe('citation');
+    expect(lines('Write to @home and [@home].')).toEqual(['paragraph: Write to @home and citation.', 'bibliography']);
+  });
 });

@@ -22,6 +22,8 @@ interface Hold {
 /** How long to wait for another window, which may be frozen, to save its last words. */
 const WAIT_FOR_OTHER = 4000;
 const BROUGHT_BACK = 'Text from your last visit that hadn’t been saved yet was brought back.';
+/** From this many characters on, text that goes at once is kept as an earlier version. */
+const MUCH = 300;
 const KEPT_ASIDE = 'Some text from another window didn’t fit this document any more. You’ll find it under Earlier versions.';
 
 /** One open document: its current contents, saving, and the promise that only one window edits it. */
@@ -31,6 +33,9 @@ export class DocumentSession {
   private hold: Hold | null = null;
   private taking: Promise<ModuloDocument> | null = null;
   private closed = false;
+  /** What the document held when it was opened, until something changes. */
+  private opened: { saved: SavedDocument; at: number } | null = null;
+  private keeping: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
   /** What the person should know about how this document was opened. */
   notice: string | null = null;
@@ -148,6 +153,7 @@ export class DocumentSession {
       save: (saved, revision) => this.store.save(this.id, saved, revision),
       onState: (save) => this.set({ save }),
     });
+    this.opened = { saved: loaded.saved, at: loaded.updatedAt };
     this.set({ document, writable: true, save: { kind: 'saved' } });
     if (adopted.length) this.changed();
   }
@@ -172,12 +178,21 @@ export class DocumentSession {
     for (const listener of this.listeners) listener();
   }
 
+  /** Keeps a text as an earlier version, without making anyone wait for it. */
+  private keep(saved: SavedDocument, at?: number): void {
+    this.keeping = this.keeping.then(() => this.store.keepVersion(this.id, saved, at)).catch(() => {});
+  }
+
   private changed(): void {
+    if (this.opened) this.keep(this.opened.saved, this.opened.at);
+    this.opened = null;
     this.autosave?.changed(() => serializeDocument(this.state.document));
   }
 
   setBody(body: Node): void {
     if (!this.state.writable) return;
+    const lost = this.state.document.body.content.size - body.content.size;
+    if (lost > MUCH && lost > body.content.size) this.keep(serializeDocument(this.state.document));
     this.set({ document: { ...this.state.document, body } });
     this.changed();
   }
@@ -214,6 +229,7 @@ export class DocumentSession {
     this.closed = true;
     this.leaving();
     await this.flush();
+    await this.keeping;
     this.autosave?.stop();
     this.letGo();
     this.listeners.clear();

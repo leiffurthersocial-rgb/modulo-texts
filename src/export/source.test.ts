@@ -112,6 +112,12 @@ test('citations and sources as source text', () => {
   expect(latex('author-year')).toMatchSnapshot();
 });
 
+test('pages and names in citations as LaTeX', () => {
+  const cite = (key: string, more = {}) => n('citation', { key, ...more });
+  const body = doc(p(cite('noether', { page: '12' }), cite('knuth'), ' by ', cite('knuth', { named: true })), n('bibliography', null));
+  expect(toLatex({ body, settings: DEFAULT_SETTINGS, bibliography: BIB }, new Map()).source).toContain('\\cite[{p.~12}]{noether}\\cite{knuth} by Knuth~\\cite{knuth}');
+});
+
 test('neighbouring citations share one \\cite, and bars stay inside the cells of a Markdown table', () => {
   const bibliography = '@misc{a, title={A}}\n@misc{b, title={B}}';
   const cite = (key: string) => n('citation', { key });

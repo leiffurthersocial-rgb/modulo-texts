@@ -126,3 +126,13 @@ describe('details of a source', () => {
     expect(line('@book{a, title={T}, author={A B}, year=2000, publisher={Wiley}}')).toContain('Wiley');
   });
 });
+
+describe('pages and names in a citation', () => {
+  const body = doc(p(n('citation', { key: 'knuth', page: '12' }), n('citation', { key: 'einstein05', page: 'ch. 3' }), ' and ', n('citation', { key: 'knuth', named: true, page: '3-5' }), n('citation', { key: 'gone', named: true })));
+  test.each([
+    ['numeric', 'en-GB', ['[1, p.\u00a012; ', '2, ch. 3]', 'Knuth\u00a0[1, pp.\u00a03–5]', '[gone?]']],
+    ['author-year', 'de-DE', ['(Knuth, 1984, S.\u00a012; ', 'Einstein, 1905, ch. 3)', 'Knuth\u00a0(1984, S.\u00a03–5)', '(gone?)']],
+  ] as const)('%s in %s', (style, language, expected) => {
+    expect([...computeCitations(body, entries, style, language).texts.values()]).toEqual(expected);
+  });
+});

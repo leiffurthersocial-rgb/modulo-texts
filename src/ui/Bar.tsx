@@ -1,4 +1,4 @@
-import { Bold, ChevronDown, ChevronLeft, Ellipsis, Eye, EyeOff, Italic, List, ListOrdered, ListTree, Plus, Share, Sigma } from 'lucide-react';
+import { Bold, ChevronDown, ChevronLeft, Ellipsis, Eye, EyeOff, Italic, List, ListOrdered, ListTree, Plus, Redo2, Share, Sigma, Undo2 } from 'lucide-react';
 import { useDeferredValue, useMemo } from 'react';
 import type { EditorState } from 'prosemirror-state';
 import { isInTable } from 'prosemirror-tables';
@@ -137,6 +137,10 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
       </div>
 
       <div className="bar-tools">
+        <span className="bar-history">
+          {toggle('undo', <Undo2 aria-hidden />)}
+          {toggle('redo', <Redo2 aria-hidden />)}
+        </span>
         <Menu
           label="Style"
           className="style-button"
@@ -162,6 +166,9 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
         <Menu label="Insert" className="insert-button" button={<><Plus aria-hidden /> <span>Insert</span></>}>
           {(close) => items(ACTIONS.filter((a) => a.group === 'Insert').map((a) => a.id), close)}
         </Menu>
+      </div>
+
+      <div className="bar-end">
         {isInTable(state) && (
           <Menu label="Table" className="context-button" button={<><span>Table</span><ChevronDown aria-hidden size={16} /></>}>
             {(close) => items(ACTIONS.filter((a) => a.group === 'Table').map((a) => a.id), close)}
@@ -172,10 +179,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
             {(close) => items(ACTIONS.filter((a) => a.group === 'Figure').map((a) => a.id), close)}
           </Menu>
         )}
-      </div>
-
-      <div className="bar-end">
-        <BarButton label={`Page preview (${showKeys('Mod-p')})`} active={previewOpen} className="wide-button" onPress={host.togglePreview}>
+        <BarButton label={`Page preview (${showKeys('Mod-p')})`} active={previewOpen} className="wide-button preview-button" onPress={host.togglePreview}>
           {previewOpen ? <EyeOff aria-hidden /> : <Eye aria-hidden />} <span>Preview</span>
         </BarButton>
         <BarButton label={`Export PDF (${showKeys('Mod-Shift-e')})`} className="wide-button primary" onPress={() => host.open('export')}>

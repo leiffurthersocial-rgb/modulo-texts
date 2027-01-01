@@ -1,4 +1,4 @@
-import { Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
 
 export interface Suggestion {
   trigger: '/' | '@';
@@ -69,6 +69,17 @@ export const offerReference: Command = (state, dispatch) => {
   if (!$from.parent.inlineContent || $from.parent.type.spec.code) return false;
   const before = $from.parent.textBetween(0, $from.parentOffset, null, 'x').slice(-1);
   dispatch?.(state.tr.insertText(before && !/\s/.test(before) ? ' @' : '@').setMeta(suggestKey, 'offer'));
+  return true;
+};
+
+/** Takes the selected reference or citation out and offers everything else in its place. */
+export const suggestReferenceInstead: Command = (state, dispatch) => {
+  const { selection } = state;
+  if (!(selection instanceof NodeSelection) || !selection.node.isInline) return false;
+  const without = state.tr.delete(selection.from, selection.to);
+  // "@" is only noticed behind a space or a sign.
+  const before = without.selection.$from.parent.textBetween(0, without.selection.$from.parentOffset, null, 'x').slice(-1);
+  dispatch?.(without.insertText(before && !/[\s(]/.test(before) ? ' @' : '@').setMeta(suggestKey, 'offer'));
   return true;
 };
 

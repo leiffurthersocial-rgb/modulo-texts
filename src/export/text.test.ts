@@ -119,7 +119,7 @@ describe('random documents come back as they were', () => {
         if (kind < 0.8) return math(r.pick(FORMULAS).trim());
         if (kind < 0.86) return n('hard_break', null);
         if (kind < 0.92) return ref(r.pick(['sec-a', 'fig-a']), r.pick(['full', 'number']));
-        if (kind < 0.96 || !notes) return n('citation', { key: r.pick(['one', 'two']) });
+        if (kind < 0.96 || !notes) return n('citation', { key: r.pick(['one', 'two']), page: r.next() < 0.3 ? r.pick(['12', '3–5', 'ch. 3', 'Fig. 2b, top']) : '', named: r.next() < 0.3 });
         return n('footnote', null, ...inline(false).map((node) => node.mark([])));
       });
       const line = () => p(...inline());

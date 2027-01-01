@@ -62,6 +62,15 @@ export const shortNames: (entry: Entry, language: Language) => string = kept((en
   return second ? `${first.family} ${words.and} ${second.family}` : first.family;
 });
 
+/** "p. 12" from "12", "pp. 3–5" from "3-5". Anything else, such as "ch. 3", stays as it is. */
+export function placeIn(page: string, language: Language): string {
+  const words = WORDS[language];
+  const given = page.trim().replace(/^(?:pp?|S|Seiten?|pages?)\.?[\s\u00a0]*(?=\d)/i, '');
+  if (!/^\d/.test(given)) return given;
+  const pages = given.replace(/\s*[-–—]+\s*/g, '–');
+  return `${/[–,]/.test(pages) ? words.pages : words.page}\u00a0${pages}`;
+}
+
 /** What to sort an alphabetical list by. */
 export const sortKey = kept((entry): string => {
   const names = people(entry).names.map(({ family, given }) => `${family} ${given}`).join(' ');

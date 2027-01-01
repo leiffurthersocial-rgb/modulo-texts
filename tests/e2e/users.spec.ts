@@ -102,3 +102,48 @@ test('a formula can be typed as in Word', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.locator('.math-inline annotation')).toHaveText('x^{10}');
 });
+
+test('a citation gets a page and its author, and can be exchanged', async ({ page }) => {
+  await newPaper(page);
+  await shortcut(page, 'Mod+k');
+  await page.keyboard.type('sources and');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('BibTeX', { exact: true }).fill('@book{newton, author={Newton, Isaac}, title={Opticks}, year={1704}}\n@book{hooke, author={Hooke, Robert}, title={Micrographia}, year={1665}}');
+  await page.getByRole('button', { name: /Opticks/ }).click();
+  const cite = text(page).locator('[data-cite]');
+  await expect(cite).toHaveAttribute('data-text', '[1]');
+  await cite.click();
+  const bar = page.getByRole('toolbar', { name: 'Citation' });
+  await bar.getByLabel('Page').fill('12-14');
+  await expect(cite).toHaveAttribute('data-text', '[1, pp.\u00a012–14]');
+  await bar.getByRole('button', { name: 'Name in the sentence' }).click();
+  await expect(cite).toHaveAttribute('data-text', 'Newton\u00a0[1, pp.\u00a012–14]');
+  await bar.getByLabel('Page').press('Enter');
+  await page.keyboard.type(' wrote');
+  await expect(text(page)).toContainText('wrote');
+  await cite.click();
+  await bar.getByRole('button', { name: 'Cite another' }).click();
+  await page.locator('.suggest .option', { hasText: 'Hooke' }).click();
+  await expect(cite).toHaveCount(1);
+  await expect(cite).toHaveAttribute('data-cite', 'hooke');
+});
+
+test('a reference to something deleted can be repaired where it stands', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('# One');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('# Two');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('See @one');
+  await page.keyboard.press('Enter');
+  const reference = text(page).locator('[data-ref]');
+  await expect(reference).toHaveAttribute('data-text', /Section/);
+  await text(page).locator('h1', { hasText: 'One' }).click({ clickCount: 3 });
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await expect(reference).toHaveAttribute('data-text', 'missing reference');
+  await reference.click();
+  await page.getByRole('button', { name: 'Refer to another' }).click();
+  await page.locator('.suggest .option', { hasText: 'Two' }).click();
+  await expect(reference).toHaveAttribute('data-text', 'Section\u00a01');
+});

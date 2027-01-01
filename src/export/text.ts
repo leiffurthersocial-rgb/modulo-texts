@@ -92,6 +92,26 @@ interface Place {
   inLink: boolean;
 }
 
+/** Several in one pair of brackets, as long as nothing has to be said about one of them. */
+function citations(nodes: readonly Node[], next: string): string {
+  const isPlain = (node: Node) => !node.attrs.page && !node.attrs.named && KEY.test(String(node.attrs.key));
+  const out: string[] = [];
+  for (let i = 0; i < nodes.length; ) {
+    let end = i + 1;
+    const { key, page, named } = nodes[i]!.attrs as { key: string; page: string; named: boolean };
+    if (isPlain(nodes[i]!)) {
+      while (end < nodes.length && isPlain(nodes[end]!)) end++;
+      out.push(`[${nodes.slice(i, end).map((node) => `@${node.attrs.key}`).join('; ')}]`);
+    } else {
+      const place = page.replace(/[[\]{}\\]/g, '');
+      const isSimple = !named && KEY.test(key) && place === page && /^[^@;\n]{1,40}$/.test(page) && page === page.trim();
+      out.push(isSimple ? `[@${key}, ${page}]` : `\\cite${named ? 't' : ''}${place ? `[${place}]` : ''}{${key}}`);
+    }
+    i = end;
+  }
+  return out.join(APART) + (/^[[({]/.test(next) ? APART : '');
+}
+
 class Writer {
   private inTable = false;
   constructor(private readonly pictures: ReadonlyMap<string, string>, private readonly targets: ReadonlySet<string>) {}
@@ -131,8 +151,7 @@ class Writer {
         piece = this.wrap(mark, nodes.slice(i, end), depth, { ...place, before, after: nextOf() });
       } else if (node.type.name === 'citation') {
         while (nodes[end]?.type.name === 'citation' && !marksOf(nodes[end])[depth]) end++;
-        const keys = nodes.slice(i, end).map((each) => String(each.attrs.key));
-        piece = keys.every((key) => KEY.test(key)) ? `[${keys.map((key) => `@${key}`).join('; ')}]` : `\\cite{${keys.join(',')}}`;
+        piece = citations(nodes.slice(i, end), nextOf());
       } else if (node.isText) {
         piece = node.marks.some(({ type }) => type.name === 'code') ? code(node.text!) : escape(node.text!);
         if (this.inTable && !piece.startsWith('`')) piece = piece.replace(/\n/g, ' ');

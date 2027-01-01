@@ -237,9 +237,15 @@ const nodes: Record<string, NodeSpec> = {
     group: 'inline',
     inline: true,
     atom: true,
-    attrs: { key: text() },
-    parseDOM: [{ tag: 'span[data-cite]', getAttrs: (dom) => ({ key: dom.getAttribute('data-cite') ?? '' }) }],
-    toDOM: ({ attrs }) => ['span', { 'data-cite': attrs.key }, `[${attrs.key}]`],
+    attrs: {
+      key: text(),
+      /** The page or other place in the source, such as "12" or "ch. 3". */
+      page: text(),
+      /** "Newton [3]" in place of "[3]", for sentences that name the author. */
+      named: flag(false),
+    },
+    parseDOM: [{ tag: 'span[data-cite]', getAttrs: (dom) => ({ key: dom.getAttribute('data-cite') ?? '', page: dom.getAttribute('data-page') ?? '', named: dom.hasAttribute('data-named') }) }],
+    toDOM: ({ attrs }) => ['span', { 'data-cite': attrs.key, 'data-page': attrs.page || null, 'data-named': attrs.named ? '' : null }, `[${attrs.key}]`],
   },
   footnote: {
     group: 'inline',

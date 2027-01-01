@@ -222,7 +222,7 @@ describe('nothing is lost, however it is written', () => {
     const { document, notes: found } = readText(source);
     document.body.descendants((node) => void (node.type.name === 'citation' && keys.push(String(node.attrs.key))));
     expect(keys).toEqual(['müller2020', 'DBLP:conf/nips/V17', '2020x', 'a']);
-    expect(document.body.firstChild!.textContent).toContain(', p. 3');
+    expect(document.body.firstChild!.child(document.body.firstChild!.childCount - 2).attrs.page).toBe('p. 3');
     expect(found).toEqual([]);
   });
   test('sources in an ordinary code block, missing sources and \\cite', () => {

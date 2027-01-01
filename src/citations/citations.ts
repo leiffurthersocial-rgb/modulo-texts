@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model';
 import type { Language } from '../numbering/terms';
 import type { ModuloDocument } from '../schema/document';
 import { parseBibtex, type Bibliography, type Entry } from './bibtex';
-import { formatEntry, shortNames, sortKey, yearOf, type CitationStyle, type Segment } from './format';
+import { formatEntry, placeIn, shortNames, sortKey, yearOf, type CitationStyle, type Segment } from './format';
 
 export interface Source {
   key: string;
@@ -43,11 +43,13 @@ function unchanged(sources: Source[]): Source[] {
 
 /** Works out every citation and the bibliography. Like all numbers, they are never stored in the document. */
 export function computeCitations(body: Node, entries: ReadonlyMap<string, Entry>, style: CitationStyle, language: Language): Citations {
-  const found: { node: Node; pos: number; key: string; first: boolean; last: boolean }[] = [];
+  const found: { node: Node; pos: number; key: string; place: string; named: boolean; first: boolean; last: boolean }[] = [];
   body.descendants((node, pos, parent, index) => {
     if (node.type.name !== 'citation') return;
-    const isCitation = (i: number) => parent?.maybeChild(i)?.type === node.type;
-    found.push({ node, pos, key: String(node.attrs.key), first: !isCitation(index - 1), last: !isCitation(index + 1) });
+    const named = node.attrs.named === true;
+    // One that names its author has brackets of its own.
+    const joins = (i: number) => !named && parent?.maybeChild(i)?.type === node.type && parent.child(i).attrs.named !== true;
+    found.push({ node, pos, key: String(node.attrs.key), place: placeIn(String(node.attrs.page), language), named, first: !joins(index - 1), last: !joins(index + 1) });
   });
 
   const cited = [...new Set(found.map(({ key }) => key))].flatMap((key) => entries.get(key) ?? []);
@@ -75,8 +77,15 @@ export function computeCitations(body: Node, entries: ReadonlyMap<string, Entry>
   const byNode = new Map<Node, string>();
   // Citations directly next to each other share their brackets: "[1, 2]".
   const markOf = (key: string) => marks.get(key) ?? `${key}?`;
-  for (const { node, pos, key, first, last } of found) {
-    const text = `${first ? open : ''}${markOf(key)}${last ? close : between}`;
+  const named = (key: string, place: string) => {
+    const entry = entries.get(key);
+    if (!entry) return open + markOf(key) + close;
+    const inside = style === 'numeric' ? markOf(key) : (yearOf(entry) ?? '–') + suffix(entry);
+    return `${shortNames(entry, language)}\u00a0${open}${inside}${place && `, ${place}`}${close}`;
+  };
+  for (const { node, pos, key, place, named: isNamed, first, last } of found) {
+    // "[1, p. 5, 2]" could be read as two pages.
+    const text = isNamed ? named(key, place) : `${first ? open : ''}${markOf(key)}${place && `, ${place}`}${last ? close : place ? '; ' : between}`;
     texts.set(pos, text);
     byNode.set(node, text);
   }

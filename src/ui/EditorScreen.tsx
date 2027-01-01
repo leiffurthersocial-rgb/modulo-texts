@@ -24,6 +24,7 @@ import { layoutFor } from '../template/layout';
 import { ACTIONS, isShortcut, keysOf, type Host, type Panel } from './actions';
 import { Bar, StyleItems, runAction } from './Bar';
 import { MathPanel } from './MathPanel';
+import { ObjectBar } from './ObjectBar';
 import { DescribeDialog, ExportDialog, LinkDialog, Palette, Shortcuts, Versions } from './panels/Panels';
 import { Menu } from './parts';
 import { pageStyle } from './pageStyle';
@@ -157,6 +158,10 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
     },
     pickImage: () => {
       filling.current = false;
+      picker.current?.click();
+    },
+    replaceImage: () => {
+      filling.current = true;
       picker.current?.click();
     },
     saveFile: () => void saveFile(),
@@ -298,6 +303,7 @@ function OnPage({ editor, frame, host, session }: { editor: ModuloEditor; frame:
     <>
       {!mathOpen && <MarginMark editor={editor} frame={frame} host={host} />}
       {!mathOpen && <SelectionBar editor={editor} frame={frame} host={host} />}
+      {!mathOpen && <ObjectBar editor={editor} frame={frame} host={host} bibliography={bibliography} />}
       {!mathOpen && <LeaveCode editor={editor} frame={frame} />}
       <MathPanel editor={editor} state={state} frame={frame} />
       <SuggestMenu editor={editor} state={state} host={host} language={language} bibliography={bibliography} />

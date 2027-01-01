@@ -117,7 +117,7 @@ const KEYS = new RegExp(`@(${KEY})`, 'gu');
 function reference(state: StateInline, silent: boolean): boolean {
   const before = state.src[state.pos - 1] ?? ' ';
   const rest = state.src.slice(state.pos, state.posMax);
-  const push = (content: string, markup: string, meta: { number: boolean; bracketed: boolean }) => {
+  const push = (content: string, markup: string, meta: { number: boolean; bracketed: boolean; page?: string; named?: boolean }) => {
     if (silent) return;
     const token = state.push('reference', '', 0);
     token.content = content;
@@ -127,17 +127,19 @@ function reference(state: StateInline, silent: boolean): boolean {
   let length: number;
   // [@one; @two], [@one, p. 3] and \cite{one,two}
   const group = GROUP.exec(rest);
-  const cite = /^\\cite(?:[pt]|author|year|alp)?\*?((?:\[[^\]]*\])*)\{([^{}]+)\}/.exec(rest);
+  const cite = /^\\cite([pt]|author|year|alp)?\*?((?:\[[^\]]*\])*)\{([^{}]+)\}/.exec(rest);
   const latex = /^\\(eq|auto|c|C)?ref\{([^{}]+)\}/.exec(rest);
   const alone = ALONE.exec(rest);
   const bare = /[\p{L}\p{N}_.]/u.test(before) ? null : BARE.exec(rest);
   if (group || cite) {
-    const keys = cite ? cite[2]!.split(',').map((key) => key.trim()).filter(Boolean) : [...group![0].matchAll(KEYS)].map((match) => match[1]!);
+    const keys = cite ? cite[3]!.split(',').map((key) => key.trim()).filter(Boolean) : [...group![0].matchAll(KEYS)].map((match) => match[1]!);
     if (!keys.length) return false;
     const all = (group ?? cite)![0];
-    keys.forEach((key, i) => push(key, keys.length === 1 && !group?.[1] ? all : `${i ? '' : '['}@${key}${i < keys.length - 1 ? '; ' : group?.[1] ? '' : ']'}`, { number: false, bracketed: true }));
-    const place = group?.[1] ?? cite?.[1]?.replace(/^\[([^\]]*)\].*$/, ', $1');
-    if (place && !silent) state.push('reference_place', '', 0).content = place;
+    // With two places, as in \cite[see][12]{key}, the second one is the page.
+    const places = [...(cite?.[2] ?? '').matchAll(/\[([^\]]*)\]/g)].map((match) => match[1]!);
+    const page = (group?.[1]?.replace(/^,\s+/, '') ?? places.at(-1) ?? '').replaceAll('~', '\u00a0').trim();
+    const named = cite?.[1] === 't';
+    keys.forEach((key, i) => push(key, keys.length === 1 ? all : `${i ? '' : '['}@${key}${i < keys.length - 1 ? '; ' : `${page && `, ${page}`}]`}`, { number: false, bracketed: true, page: i === keys.length - 1 ? page : '', named }));
     length = all.length;
   } else if (latex) {
     push(latex[2]!, latex[0], { bracketed: false, number: !/^(auto|c|C)$/.test(latex[1] ?? '') });
@@ -516,14 +518,14 @@ class Reader {
           const { bracketed } = token.meta as { bracketed: boolean };
           if (!this.known.has(token.content) && (this.sources.has(token.content) || (bracketed && !KINDS.test(token.content)))) {
             this.cited.add(token.content);
-            atom(schema.node('citation', { key: token.content }));
+            const { page = '', named = false } = token.meta as { page?: string; named?: boolean };
+            atom(schema.node('citation', { key: token.content, page, named: named || !bracketed }));
           } else if (!this.known.has(token.content) && !KINDS.test(token.content)) {
             text(token.markup);
           }
           else atom(schema.node('cross_ref', { target: token.content, form: (token.meta as { number: boolean }).number || KIND_WORDS.test(before.slice(-20)) ? 'number' : 'full' }));
           break;
         }
-        case 'reference_place': text(`${token.content}${out.at(-1)?.isText ? ']' : ''}`); break;
         case 'footnote_ref': {
           const entry = this.env.footnotes?.list?.[(token.meta as { id: number }).id];
           const written = entry?.label === undefined ? undefined : this.notesByLabel.get(entry.label);

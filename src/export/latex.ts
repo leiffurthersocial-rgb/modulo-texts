@@ -1,4 +1,5 @@
-import { citationsOf } from '../citations/citations';
+import { citationsOf, sourcesOf } from '../citations/citations';
+import { placeIn, shortNames } from '../citations/format';
 import type { Segment } from '../citations/format';
 import type { Mark, Node } from 'prosemirror-model';
 import { renderMath } from '../math/render';
@@ -98,6 +99,22 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
     return `\\texttt{${escape(latex.replace(/\s+/g, ' '))}}`;
   };
 
+  const { entries } = sourcesOf(document.bibliography);
+  /** Neighbours share their brackets, as on the page. One with a page number needs its own. */
+  function cite(nodes: readonly Node[]): string {
+    let out = '';
+    for (let i = 0; i < nodes.length; ) {
+      const { key, page, named } = nodes[i]!.attrs as { key: string; page: string; named: boolean };
+      const isPlain = (node: Node | undefined) => node && !node.attrs.page && !node.attrs.named;
+      let end = i + 1;
+      if (isPlain(nodes[i])) while (isPlain(nodes[end])) end++;
+      const place = placeIn(page, settings.language);
+      out += `${named ? `${escape(shortNames(entries.get(key)!, settings.language))}~` : ''}\\cite${place ? `[{${escape(place)}}]` : ''}{${nodes.slice(i, end).map((node) => citeKey(String(node.attrs.key))).join(',')}}`;
+      i = end;
+    }
+    return out;
+  }
+
   function inlineNode(node: Node): string {
     switch (node.type.name) {
       case 'text':
@@ -113,7 +130,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
       }
       case 'citation':
         // \cite only works with a list of sources.
-        return isCited(node) ? `\\cite{${citeKey(String(node.attrs.key))}}` : escape(citations.byNode.get(node)!);
+        return isCited(node) ? cite([node]) : escape(citations.byNode.get(node)!);
       case 'cross_ref': {
         const label = labels.get(String(node.attrs.target));
         if (!label || (!label.number && !label.text)) return '\\textbf{??}';
@@ -133,9 +150,8 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
       const mark = nodes[i]!.marks[depth];
       let end = i + 1;
       if (!mark && isCited(nodes[i]!)) {
-        // Neighbours share their brackets, as on the page.
         while (end < nodes.length && !nodes[end]!.marks.length && isCited(nodes[end]!)) end++;
-        out += `\\cite{${nodes.slice(i, end).map((node) => citeKey(String(node.attrs.key))).join(',')}}`;
+        out += cite(nodes.slice(i, end));
       } else if (!mark) out += inlineNode(nodes[i]!);
       else {
         while (end < nodes.length && nodes[end]!.marks[depth]?.eq(mark)) end++;

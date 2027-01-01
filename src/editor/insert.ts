@@ -59,8 +59,12 @@ export const insertFigure = (attrs: { asset: string; width: number }): Command =
 /** Puts a picture into the selected figure, in place of the one that is missing. */
 export const fillFigure = (attrs: { asset: string; width: number }): Command => (state, dispatch) => {
   const { selection } = state;
-  if (!(selection instanceof NodeSelection) || selection.node.type !== nodes.figure) return false;
-  dispatch?.(state.tr.setNodeAttribute(selection.from, 'asset', attrs.asset));
+  const found = currentFigure(state);
+  if (!found || found.node.type !== nodes.figure) return false;
+  const tr = state.tr.setNodeAttribute(found.pos, 'asset', attrs.asset);
+  // The description was of the old picture.
+  if (found.node.attrs.asset) tr.setNodeAttribute(found.pos, 'alt', '');
+  dispatch?.(tr.setSelection(Selection.fromJSON(tr.doc, selection.toJSON())));
   return true;
 };
 

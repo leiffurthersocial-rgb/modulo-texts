@@ -15,6 +15,8 @@ export interface Host {
   open: (panel: Panel) => void;
   togglePreview: () => void;
   pickImage: () => void;
+  /** Another picture for the selected figure. */
+  replaceImage: () => void;
   saveFile: () => void;
   saveSource: (format: 'latex' | 'markdown') => void;
   /** Moves the keyboard to the toolbar, or back to the text. */
@@ -95,6 +97,7 @@ export const ACTIONS: Action[] = [
   ...([['small', 'Small figure', 40], ['medium', 'Medium figure', 70], ['full', 'Full width figure', 100]] as const).map(([id, name, width]): Action => ({
     id: `figure-${id}`, name, group: 'Figure', words: 'size picture image', command: setFigureWidth(width), isActive: (s) => currentFigure(s)?.node.attrs.width === width,
   })),
+  { id: 'figure-replace', name: 'Replace the picture', group: 'Figure', words: 'change exchange swap image', host: (host) => host.replaceImage() },
   { id: 'figure-describe', name: 'Describe for screen readers', group: 'Figure', words: 'alt alternative text accessibility', host: (host) => host.open('describe') },
   { id: 'figure-delete', name: 'Delete figure', group: 'Figure', words: 'remove picture image', command: removeFigure },
   { id: 'equation-number', name: 'Number this equation', group: 'Equation', words: 'numbered', command: toggleNumbered, isActive: (s) => s.selection instanceof NodeSelection && s.selection.node.attrs.numbered === true },

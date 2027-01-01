@@ -133,10 +133,13 @@ export function latexToText(source: string): string {
     return rows.length ? `\n\n${keep([written[0], `|${'---|'.repeat(width)}`, ...written.slice(1)].join('\n'))}\n\n` : '';
   });
 
+  // Only worth telling apart where other headings have a number.
+  if (/\\(?:chapter|section)\s*[[{]/.test(text)) text = text.replace(/\\((?:sub)*section|chapter)\*\s*\{/g, '\\$1{\uE003');
   const levels: [string, string][] = [['chapter|section', '#'], ['subsection', '##'], ['subsubsection|paragraph|subparagraph', '###']];
   for (const [name, sign] of levels) text = each(text, name, (inside) => `\n\n${sign} ${line(words(inside))}\n\n`);
   // A name belongs to the heading it follows, and otherwise to nothing.
-  text = text.replace(/^(#+ .*)\n\s*\\label\{([^{}]+)\}/gm, (_all, heading: string, name: string) => `${heading}${keep(labelled(name))}\n\n`).replace(/\\label\{[^{}]*\}/g, '');
+  text = text.replace(/^(#+ .*)\n\s*\\label\{([^{}]+)\}/gm, (_all, heading: string, name: string) => `${heading}${keep(labelled(name))}\n\n`).replace(/\\label\{[^{}]*\}/g, '')
+    .replace(/^(#+ .*)\uE003(.*[^\uE001\n])$/gm, (_all, before: string, after: string) => `${before}${after}${keep(' {.unnumbered}')}`).replaceAll('\uE003', '');
 
   text = words(text);
   text = text.replace(ENVIRONMENT('quote|quotation'), (_all, _name, inside: string) => `\n\n${inside.trim().split('\n').map((each) => `> ${each.trim()}`).join('\n')}\n\n`);

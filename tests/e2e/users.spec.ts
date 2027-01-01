@@ -147,3 +147,48 @@ test('a reference to something deleted can be repaired where it stands', async (
   await page.locator('.suggest .option', { hasText: 'Two' }).click();
   await expect(reference).toHaveAttribute('data-text', 'Section\u00a01');
 });
+
+test('a source is typed in by hand, starting from a name that isn’t known', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('As shown by @orr');
+  await page.locator('.suggest .option', { hasText: 'Add “orr” as a source' }).click();
+  await page.getByLabel('Authors').fill('Jane Orr');
+  await page.getByLabel('Title').fill('Slow heat');
+  await page.getByRole('textbox', { name: 'Year' }).fill('2021');
+  await page.getByRole('button', { name: 'Add this source' }).click();
+  await page.locator('.source-list button', { hasText: 'Slow heat' }).click();
+  await expect(text(page).locator('[data-cite="orr2021"]')).toHaveAttribute('data-text', '[1]');
+});
+
+test('a document is duplicated, and opens where the cursor was', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('First line.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Second line.');
+  await expect(page.locator('.save-state')).toHaveText('Saved');
+  await page.reload();
+  await expect(text(page)).toContainText('Second line.');
+  await page.keyboard.type(' And on.');
+  await expect(text(page)).toContainText('Second line. And on.');
+  await expect(page.locator('.save-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'All documents' }).click();
+  await page.getByRole('button', { name: 'Duplicate On pendulums' }).click();
+  await expect(page.getByText('This is a copy.')).toBeVisible();
+  await expect(text(page)).toContainText('Second line. And on.');
+  await page.getByRole('button', { name: 'All documents' }).click();
+  await expect(page.locator('.document-title')).toHaveText(['On pendulums', 'On pendulums']);
+});
+
+test('one heading goes without a number', async ({ page }) => {
+  await newPaper(page);
+  for (const name of ['One', 'Thanks', 'Two']) {
+    await page.keyboard.type(`# ${name}`);
+    await page.keyboard.press('Enter');
+  }
+  await text(page).locator('h1', { hasText: 'Thanks' }).click();
+  await shortcut(page, 'Mod+k');
+  await page.keyboard.type('without a number');
+  await page.keyboard.press('Enter');
+  await expect(text(page).locator('h1', { hasText: 'Two' })).toHaveAttribute('data-number', /2/);
+  await expect(text(page).locator('h1', { hasText: 'Thanks' })).not.toHaveAttribute('data-number', /./);
+});

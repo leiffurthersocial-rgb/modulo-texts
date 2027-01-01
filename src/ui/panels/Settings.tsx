@@ -9,7 +9,7 @@ import { Tutorials } from './Tutorials';
 const named = <K extends string>(record: Record<K, { name: string } | string>) =>
   (Object.entries(record) as [K, { name: string } | string][]).map(([key, value]): [K, string] => [key, typeof value === 'string' ? value : value.name]);
 
-const SPACINGS = [[1.2, 'Tight'], [1.35, 'Normal'], [1.5, 'Loose'], [2, 'Double']] as const;
+const SPACINGS = [[1.2, '1.2'], [1.35, '1.35'], [1.5, '1.5'], [2, '2']] as const;
 const ZOOMS = [0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2];
 
 type Tab = 'look' | 'page' | 'writing' | 'tutorials';

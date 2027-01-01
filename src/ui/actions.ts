@@ -3,7 +3,7 @@ import { NodeSelection, type Command, type EditorState } from 'prosemirror-state
 import { isInTable, mergeCells, setCellAttr, splitCell } from 'prosemirror-tables';
 import { redo, undo } from 'prosemirror-history';
 import { STYLES, activeList, activeStyle, isIndented, setStyle, toggleIndent, toggleList, type Style } from '../editor/commands';
-import { addLine, currentFigure, headerRow, insertBlock, insertFootnote, insertTable, linkRange, onOwnLine, removeColumn, removeFigure, removeRow, setFigureWidth, toggleNumbered } from '../editor/insert';
+import { toggleHeadingNumber, addLine, currentFigure, headerRow, insertBlock, insertFootnote, insertTable, linkRange, onOwnLine, removeColumn, removeFigure, removeRow, setFigureWidth, toggleNumbered } from '../editor/insert';
 import { clearFormatting } from '../editor/keymap';
 import { insertMath } from '../editor/mathField';
 import { schema } from '../schema/schema';
@@ -12,7 +12,7 @@ export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' |
 
 /** Things an action can ask the screen around the editor to do. */
 export interface Host {
-  open: (panel: Panel) => void;
+  open: (panel: Panel, about?: string) => void;
   togglePreview: () => void;
   pickImage: () => void;
   /** Another picture for the selected figure. */
@@ -80,6 +80,7 @@ export const ACTIONS: Action[] = [
   mark('code', 'Code in the text', 'Mod-Shift-c', 'monospace', 'inline-code'),
   { id: 'link', name: 'Link', group: 'Format', keys: 'Mod-Shift-k', words: 'web address url', host: (host) => host.open('link'), isActive: (s) => s.selection.empty && linkRange(s) !== null },
   { id: 'indent', name: 'Indent the first line', group: 'Format', keys: 'Tab', words: 'paragraph tab further in', command: toggleIndent, isActive: isIndented },
+  { id: 'heading-number', name: 'Heading without a number', group: 'Format', words: 'section numbering acknowledgements unnumbered', command: toggleHeadingNumber, isActive: (s) => s.selection.$from.parent.attrs.numbered === false },
   { id: 'clear', name: 'Clear formatting', group: 'Format', keys: 'Mod-\\', words: 'remove plain', command: clearFormatting },
 
   { id: 'row-above', name: 'Add row above', group: 'Table', words: 'insert', command: addLine('row', 'before') },

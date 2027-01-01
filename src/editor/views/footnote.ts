@@ -37,7 +37,7 @@ const formulaToSource: Command = (state, dispatch) => {
 };
 
 const placeholder = new Plugin({
-  props: { attributes: (state): Record<string, string> => (state.doc.childCount ? {} : { 'data-placeholder': 'Write the note, with formulas as $x^2$' }) },
+  props: { attributes: (state): Record<string, string> => (state.doc.childCount ? {} : { 'data-placeholder': 'Write the note' }) },
 });
 
 /**

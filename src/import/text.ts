@@ -25,19 +25,21 @@ export interface ImportedText {
 interface Attributes {
   id: string | null;
   width: number | null;
+  /** As in Pandoc: {.unnumbered} or {-}. */
+  unnumbered?: boolean;
 }
 
 /** What can stand in names and keys: letters of any language, digits and a few signs. */
 const NAME = '[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_:.-]*[\\p{L}\\p{N}_])?';
 const KEY = '[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_:.+/-]*[\\p{L}\\p{N}_])?';
-const IS_ATTRIBUTE = new RegExp(`^(?:#${NAME}|\\.[A-Za-z][\\w-]*|[A-Za-z][\\w-]*=(?:"[^"]*"|[^\\s"=,]+))$`, 'u');
+const IS_ATTRIBUTE = new RegExp(`^(?:-|#${NAME}|\\.[A-Za-z][\\w-]*|[A-Za-z][\\w-]*=(?:"[^"]*"|[^\\s"=,]+))$`, 'u');
 
 /** Reads what stands between braces. Null if it is something else, such as a set. */
 function attributes(source: string): Attributes | null {
   const parts = source.match(/[\w-]+="[^"]*"|\S+/g) ?? [];
-  if (!parts.every((part) => IS_ATTRIBUTE.test(part)) || !parts.some((part) => /^[#.]|^width=/.test(part))) return null;
+  if (!parts.every((part) => IS_ATTRIBUTE.test(part)) || !parts.some((part) => /^[#.]|^width=|^-$/.test(part))) return null;
   const width = /(?:^|\s)width="?(\d+(?:\.\d+)?)/.exec(source);
-  return { id: parts.find((part) => part.startsWith('#'))?.slice(1) ?? null, width: width ? Number(width[1]) : null };
+  return { id: parts.find((part) => part.startsWith('#'))?.slice(1) ?? null, width: width ? Number(width[1]) : null, ...(parts.some((part) => part === '-' || part === '.unnumbered') && { unnumbered: true }) };
 }
 /** Takes {#name width=70%} or \label{name} off the end of a line. */
 function withoutAttributes(line: string): { text: string; found: Attributes } {
@@ -396,7 +398,7 @@ class Reader {
       case 'heading_open': {
         const content = this.inline(inside[0]?.children ?? []);
         if (room !== 'page') return [schema.node('paragraph', null, content.map((node) => node.mark(schema.mark('bold').addToSet(node.marks))))];
-        return [schema.node('heading', { level: Math.min(3, Number(token.tag.slice(1))), id: this.id(meta?.id) }, content)];
+        return [schema.node('heading', { level: Math.min(3, Number(token.tag.slice(1))), id: this.id(meta?.id), numbered: !meta?.unnumbered }, content)];
       }
       case 'paragraph_open': return this.paragraph(inside[0]!, room);
       case 'math_block': {
@@ -460,7 +462,7 @@ class Reader {
     const asset = isPicture ? `picture-${this.pictures.size + 1}` : '';
     if (isPicture) this.pictures.set(asset, safeDecode(source));
     else this.note(`A picture is still to be added: ${caption.map((node) => node.text ?? '').join('').trim() || 'without a caption'}`);
-    return schema.node('figure', { id: this.id(meta?.id), asset, alt: String(token.attrGet('title') ?? ''), width: Math.min(100, Math.max(5, meta?.width ?? 70)) }, [schema.node('caption', null, caption)]);
+    return schema.node('figure', { id: this.id(meta?.id), asset, alt: String(token.attrGet('title') ?? ''), width: Math.min(100, Math.max(5, meta?.width ?? 70)) }, [schema.node('caption', null, withoutLabel(caption))]);
   }
 
   private table(tokens: Token[]): Node {
@@ -606,11 +608,23 @@ function closing(tokens: readonly Token[], start: number): number {
   return tokens.length - 1;
 }
 
-const tableFigure = (id: string | null, caption: Node[], table: Node) => schema.node('table_figure', { id }, [schema.node('caption', null, caption), table]);
+/** "Figure 1: " typed in front of a caption would stand beside the number that the document gives. */
+const LABEL = /^\s*(?:Figure|Fig\.|Abbildung|Abb\.|Table|Tableau|Tab\.|Tabelle)\s*\d+(?:\.\d+)*\s*[:.)–—-]\s*(?=\S)/i;
+function withoutLabel(caption: Node[]): Node[] {
+  const end = caption.findIndex((node) => !node.isText);
+  let length = LABEL.exec(caption.slice(0, end < 0 ? undefined : end).map((node) => node.text).join(''))?.[0].length ?? 0;
+  return caption.flatMap((node) => {
+    const cut = Math.min(length, node.isText ? node.text!.length : 0);
+    length -= cut;
+    return cut === 0 ? [node] : cut < node.text!.length ? [node.cut(cut)] : [];
+  });
+}
+
+const tableFigure = (id: string | null, caption: Node[], table: Node) => schema.node('table_figure', { id }, [schema.node('caption', null, withoutLabel(caption)), table]);
 
 const withCaption = (figure: Node, caption: Node[]) => {
   const words = figure.firstChild!.textContent;
-  return figure.type.create({ ...figure.attrs, alt: figure.attrs.alt || (sameWords(caption, figure.firstChild!.children) ? '' : words) }, schema.node('caption', null, caption));
+  return figure.type.create({ ...figure.attrs, alt: figure.attrs.alt || (sameWords(caption, figure.firstChild!.children) ? '' : words) }, schema.node('caption', null, withoutLabel(caption)));
 };
 const isMarked = (source: string) => /^[*_]/.test(source.trim());
 const sameWords = (a: readonly Node[], b: readonly Node[]) => {
@@ -788,7 +802,12 @@ export function readText(source: string, { isPart = false } = {}): ImportedText 
   if (!isPart && !header.get('title') && isHeading(blocks[0], 1) && !blocks[0]!.attrs.id && !blocks.slice(1).some((node) => isHeading(node, 1))) {
     front.push(schema.node('title', null, blocks[0]!.content));
     blocks = blocks.slice(1).map((node) => (node.type.name === 'heading' ? schema.node('heading', { ...node.attrs, level: Math.max(1, Number(node.attrs.level) - 1) }, node.content) : node));
-  } else if (header.get('title')) front.push(schema.node('title', null, reader.line(header.get('title')!)));
+  } else if (header.get('title')) {
+    const title = schema.node('title', null, reader.line(header.get('title')!));
+    front.push(title);
+    // The title once more, as the first heading.
+    if (isHeading(blocks[0], 1) && !blocks[0]!.attrs.id && sameWords(blocks[0]!.children, title.children)) blocks = blocks.slice(1);
+  }
   for (const [name, ...others] of [['subtitle'], ['authors', 'author'], ['affiliation', 'affiliations', 'institution']] as const) {
     const value = [name, ...others].map((key) => header.get(key)).find(Boolean);
     if (value) front.push(schema.node(name, null, reader.line(value)));

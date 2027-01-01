@@ -159,6 +159,14 @@ export function currentFigure(state: EditorState): { node: Node; pos: number } |
   return null;
 }
 
+/** Leaves one heading out of the numbering, or takes it back in. */
+export const toggleHeadingNumber: Command = (state, dispatch) => {
+  const { $from } = state.selection;
+  if ($from.parent.type !== nodes.heading) return false;
+  dispatch?.(state.tr.setNodeAttribute($from.before(), 'numbered', !$from.parent.attrs.numbered));
+  return true;
+};
+
 export const removeFigure: Command = (state, dispatch) => {
   const found = currentFigure(state);
   if (!found) return false;

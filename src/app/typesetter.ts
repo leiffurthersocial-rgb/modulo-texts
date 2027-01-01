@@ -36,7 +36,7 @@ export function pdfNotes(warnings: ExportWarning[], { broken, badImages, missing
   const unnumbered = count('reference-without-number');
   if (unnumbered) notes.push(plural(unnumbered, 'One cross-reference points to something without a number. It prints as “??”.', '# cross-references point to things without a number. They print as “??”.'));
   if (badImages) notes.push(plural(badImages, 'One image is damaged. A frame is printed instead.', '# images are damaged. Frames are printed instead.'));
-  if (small.equation) notes.push(plural(small.equation, 'One equation is too large for the page and prints very small. Split it into several lines.', '# equations are too large for the page and print very small. Split them into several lines.'));
+  if (small.equation) notes.push(plural(small.equation, 'One equation is too wide for the page and prints smaller. Split it into several lines.', '# equations are too wide for the page and print smaller. Split them into several lines.'));
   if (small.table) notes.push(plural(small.table, 'One table is too wide for the page and prints very small. Use fewer columns.', '# tables are too wide for the page and print very small. Use fewer columns.'));
   for (const latex of [...warnings.filter((w) => w.kind === 'formula').map((w) => w.detail), ...broken.map((b) => b.latex)]) notes.push(`This formula can’t be typeset and prints as its source: ${latex.length > 60 ? `${latex.slice(0, 59)}…` : latex}`);
   if (missing.length) {

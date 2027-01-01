@@ -9,7 +9,9 @@ import { sampleBody } from '../schema/sample';
 import { DEFAULT_SETTINGS, FORMATS, type DocumentSettings } from '../schema/settings';
 import type { Node } from 'prosemirror-model';
 import { readText } from '../import/text';
+import { computeNumbering } from '../numbering/numbering';
 import { toLatex } from './latex';
+import { toText } from './text';
 import { toMarkdown } from './markdown';
 
 const PIXEL = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
@@ -110,6 +112,26 @@ test('citations and sources as source text', () => {
   const latex = (style: DocumentSettings['citationStyle']) => toLatex(given(style), new Map()).source.split('\\begin{document}')[1];
   expect(latex('numeric')).toMatchSnapshot();
   expect(latex('author-year')).toMatchSnapshot();
+});
+
+test('a heading without a number doesn’t count, and is still in the contents', () => {
+  const body = doc(h(1, 'a', 'One'), n('heading', { level: 1, id: 'b', numbered: false }, 'Thanks'), h(1, 'c', 'Two'));
+  expect(computeNumbering(body, { numberHeadings: true }).ordered.map(({ number }) => number)).toEqual(['1', '', '2']);
+  const { source } = toLatex({ body, settings: DEFAULT_SETTINGS, bibliography: '' }, new Map());
+  expect(source).toContain('\\section*{Thanks}\\addcontentsline{toc}{section}{Thanks}\\label{sec:thanks}');
+  expect(toText({ body, settings: DEFAULT_SETTINGS, bibliography: '' })).toContain('# Thanks {.unnumbered}');
+});
+
+test('LaTeX that a co-author can work with', () => {
+  const body = doc(n('affiliation', null, 'One', n('hard_break', null), 'Two'), h(1, 'k3j4', 'Größe und Form'), p('As in ', ref('e9'), ':'), equation('e9', 'x'), p('where x is a number, see ', ref('k3j4'), '.'), equation('e8', 'y'), p('A new one.'), table('t7', 'C', [['a', 'b', 'c', 'd'], ['1', '2', '3', '4']]));
+  const { source, files } = toLatex({ body, settings: { ...DEFAULT_SETTINGS, columns: 2 }, bibliography: BIB }, new Map());
+  expect(source).toContain('\\label{sec:grosse-und-form}');
+  expect(source).toMatch(/\\eqref\{eq:1\}:\n\\begin\{equation\}\\label\{eq:1\}\nx\n\\end\{equation\}\nwhere x/);
+  expect(source).toMatch(/\\end\{equation\}\n\nA new one/);
+  expect(source).toContain('\\begin{table*}');
+  expect(source).toContain('\\small One\\\\\n\\small Two');
+  // Nothing is cited.
+  expect([...files.keys()]).toEqual([]);
 });
 
 test('pages and names in citations as LaTeX', () => {

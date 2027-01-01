@@ -71,12 +71,17 @@ const nodes: Record<string, NodeSpec> = {
     content: 'inline*',
     group: 'block',
     defining: true,
-    attrs: { id, level: { default: 1, validate: check((v) => v === 1 || v === 2 || v === 3, 'heading level') } },
+    attrs: {
+      id,
+      level: { default: 1, validate: check((v) => v === 1 || v === 2 || v === 3, 'heading level') },
+      /** False for one such as “Acknowledgements”, which stays without a number when the others have one. */
+      numbered: flag(true),
+    },
     parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
       tag: `h${level}`,
-      getAttrs: (dom) => ({ level: Math.min(level, 3), id: dom.getAttribute('data-id') }),
+      getAttrs: (dom) => ({ level: Math.min(level, 3), id: dom.getAttribute('data-id'), numbered: !dom.hasAttribute('data-unnumbered') }),
     })),
-    toDOM: ({ attrs }) => [`h${attrs.level}`, { 'data-id': attrs.id }, 0],
+    toDOM: ({ attrs }) => [`h${attrs.level}`, { 'data-id': attrs.id, 'data-unnumbered': attrs.numbered ? null : '' }, 0],
   },
 
   quote: {

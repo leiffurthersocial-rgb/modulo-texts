@@ -92,7 +92,7 @@ describe('Return', () => {
 
 describe('styles', () => {
   test('a heading keeps its id when its level changes, and code its language', () => {
-    expect(run(create(doc(h(1, 'intro', 'I'))), setStyle('heading2')).doc.firstChild!.attrs).toEqual({ level: 2, id: 'intro' });
+    expect(run(create(doc(h(1, 'intro', 'I'))), setStyle('heading2')).doc.firstChild!.attrs).toEqual({ level: 2, id: 'intro', numbered: true });
     const s = run(create(doc(n('code_block', { language: 'r' }, 'x'), p('y')), range(1, 5)), setStyle('code'));
     expect(s.doc.firstChild!.attrs.language).toBe('r');
   });

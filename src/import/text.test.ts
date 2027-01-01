@@ -283,3 +283,20 @@ describe('what simulated users ran into', () => {
     expect(lines('Write to @home and [@home].')).toEqual(['paragraph: Write to @home and citation.', 'bibliography']);
   });
 });
+
+describe('what people and programs write twice', () => {
+  const shape = (source: string) => readText(source).document.body.children.map((node) => `${node.type.name}: ${node.type.name === 'figure' || node.type.name === 'table_figure' ? node.firstChild!.textContent : node.textContent}`);
+  test('a number in front of a caption', () => {
+    expect(shape('![Figure 1: The setup](placeholder)')).toEqual(['figure: The setup']);
+    expect(shape('![**Abb. 2.** Aufbau](placeholder)')).toEqual(['figure: Aufbau']);
+    expect(shape('![Figure 8 of the old paper](placeholder)')).toEqual(['figure: Figure 8 of the old paper']);
+  });
+  test('the title, in the header and as a heading', () => {
+    expect(shape('---\ntitle: Heat\n---\n\n# Heat\n\nText')).toEqual(['title: Heat', 'paragraph: Text']);
+  });
+});
+
+test('headings without a number', () => {
+  const { document } = readText('# One\n\n# Thanks {.unnumbered}\n\n# Also {-}\n\n# Two {#sec-two .unnumbered}');
+  expect(document.body.children.map((node) => [node.textContent, node.attrs.numbered, node.attrs.id])).toEqual([['One', true, null], ['Thanks', false, null], ['Also', false, null], ['Two', false, 'sec-two']]);
+});

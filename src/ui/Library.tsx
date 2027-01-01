@@ -14,6 +14,8 @@ export interface OpenOptions {
   isNew?: boolean;
   /** Something to say about the document when it opens. */
   notice?: string | null;
+  /** What its file had that deserves a look. */
+  notes?: string[];
 }
 
 interface Props {
@@ -30,13 +32,6 @@ function when(time: number): string {
   const today = new Date();
   if (date.toDateString() === today.toDateString()) return `today at ${date.toLocaleTimeString(undefined, { timeStyle: 'short' })}`;
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'long', ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) });
-}
-
-/** What a reader noticed, as one message. */
-function toCheck(notes: string[]): string | null {
-  if (!notes.length) return null;
-  const more = notes.length - 4;
-  return `Worth checking in this document. ${notes.slice(0, 4).map((note) => (/[.!?]$/.test(note) ? note : `${note}.`)).join(' ')}${more > 0 ? ` And ${more} more.` : ''}`;
 }
 
 export function Library({ store, notice, onOpen }: Props) {
@@ -78,20 +73,25 @@ export function Library({ store, notice, onOpen }: Props) {
     return (await store.create(saved)).id;
   };
   const openFiles = async (files: File[]) => {
-    let last: { id: string; notice: string | null } | null = null;
+    let last: { id: string; notes: string[] } | null = null;
     for (const file of files) {
       try {
         const opened = await openFile(new Uint8Array(await file.arrayBuffer()), importImage);
         const id = await add(opened);
         if (opened.damaged) setMessage(`${file.name} is damaged. It was added to your documents, but words or pictures in it may be wrong. Use another copy if you have one.`);
-        else last = { id, notice: toCheck(opened.notes) };
+        else last = { id, notes: opened.notes };
       } catch (error) {
         setMessage(`${file.name}: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    if (last && files.length === 1) onOpen(last.id, { notice: last.notice });
+    if (last && files.length === 1) onOpen(last.id, { notes: last.notes });
     else await refresh();
   };
+  const duplicate = (info: DocumentInfo) => attempt(async () => {
+    const original = await store.load(info.id);
+    if (!original) throw new Error('This document is no longer stored.');
+    onOpen((await store.create(original.saved)).id, { notice: 'This is a copy. Change its title, so that you can tell them apart.' });
+  });
   const remove = (info: DocumentInfo) => attempt(async () => {
     await store.remove(info.id);
     setUndo(info);
@@ -175,6 +175,7 @@ export function Library({ store, notice, onOpen }: Props) {
               <span className="document-title">{info.title || 'Untitled'}</span>
               <span className="document-facts">{info.words.toLocaleString('en')} words, changed {when(info.updatedAt)}</span>
             </a>
+            <button type="button" className="quiet" aria-label={`Duplicate ${info.title || 'Untitled'}`} onClick={duplicate(info)}>Duplicate</button>
             <button type="button" className="quiet" aria-label={`Delete ${info.title || 'Untitled'}`} onClick={remove(info)}>Delete</button>
           </li>
         ))}

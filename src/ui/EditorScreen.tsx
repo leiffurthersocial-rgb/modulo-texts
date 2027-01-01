@@ -19,6 +19,7 @@ import { Preview } from '../preview/Preview';
 import { documentTitle, serializeDocument } from '../schema/document';
 import { fileName, writeDocumentFile } from '../storage/files';
 import { preferences, usePreferences } from '../app/preferences';
+import { places } from '../storage/places';
 import type { Store } from '../storage/store';
 import { layoutFor } from '../template/layout';
 import { ACTIONS, isShortcut, keysOf, type Host, type Panel } from './actions';
@@ -47,13 +48,19 @@ interface Props {
   isNew: boolean;
   /** Something to say about the document when it opens. */
   notice: string | null;
+  /** What its file had that deserves a look. */
+  notes: readonly string[];
+  onOpen: (id: string) => void;
   onLeave: () => void;
 }
 
-export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) {
+export function EditorScreen({ store, session, isNew, notice, notes: given, onOpen, onLeave }: Props) {
   const { save, writable, document: current } = useSyncExternalStore(session.subscribe, session.getState);
   const [editor, setEditor] = useState<ModuloEditor | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
+  /** What was typed behind the @ sign when the sources are opened from there. */
+  const [wanted, setWanted] = useState<string | null>(null);
+  const [notes, setNotes] = useState(given);
   const [previewOpen, setPreviewOpen] = useState(false);
   const { zoom, spelling } = usePreferences();
   const [message, setMessage] = useState(session.notice ?? notice);
@@ -102,7 +109,9 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
     created.setEditable(canWrite);
     setEditor(created);
     if (isNew) created.focusStart();
+    else created.goTo(Math.min(places.get(session.id), start.body.content.size));
     return () => {
+      places.set(session.id, created.state.selection.from);
       created.destroy();
       images.dispose();
       typesetter.stop();
@@ -115,7 +124,11 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
   useEffect(() => editor?.setSpelling(spelling), [editor, spelling]);
 
   useEffect(() => {
-    const hidden = () => document.visibilityState === 'hidden' && session.leaving();
+    const hidden = () => {
+      if (document.visibilityState !== 'hidden') return;
+      if (editor) places.set(session.id, editor.state.selection.from);
+      session.leaving();
+    };
     const closing = (event: BeforeUnloadEvent) => {
       if (!session.leaving()) event.preventDefault();
     };
@@ -127,7 +140,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pagehide', session.leaving);
     };
-  }, [session]);
+  }, [session, editor]);
 
   useEffect(() => {
     document.title = `${documentTitle(current.body) || 'Untitled'} – Modulo Texts`;
@@ -148,7 +161,8 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
   }, [session, store]);
 
   const host = useMemo<Host>(() => ({
-    open: (next) => {
+    open: (next, about) => {
+      setWanted(about ?? null);
       if (next !== 'reference') return setPanel(next);
       editor?.run(offerReference);
     },
@@ -251,6 +265,15 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
             <button type="button" onClick={() => void saveFile()}>Save a copy as a file</button>
           </div>
         )}
+        {notes.length > 0 && (
+          <div className="banner is-calm" role="status">
+            <div>
+              <p>Worth checking in this document:</p>
+              <ul>{notes.map((note) => <li key={note}>{note}</li>)}</ul>
+            </div>
+            <button type="button" onClick={() => setNotes([])}>OK</button>
+          </div>
+        )}
         {message && (
           <div className="banner is-calm" role="status">
             <p>{message}</p>
@@ -276,9 +299,9 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
       {panel === 'shortcuts' && <Shortcuts onClose={closePanel} />}
       {(panel === 'settings' || panel === 'tutorials') && <Settings key={panel} start={panel === 'tutorials' ? 'tutorials' : 'look'} className={beside} settings={current.settings} writable={writable} onChange={(settings) => editor?.changeSettings(settings)} onClose={closePanel} />}
       {editor && panel === 'check' && <Check document={current} editor={editor} className={beside} onClose={closePanel} />}
-      {editor && panel === 'versions' && <Versions store={store} session={session} editor={editor} onClose={closePanel} />}
+      {editor && panel === 'versions' && <Versions store={store} session={session} editor={editor} onOpen={onOpen} onClose={closePanel} />}
       {editor && panel === 'describe' && <DescribeDialog editor={editor} onClose={closePanel} />}
-      {editor && panel === 'sources' && <Sources editor={editor} session={session} onClose={closePanel} />}
+      {editor && panel === 'sources' && <Sources editor={editor} session={session} wantedTitle={wanted} onClose={closePanel} />}
       {editor && panel === 'link' && <LinkDialog editor={editor} onClose={closePanel} />}
       {panel === 'export' && <ExportDialog session={session} typesetter={typesetter} onClose={closePanel} onCheck={() => setPanel('check')} />}
     </div>

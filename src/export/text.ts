@@ -253,7 +253,7 @@ class Writer {
     switch (node.type.name) {
       case 'paragraph': return this.paragraph(node);
       case 'heading': {
-        const name = this.name(node);
+        const name = node.attrs.numbered ? this.name(node) : this.name(node).replace('}', ' .unnumbered}') || ' {.unnumbered}';
         const line = this.line(node);
         return `${'#'.repeat(Number(node.attrs.level))} ${name ? line + name : atEnd(line)}`.trimEnd();
       }

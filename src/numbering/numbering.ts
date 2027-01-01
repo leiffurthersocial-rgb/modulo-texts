@@ -47,10 +47,12 @@ export function computeNumbering(body: Node, settings: Pick<DocumentSettings, 'n
     if (kind === 'heading') {
       level = node.attrs.level as number;
       // A skipped level counts as 1, so a document that starts with a level 2 heading reads 1.1, not 0.1.
-      for (let i = 0; i < level - 1; i++) sections[i] ||= 1;
-      sections[level - 1]!++;
-      sections.fill(0, level);
-      if (settings.numberHeadings) number = sections.slice(0, level).join('.');
+      if (node.attrs.numbered) {
+        for (let i = 0; i < level - 1; i++) sections[i] ||= 1;
+        sections[level - 1]!++;
+        sections.fill(0, level);
+        if (settings.numberHeadings) number = sections.slice(0, level).join('.');
+      }
     } else if (kind !== 'equation' || node.attrs.numbered) {
       number = String(++counts[kind]);
     }

@@ -3,7 +3,7 @@ import { placeIn, shortNames } from '../citations/format';
 import type { Segment } from '../citations/format';
 import type { Mark, Node } from 'prosemirror-model';
 import { renderMath } from '../math/render';
-import { computeNumbering } from '../numbering/numbering';
+import { computeNumbering, type Label } from '../numbering/numbering';
 import { termsFor } from '../numbering/terms';
 import { plainText, type ModuloDocument } from '../schema/document';
 import type { DocumentSettings } from '../schema/settings';
@@ -77,6 +77,35 @@ export function displayMath(source: string): string {
 /** A key that is safe inside \cite. */
 const citeKey = (key: string) => key.replace(/[^\w:.+/-]/g, (c) => `-${c.codePointAt(0)!.toString(16)}-`);
 
+/** Names that a co-author can read, such as "fig:cooling-curve", in place of the ones the editor made up. */
+function labelNames(ordered: readonly Label[]): (id: string) => string {
+  const names = new Map<string, string>();
+  const used = new Set<string>();
+  for (const { id, kind, text, number } of ordered) {
+    if (!id) continue;
+    const words = text.normalize('NFD').replace(/ß/g, 'ss').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) ?? [];
+    const own = kind === 'equation' ? number : words.slice(0, 4).join('-').slice(0, 40);
+    const base = `${{ heading: 'sec', equation: 'eq', figure: 'fig', table: 'tab' }[kind]}:${own || number || 'x'}`;
+    let name = base;
+    for (let i = 2; used.has(name); i++) name = `${base}-${i}`;
+    used.add(name);
+    names.set(id, name);
+  }
+  return (id) => names.get(id) ?? id;
+}
+
+/** Text that goes on behind an equation belongs to the paragraph before it. LaTeX takes a blank line for a new one. */
+function joined(parts: readonly { node: Node; source: string }[]): string {
+  const given = parts.filter(({ source }) => source);
+  return given.map(({ node, source }, i) => {
+    const next = given[i + 1];
+    if (!next) return source;
+    const isText = (each: Node) => each.type.name === 'paragraph';
+    const goesOn = (next.node.type.name === 'math_block' && isText(node)) || (node.type.name === 'math_block' && isText(next.node) && /^\p{Ll}/u.test(next.node.textContent));
+    return source + (goesOn ? '\n' : '\n\n');
+  }).join('');
+}
+
 /** A document as LaTeX source, for journals and co-authors who want it. */
 export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, ExportAsset>): SourceExport {
   const { body, settings } = document;
@@ -87,7 +116,8 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
   const isCited = (node: Node) => node.type.name === 'citation' && numeric && listed !== undefined && cited.has(String(node.attrs.key));
   const terms = termsFor(settings.language);
   const layout = layoutFor(settings);
-  const { labels } = computeNumbering(body, settings);
+  const { labels, ordered } = computeNumbering(body, settings);
+  const nameOf = labelNames(ordered);
   const images = collectImages(assets);
   const notes: string[] = [];
   /** Footnotes inside a float are lost by LaTeX, so their text is set after it. */
@@ -135,7 +165,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
         const label = labels.get(String(node.attrs.target));
         if (!label || (!label.number && !label.text)) return '\\textbf{??}';
         if (!label.number) return `\\hyperref[${label.id}]{${escape(terms.quotes[0] + label.text + terms.quotes[1])}}`;
-        const number = label.kind === 'equation' ? `\\eqref{${label.id}}` : `\\ref{${label.id}}`;
+        const number = label.kind === 'equation' ? `\\eqref{${nameOf(label.id)}}` : `\\ref{${nameOf(label.id)}}`;
         const name = label.kind === 'heading' ? terms.section : terms[label.kind];
         return node.attrs.form === 'number' ? number : `${escape(name)}~${number}`;
       }
@@ -162,14 +192,14 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
     return out;
   }
   const inline = (node: Node) => marked(node.children, 0);
-  const label = (node: Node) => (node.attrs.id ? `\\label{${node.attrs.id}}` : '');
+  const label = (node: Node) => (node.attrs.id ? `\\label{${nameOf(String(node.attrs.id))}}` : '');
 
   const paragraph = (node: Node) => {
     const text = inline(node).replace(/(\\\\\{\}\n)+$/, '');
     const indent = { true: '\\noindent\\hspace*{1.3em}', false: '\\noindent{}' }[String(node.attrs.indent)] ?? '';
     return indent && text ? indent + text : text.startsWith('\\\\') ? `\\leavevmode${text}` : text;
   };
-  const blocks = (node: Node, depth: Depth = TOP) => node.children.map((child) => block(child, depth)).filter(Boolean).join('\n\n');
+  const blocks = (node: Node, depth: Depth = TOP) => joined(node.children.map((child) => ({ node: child, source: block(child, depth) })));
 
   function list(node: Node, depth: Depth): string {
     const ordered = node.type.name === 'ordered_list';
@@ -183,7 +213,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
     return [`\\begin{${name}}`, ...(ordered && start !== 1 && counter ? [`\\setcounter{${counter}}{${start - 1}}`] : []), ...items, `\\end{${name}}`].join('\n');
   }
 
-  function float(name: 'figure' | 'table', content: () => string): string {
+  function float(name: 'figure' | 'table' | 'table*', content: () => string): string {
     const before = floating;
     const inside = (floating = []);
     const body = content();
@@ -195,9 +225,10 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
 
   const caption = (node: Node) => `\\caption[{${escape(plainText(node))}}]{${inline(node)}}`;
 
+  const columnsOf = (node: Node) => node.firstChild!.children.reduce((sum, cell) => sum + Number(cell.attrs.colspan), 0);
   function table(node: Node): string {
     const rows = node.children;
-    const columns = rows[0]!.children.reduce((sum, cell) => sum + Number(cell.attrs.colspan), 0);
+    const columns = columnsOf(node);
     const wide = rows.some((row) => row.children.some((cell) => cell.childCount > 1 || cell.textContent.length > 32));
     const align = (cell: Node) => ({ center: 'c', right: 'r' })[String(cell.attrs.align)] ?? 'l';
     const width = (0.96 / columns).toFixed(3);
@@ -244,7 +275,10 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
         return paragraph(node);
       case 'heading': {
         const command = ['section', 'subsection', 'subsubsection'][Number(node.attrs.level) - 1];
-        return `\\${command}[{${escape(plainText(node))}}]{${inline(node).replaceAll('\\footnote{', '\\protect\\footnote{')}}${label(node)}`;
+        const words = inline(node).replaceAll('\\footnote{', '\\protect\\footnote{');
+        // One without a number is still listed in the contents.
+        if (!node.attrs.numbered && settings.numberHeadings) return `\\${command}*{${words}}\\addcontentsline{toc}{${command}}{${escape(plainText(node))}}${label(node)}`;
+        return `\\${command}[{${escape(plainText(node))}}]{${words}}${label(node)}`;
       }
       case 'quote':
         return `\\begin{quote}\n${blocks(node)}\n\\end{quote}`;
@@ -273,7 +307,8 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
         });
       }
       case 'table_figure':
-        return float('table', () => `${caption(node.firstChild!)}${label(node)}\n${table(node.lastChild!)}`);
+        // A table with many columns goes across both columns of the page.
+        return float(settings.columns === 2 && columnsOf(node.lastChild!) > 3 ? 'table*' : 'table', () => `${caption(node.firstChild!)}${label(node)}\n${table(node.lastChild!)}`);
       case 'toc':
         return '\\tableofcontents';
       case 'page_break':
@@ -293,20 +328,21 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
   }
 
   const front = new Map<string, Node>();
-  const main: string[] = [];
+  const main: { node: Node; source: string }[] = [];
+  const add = (source: string, node = body) => main.push({ node, source });
   body.forEach((node) => {
     if (['title', 'subtitle', 'authors', 'affiliation', 'abstract'].includes(node.type.name)) front.set(node.type.name, node);
   });
   const line = (name: string) => (front.has(name) ? inline(front.get(name)!) : '');
   const title = [line('title'), line('subtitle') && `\\large ${line('subtitle')}`].filter(Boolean).join('\\\\[0.5em]\n');
-  const author = [line('authors'), line('affiliation') && `\\small ${line('affiliation')}`].filter(Boolean).join('\\\\\n');
+  const author = [line('authors'), line('affiliation') && line('affiliation').split('\\\\{}\n').map((each) => `\\small ${each}`).join('\\\\\n')].filter(Boolean).join('\\\\\n');
   const head = [`\\title{${title}}`, `\\author{${author}}`, '\\date{}'];
-  if (title || author) main.push('\\maketitle');
-  if (front.has('abstract')) main.push(`\\begin{abstract}\n${blocks(front.get('abstract')!)}\n\\end{abstract}`);
+  if (title || author) add('\\maketitle');
+  if (front.has('abstract')) add(`\\begin{abstract}\n${blocks(front.get('abstract')!)}\n\\end{abstract}`);
   body.forEach((node) => {
-    if (!front.has(node.type.name)) main.push(block(node, TOP));
+    if (!front.has(node.type.name)) add(block(node, TOP), node);
   });
-  const content = main.filter(Boolean).join('\n\n');
+  const content = joined(main);
 
   const size = Math.min(12, Math.max(10, Math.round(settings.fontSize)));
   const used = (pattern: RegExp, name: string) => (pattern.test(content) ? [`\\usepackage{${name}}`] : []);
@@ -336,5 +372,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
     '\\end{document}',
     '',
   ].join('\n');
+  // Journals often ask for it. The document itself doesn't need it.
+  if (citations.sources.length) images.files.set('sources.bib', new TextEncoder().encode(`${document.bibliography.trim()}\n`));
   return { source, files: images.files, notes };
 }

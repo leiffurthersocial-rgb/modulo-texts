@@ -67,11 +67,17 @@ function List({ active, editor, state, host, language, bibliography }: { active:
 
   const entries = useMemo<Entry[]>(() => {
     if (trigger === '@') {
-      return [...referenceTargets(state, query, language).map(({ label, text }) => ({
+      const fitting = [...referenceTargets(state, query, language).map(({ label, text }): Entry => ({
         key: label.id, name: text, detail: preview(label), run: () => editor.run(replaceSuggestion(insertReference(label.id))),
       })), ...findSources(bibliography, query, language).map(({ key, name, title }) => ({
         key: `source ${key}`, name, detail: title, run: () => editor.run(replaceSuggestion(insertCitation(key))),
       }))];
+      // Something like "@ada" may just as well be meant as text. So this has to be chosen on purpose.
+      if (fitting.length || query.length < 3) return fitting;
+      return [{ key: 'add', name: `Add “${query}” as a source`, run: () => {
+        editor.run(replaceSuggestion((s, dispatch) => (dispatch?.(s.tr), true)));
+        host.open('sources', query);
+      } }];
     }
     // What applies is judged without the typed "/…", which is removed first.
     const local = view.state;
@@ -90,7 +96,7 @@ function List({ active, editor, state, host, language, bibliography }: { active:
       },
     }));
   }, [trigger, query, from, active.to, state, view, inText, editor, host, language, bibliography]);
-  const current = at === null && unsure ? -1 : Math.min(at ?? 0, Math.max(0, entries.length - 1));
+  const current = at === null && (unsure || entries[0]?.key === 'add') ? -1 : Math.min(at ?? 0, Math.max(0, entries.length - 1));
 
   useEffect(() => setAt(null), [query]);
   const [moved, setMoved] = useState(0);

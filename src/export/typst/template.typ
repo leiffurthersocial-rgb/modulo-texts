@@ -62,7 +62,7 @@
     let free = area.width - if number != none { 2 * measure(number).width + 2.4em.to-absolute() } else { 0pt }
     let (width, height) = measure(math.equation(block: true, numbering: none, formula(i)))
     let size = calc.min(1, if width > free { free / width } else { 1 }, if not has-lines and height > area.height { 0.99 * area.height / height } else { 1 })
-    if size < 0.8 [#metadata("equation")<small>]
+    if size < 0.7 [#metadata("equation")<small>]
     set text(size: size * 1em)
     if has-lines and height * size > area.height / 2 {
       // Typst would repeat the number on every page.

@@ -1,15 +1,46 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { DocumentSession } from '../../app/session';
 import { sourcesOf } from '../../citations/citations';
+import { entryFrom, type HandSource, type SourceKind } from '../../citations/byHand';
 import { addSources, findDois, lookUpDoi } from '../../citations/doi';
 import type { ModuloEditor } from '../../editor/editor';
 import { insertCitation } from '../../editor/insert';
 import { CITATION_STYLES, type DocumentSettings } from '../../schema/settings';
+import { Segments } from '../controls';
 import { Dialog } from '../parts';
 import { findSources } from '../SuggestMenu';
 
+const KINDS: readonly (readonly [SourceKind, string, string])[] = [['article', 'Article', 'Journal'], ['book', 'Book', 'Publisher'], ['website', 'Website', 'Address']];
+const EMPTY: HandSource = { kind: 'book', authors: '', title: '', year: '', where: '', volume: '', pages: '' };
+
+/** For sources without a DOI. */
+function ByHand({ title, onAdd }: { title: string; onAdd: (entry: string) => void }) {
+  const [source, setSource] = useState({ ...EMPTY, title });
+  const field = (name: keyof HandSource, label: string, placeholder = '') => (
+    <label className="field stacked"><span>{label}</span><input type="text" autoComplete="off" placeholder={placeholder} value={source[name]} onChange={(event) => setSource({ ...source, [name]: event.target.value })} /></label>
+  );
+  return (
+    <form className="by-hand" onSubmit={(event) => {
+      event.preventDefault();
+      onAdd(entryFrom(source.kind === 'article' ? source : { ...source, volume: '', pages: '' }));
+      setSource({ ...EMPTY, kind: source.kind });
+    }}>
+      <Segments label="Kind" value={source.kind} options={KINDS.map(([kind, name]) => [kind, name])} onChange={(kind) => setSource({ ...source, kind })} />
+      {field('authors', 'Authors', 'Jane Orr, Max Muster')}
+      {field('title', 'Title')}
+      <div className="by-hand-row">
+        {field('where', KINDS.find(([kind]) => kind === source.kind)![2], source.kind === 'website' ? 'https://' : '')}
+        {source.kind === 'article' && field('volume', 'Volume')}
+        {source.kind === 'article' && field('pages', 'Pages', '12–19')}
+        {field('year', 'Year', '2024')}
+      </div>
+      <div className="dialog-actions"><button type="submit" className="primary" disabled={!source.title.trim()}>Add this source</button></div>
+    </form>
+  );
+}
+
 /** The document's sources, kept as BibTeX, and a list to cite them from. */
-export function Sources({ editor, session, onClose }: { editor: ModuloEditor; session: DocumentSession; onClose: () => void }) {
+export function Sources({ editor, session, wantedTitle = null, onClose }: { editor: ModuloEditor; session: DocumentSession; /** What was typed behind the @ sign and isn't there yet. */ wantedTitle?: string | null; onClose: () => void }) {
   const { document: current, writable } = useSyncExternalStore(session.subscribe, session.getState);
   const { bibliography, settings } = current;
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +100,15 @@ export function Sources({ editor, session, onClose }: { editor: ModuloEditor; se
         </label>
         <button type="submit" className="primary" disabled={!writable || busy || !wanted.trim()}>{busy ? 'Looking it up' : 'Add'}</button>
       </form>
+      <details open={wantedTitle !== null || undefined}>
+        <summary>No DOI? Type it in yourself</summary>
+        <ByHand title={wantedTitle ?? ''} onAdd={(entry) => {
+          const result = addSources(session.getState().document.bibliography, entry);
+          session.setBibliography(result.bibliography);
+          setError(null);
+          setAdded(`Added: ${findSources(result.bibliography, '', settings.language).filter(({ key }) => result.keys.includes(key)).map(({ name, title }) => name || title).join('; ')}.`);
+        }} />
+      </details>
       <div role="status">{added && <p className="notice">{added}</p>}</div>
       {error && <p className="notice is-error" role="alert">{error}</p>}
       {found.length > 0 ? (

@@ -59,7 +59,11 @@ While typing:
 | `$x^2$` | Formula in the text |
 | `$$ ` at the start of a line | Equation |
 | `/` | Menu of everything you can insert |
-| `@` | Reference to an equation, figure, table or section |
+| `@` | Reference to an equation, figure, table or section, or a citation |
+
+## Cite sources
+
+Choose **Insert → Sources and citations**, then paste BibTeX or add a `.bib` file (Zotero, Google Scholar and most journals export it). Cite with `@` and a name, or choose a source in that window. Numbers, brackets and the list of sources are made for you, as [1] or as (Noether, 1918).
 
 ## Let an AI write a document
 

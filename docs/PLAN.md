@@ -1,6 +1,20 @@
 # Modulo Texts: plan
 
-Based on [RESEARCH.md](RESEARCH.md). **Nothing is implemented until this plan is approved.**
+Based on [RESEARCH.md](RESEARCH.md). Approved and built.
+
+## Where it stands
+
+| Milestone | State |
+|---|---|
+| M1 Foundation and iPad check | Built. **The check on a real iPad is still to be done.** It decides whether Typst stays |
+| M2 to M7 | Built and tested in Chromium, Firefox, WebKit and an iPad-sized WebKit |
+| M8 Hardening | Stress document, accessibility pass, independent reviews, LaTeX and Markdown export, BibTeX citations |
+
+What turned out differently from the plan:
+
+- **Page-break hints in the editor are left out.** The preview shows the real pages. Hints would have been right only when the document had just been typeset.
+- **Formulas in the PDF** come from our own converter, built on KaTeX's parser, instead of MiTeX. Screen and PDF now read a formula the same way, and ruled lines in `array` work.
+- **Plain-text documents** were added: `.modulo` can also be Markdown with LaTeX, so that AI assistants can write it. The rules are in `public/modulo-rules.md`.
 
 ## What the requirements update changed
 
@@ -44,7 +58,7 @@ Every block that can be numbered or referenced has a stable `id`. Numbers are **
 | `table` | rows, cells | column alignment, header row |
 | `toc` | none (generated) | depth |
 | `page_break` | none | |
-| `bibliography` | none (generated) | style. Only if citations ship |
+| `bibliography` | none (generated) | |
 
 **Inline**
 
@@ -54,11 +68,11 @@ Every block that can be numbered or referenced has a stable `id`. Numbers are **
 | `math_inline` | latex |
 | `footnote` | contains inline text |
 | `cross_ref` | target id, form ("Eq. (3)" or "(3)") |
-| `citation` | keys. Only if citations ship |
+| `citation` | key of a BibTeX entry |
 
 **Marks:** bold, italic, underline, superscript, subscript (excludes superscript), small caps, code, link.
 
-**Document settings:** template, font, size, line spacing, margins, paper, heading numbering, running header, language.
+**Document settings:** template, font, size, line spacing, margins, paper, heading numbering, running header, language, citation style. The sources are kept beside the text, as BibTeX.
 
 **Rules**
 
@@ -150,9 +164,8 @@ Contextual toolbar, slash menu, command palette, shortcut sheet, document settin
 ## Limits to accept in v1
 
 - **iPadOS 26 or later** for smooth long documents.
-- No chemistry notation (`\ce`), and no ruled lines in LaTeX `array`. Table blocks are unaffected.
+- No chemistry notation (`\ce`) and no commutative diagrams.
 - No emoji or Asian scripts in the PDF, with a warning if used.
-- Page hints mark blocks, not exact lines.
 
 ---
 

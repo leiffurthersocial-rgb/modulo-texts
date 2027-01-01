@@ -388,7 +388,7 @@ describe('document settings', () => {
   });
 
   test('language of generated words', async () => {
-    const { text } = await exported(doc(n('abstract', null, p('k')), figure('f', '', 'x'), p(ref('f'))), { language: 'de-CH' });
+    const { text } = await exported(doc(n('abstract', null, p('k')), figure('f', '', 'x'), p(ref('f'))), { language: 'de-DE' });
     expect(text).toContain('Zusammenfassung');
     expect(flat(text)).toContain('Abbildung 1. x');
   });

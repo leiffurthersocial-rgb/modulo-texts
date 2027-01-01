@@ -22,7 +22,7 @@ const BIB = String.raw`
 @article{after, author = {Nach, Name}, title = {Still read}, journal = {J}, year = {2020}}
 `;
 const { entries, problems } = parseBibtex(BIB);
-const show = (key: string, style: CitationStyle, language: 'en-GB' | 'de-CH' = 'en-GB') =>
+const show = (key: string, style: CitationStyle, language: 'en-GB' | 'de-DE' = 'en-GB') =>
   formatEntry(entries.get(key)!, style, language).map(({ text, italic, math }) => (math ? `$${text}$` : italic ? `*${text}*` : text)).join('').replaceAll('\u00a0', ' ');
 
 describe('BibTeX', () => {
@@ -54,7 +54,7 @@ test('sources in the numbered style', () => {
   expect(show('einstein05', 'numeric')).toBe('A. Einstein, “Zur Elektrodynamik bewegter Körper”, *Annalen der Physik*, vol. 322, no. 10, pp. 891–921, 1905, doi:10.1002/andp.19053221004.');
   expect(show('abbott2016', 'numeric')).toBe('B. P. Abbott, R. Abbott, T. D. Abbott, et al., “Observation of Gravitational Waves with $M \\approx 30\\,M_\\odot$”, *Phys. Rev. Lett. X*, 2016.');
   expect(show('knuth', 'numeric')).toBe('D. E. Knuth, *The TeXbook*, 2nd ed., Reading: Addison-Wesley, 1984.');
-  expect(show('gomez', 'numeric', 'de-CH')).toBe('J. Gómez, L. van der Berg und CERN Collaboration, “Why?”, in *Proc. ICML*, S. 7, 2020.');
+  expect(show('gomez', 'numeric', 'de-DE')).toBe('J. Gómez, L. van der Berg und CERN Collaboration, “Why?”, in *Proc. ICML*, S. 7, 2020.');
   expect(show('web', 'numeric')).toBe('“A page”, 2021, https://example.org/a_b?x=1.');
 });
 

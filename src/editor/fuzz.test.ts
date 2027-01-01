@@ -249,7 +249,7 @@ const TYPED = [
 const LATEX_PIECES = [
   'A', 'x', '1', ' ', '+', '^{*}', '^*', '_{i}', '_i', '{_a}', '(*,*)', "'", '"', '--', '---', '\\alpha', '\\text{it is}', '(', ')', '[*]', '**', ',',
 ];
-const LANGUAGES: Language[] = ['en-GB', 'de-DE', 'de-CH', 'fr', 'it'];
+const LANGUAGES: Language[] = ['en-GB', 'de-DE', 'fr'];
 
 interface Failure { seed: number; steps: number; message: string }
 const failures = new Map<Check, Failure>();

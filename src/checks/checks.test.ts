@@ -3,7 +3,7 @@ import { cite, doc, equation, figure, footnote, h, math, n, p, ref, table } from
 import { DEFAULT_SETTINGS } from '../schema/settings';
 import { checkDocument } from './checks';
 
-const check = (body: ReturnType<typeof doc>, bibliography = '', language: 'en-GB' | 'de-CH' = 'en-GB') =>
+const check = (body: ReturnType<typeof doc>, bibliography = '', language: 'en-GB' | 'de-DE' = 'en-GB') =>
   checkDocument({ body, settings: { ...DEFAULT_SETTINGS, language }, bibliography });
 const title = n('title', null, 'T');
 const kinds = (...args: Parameters<typeof check>) => check(...args).map(({ kind }) => kind);
@@ -45,7 +45,7 @@ test('doubled words are found, but not where they are right', () => {
 test('numbers typed by hand are found in the document’s language', () => {
   const body = doc(title, p('As Figure 2 and Eq. (3) show, in Table 1'));
   expect(check(body).map(({ text }) => text)).toEqual([expect.stringContaining('“Figure 2”'), expect.stringContaining('“Eq. (3)”'), expect.stringContaining('“Table 1”')]);
-  expect(kinds(doc(title, p('Siehe Abbildung 2')), '', 'de-CH')).toEqual(['typed-number']);
+  expect(kinds(doc(title, p('Siehe Abbildung 2')), '', 'de-DE')).toEqual(['typed-number']);
 });
 
 test('places are exact, also after formulas and in footnotes', () => {

@@ -78,7 +78,7 @@ describe.skipIf(!hasLatex)('LaTeX compiles', () => {
     // Two formulas with errors and one missing picture.
     expect(result.notes).toHaveLength(3);
   });
-  test.each(['en-US', 'de-CH', 'de-DE', 'fr'] as const)('the example as a report in %s', { timeout: 30_000 }, (language) => {
+  test.each(['en-GB', 'de-DE', 'fr'] as const)('the example as a report in %s', { timeout: 30_000 }, (language) => {
     const text = compile(toLatex(model(sampleBody(), { language, ...FORMATS.report.settings }), ASSETS));
     expect(text).toContain('Clockmakers keep the swing below');
     expect(text).not.toContain('??');

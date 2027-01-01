@@ -56,7 +56,7 @@ describe('the rules for AI assistants', () => {
     expect(lines('$$\n\\begin{aligned} a &= b \\\\ &= c \\end{aligned}\n$$ {#eq-a}')).toEqual(['math_block#eq-a: \\begin{aligned} a &= b \\\\ &= c \\end{aligned}']);
     const header = ['---', 'modulo: 1', 'template: report', 'language: de-CH', 'paper: us-letter', 'numberHeadings: false', 'fontSize: 12', 'margins: narrow', '---', 'x'];
     expect(readText(header.join('\n')).document.settings).toMatchObject({
-      template: 'report', font: 'source-serif', language: 'de-CH', paper: 'us-letter', numberHeadings: false, fontSize: 12, margins: 'narrow',
+      template: 'report', font: 'source-serif', language: 'de-DE', paper: 'us-letter', numberHeadings: false, fontSize: 12, margins: 'narrow',
     });
   });
 });
@@ -98,7 +98,7 @@ describe('what assistants do differently is still understood', () => {
   });
   test('quotation marks, dashes and an apostrophe are printed properly', () => {
     expect(lines('"It\'s" -- \'so\' (c) ... `"a"--`')).toEqual(['paragraph: “It’s” – ‘so’ (c) … <code>"a"--</>']);
-    expect(lines('---\nmodulo: 1\nlanguage: de-CH\n---\n"Ja"')).toEqual(['paragraph: «Ja»']);
+    expect(lines('---\nmodulo: 1\nlanguage: de-CH\n---\n"Ja"')).toEqual(['paragraph: „Ja“']);
   });
   test('addresses and handles are not references', () => {
     expect(lines('Write to ada@eq-mail.org or @ada, see https://example.org/@fig-a.')[0]).toContain('ada@eq-mail.org or @ada');

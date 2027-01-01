@@ -19,12 +19,9 @@ export const MARGINS = {
 } as const;
 
 export const LANGUAGES = {
-  'en-GB': 'English (UK)',
-  'en-US': 'English (US)',
-  'de-CH': 'Deutsch (Schweiz)',
-  'de-DE': 'Deutsch (Deutschland)',
+  'en-GB': 'English',
+  'de-DE': 'Deutsch',
   fr: 'Français',
-  it: 'Italiano',
 } as const;
 
 export const CITATION_STYLES = { numeric: 'Numbers, [1]', 'author-year': 'Author and year, (Noether, 1918)' } as const;
@@ -96,6 +93,13 @@ export const formatOf = (settings: DocumentSettings): Format | null =>
   (Object.keys(FORMATS) as Format[]).find((format) =>
     Object.entries(FORMATS[format].settings).every(([key, value]) => settings[key as keyof DocumentSettings] === value)) ?? null;
 
+/** The language closest to a code such as "de-CH", which older documents and devices have. */
+export function closestLanguage(code: unknown): keyof typeof LANGUAGES | null {
+  if (typeof code !== 'string') return null;
+  const start = code.slice(0, 2).toLowerCase();
+  return start === 'en' ? 'en-GB' : start === 'de' ? 'de-DE' : start === 'fr' ? 'fr' : null;
+}
+
 /** Turns anything into valid settings. Unknown values fall back to the defaults. */
 export function normalizeSettings(value: unknown): DocumentSettings {
   const given = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
@@ -115,7 +119,7 @@ export function normalizeSettings(value: unknown): DocumentSettings {
     lineSpacing: between('lineSpacing', 1, 2.5, d.lineSpacing),
     margins: oneOf(MARGINS, 'margins', d.margins),
     paper: oneOf(PAPERS, 'paper', d.paper),
-    language: oneOf(LANGUAGES, 'language', d.language),
+    language: closestLanguage(given.language) ?? d.language,
     citationStyle: oneOf(CITATION_STYLES, 'citationStyle', d.citationStyle),
     numberHeadings: flag('numberHeadings', d.numberHeadings),
     columns: given.columns === 2 ? 2 : 1,

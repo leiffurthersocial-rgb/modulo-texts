@@ -58,7 +58,7 @@ test('the example document, as text', () => {
 });
 
 test('settings survive, and only unusual ones are written', () => {
-  for (const settings of [...Object.values(FORMATS).map((format) => format.settings), { fontSize: 12.5 }, { paragraphs: 'gap' as const, columns: 2 as const }, { language: 'de-CH' as const, paper: 'us-letter' as const, citationStyle: 'author-year' as const, runningHeader: false, pageNumbers: false }]) {
+  for (const settings of [...Object.values(FORMATS).map((format) => format.settings), { fontSize: 12.5 }, { paragraphs: 'gap' as const, columns: 2 as const }, { language: 'de-DE' as const, paper: 'us-letter' as const, citationStyle: 'author-year' as const, runningHeader: false, pageNumbers: false }]) {
     const { given, text, read } = roundTrip(doc(p('x')), settings);
     expect(read.document.settings, text).toEqual(given.settings);
     expect(read.notes).toEqual([]);

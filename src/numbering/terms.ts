@@ -25,16 +25,10 @@ const german: Terms = {
 
 const TERMS: Record<Language, Terms> = {
   'en-GB': english,
-  'en-US': english,
   'de-DE': german,
-  'de-CH': { ...german, quotes: ['«', '»'], single: ['‹', '›'] },
   fr: {
     section: 'Section', equation: 'Éq.', figure: 'Figure', table: 'Tableau',
     contents: 'Table des matières', abstract: 'Résumé', bibliography: 'Références', quotes: ['«\u00a0', '\u00a0»'], single: ['‘', '’'],
-  },
-  it: {
-    section: 'Sezione', equation: 'Eq.', figure: 'Figura', table: 'Tabella',
-    contents: 'Indice', abstract: 'Sommario', bibliography: 'Riferimenti', quotes: ['«', '»'], single: ['‘', '’'],
   },
 };
 

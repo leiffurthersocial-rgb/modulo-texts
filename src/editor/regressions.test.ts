@@ -171,7 +171,7 @@ describe('typing rules leave ordinary scientific text alone', () => {
   test('quotes after a hyphen, and single quotes in German', () => {
     expect(type(create(doc(p())), '"a"-"b"').doc.textContent).toBe('“a”-“b”');
     expect(type(create(doc(p()), undefined, 'de-DE'), "'ja'").doc.textContent).toBe('‚ja‘');
-    expect(type(create(doc(p()), undefined, 'de-CH'), "'ja'").doc.textContent).toBe('‹ja›');
+    expect(type(create(doc(p()), undefined, 'de-DE'), "'ja'").doc.textContent).toBe('‚ja‘');
     expect(type(create(doc(p()), undefined, 'de-DE'), "geht's").doc.textContent).toBe('geht’s');
   });
 });

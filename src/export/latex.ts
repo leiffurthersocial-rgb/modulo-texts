@@ -48,7 +48,7 @@ const WRAP: Record<string, (content: string, mark: Mark) => string> = {
 };
 
 const BABEL: Record<DocumentSettings['language'], string> = {
-  'en-GB': 'british', 'en-US': 'american', 'de-DE': 'ngerman', 'de-CH': 'nswissgerman', fr: 'french', it: 'italian',
+  'en-GB': 'british', 'de-DE': 'ngerman', fr: 'french',
 };
 
 /** Lines outside any environment, such as "a \\ b", which KaTeX accepts and LaTeX's equation does not. */

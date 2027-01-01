@@ -51,7 +51,7 @@ describe('reference text', () => {
   });
 
   test('speaks the language of the document', () => {
-    expect(text('e', 'full', 'de-CH')).toBe(nbsp('Gl. (1)'));
+    expect(text('e', 'full', 'de-DE')).toBe(nbsp('Gl. (1)'));
     expect(text('f', 'full', 'fr')).toBe(nbsp('Figure 1'));
   });
 

@@ -26,9 +26,8 @@ function edition(given: string, language: Language, words: Words): string {
   return `${n}${ending} ${words.edition}`;
 }
 const WORDS: Record<Language, Words> = {
-  'en-GB': english, 'en-US': english, 'de-DE': german, 'de-CH': german,
+  'en-GB': english, 'de-DE': german,
   fr: { and: 'et', etAl: 'et al.', volume: 'vol.', issue: 'nº', pages: 'p.', page: 'p.', edition: 'éd.', editors: 'dir.', in: 'dans', noDate: 's. d.', thesis: 'thèse de doctorat', masters: 'mémoire de master' },
-  it: { and: 'e', etAl: 'et al.', volume: 'vol.', issue: 'n.', pages: 'pp.', page: 'p.', edition: 'ed.', editors: 'a cura di', in: 'in', noDate: 's.d.', thesis: 'tesi di dottorato', masters: 'tesi di laurea magistrale' },
 };
 
 /** Results are kept for as long as the entry is, because every letter typed asks for all of them again. */

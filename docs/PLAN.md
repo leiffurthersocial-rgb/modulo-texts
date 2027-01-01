@@ -156,7 +156,7 @@ Contextual toolbar, slash menu, command palette, shortcut sheet, document settin
 
 ---
 
-## Decisions for you
+## Decisions made
 
-1. **Math entry.** I recommend LaTeX source with live preview, autocomplete and a symbol palette. The alternative is a visual editor (MathLive), friendlier without LaTeX knowledge but with its own on-screen keyboard on iPad. It can be added later without changing files.
-2. **iPadOS 26 as the minimum.** Is your iPad on 26 or later?
+1. **Math entry:** LaTeX source with live preview, autocomplete and a symbol palette. A visual editor (MathLive) can be added later without changing files.
+2. **Minimum iPad version:** iPadOS 26. The target iPad meets it.

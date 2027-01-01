@@ -40,7 +40,7 @@ const unbroken = (word: string): string[] =>
   word.length <= 24 ? [word].filter(Boolean) : (word.match(/[^/\\.,;:_?&=%+@#-]*[/\\.,;:_?&=%+@#-]?/g) ?? []).filter(Boolean).map((part) => (part.length <= 24 || (part.length <= 40 && /^\p{L}+$/u.test(part)) ? part : part.slice(0, 12)));
 
 /** Text in a paragraph. Typst would turn a tab into a plain space. */
-const words = (text: string) => text.split('\t').map((part) => (part ? `#${str(part)}` : '')).join('#h(2em)');
+const words = (text: string) => text.split(/([\t√])/).map((part) => (part === '\t' ? '#h(2em)' : part === '√' ? '#root-sign' : part ? `#${str(part)}` : '')).join('');
 
 const WRAP: Record<string, (content: string, mark: Mark) => string> = {
   link: (content, mark) => `#link(${str(String(mark.attrs.href))})[${content}]`,

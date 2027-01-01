@@ -64,7 +64,7 @@ Only `modulo: 1` is required. Leave out what you don't need.
 | Line | Values |
 |------|--------|
 | `title`, `subtitle`, `authors`, `affiliation` | One line each. Formulas and *italics* are allowed |
-| `abstract` | One paragraph, or `\|` followed by indented lines. An empty line starts a new paragraph |
+| `abstract` | One paragraph in the same line. For more, write a vertical bar behind the colon and then indented lines, as in the example. An empty line starts a new paragraph. Only text and formulas in the text, no tables or pictures |
 | `template` | `paper` (default, for articles) or `report` (airier, for longer texts) |
 | `language` | `en-GB` (default), `en-US`, `de-CH`, `de-DE`, `fr`, `it`. It decides words such as “Figure” and the hyphenation |
 | `paper` | `a4` (default) or `us-letter` |
@@ -85,7 +85,7 @@ Don't repeat the title or the abstract below the header.
 | Underline, small caps | `[words]{.underline}`, `[words]{.smallcaps}` |
 | Superscript, subscript in text | `1^st^`, `H~2~O` |
 | Link | `[words](https://example.org)` |
-| Lists | `- item` or `1. item`. Indent lists inside lists |
+| Lists | `- item` or `1. item`. Indent a list inside a list by four spaces |
 | Quote | `> words` |
 | Footnote | `^[The note.]` right behind the word, without a space. Or `[^1]` with a line `[^1]: The note.` |
 | Code block | Three backticks and the name of the language |
@@ -103,7 +103,7 @@ Don't repeat the title or the abstract below the header.
 
 ## Names and references
 
-- Give a name only to what you refer to: `{#sec-methods}` behind a heading, `{#eq-energy}` behind an equation, `{#fig-setup}` behind a figure, `{#tab-results}` behind a table's caption. Begin with `sec-`, `eq-`, `fig-` or `tab-`. Use letters, digits and hyphens. Every name is used once.
+- Give a name only to what you refer to: `{#sec-methods}` behind a heading, `{#eq-energy}` behind an equation, `{#fig-setup}` behind a figure, `{#tab-results}` behind a table's caption. Begin with `sec-`, `eq-`, `fig-` or `tab-`, then use letters, digits and hyphens, without spaces. Every name is used once.
 - Refer with `@eq-energy`. It prints as “Eq. (3)”, “Figure 2”, “Table 1” or “Section 4”, so don't write that word yourself: “as @fig-setup shows”.
 - At the start of a sentence, or where you need another word, `[-@eq-energy]` prints only the number: “Equation [-@eq-energy] follows”.
 - Never type a number yourself: not in headings (“1. Introduction”), not in captions (“Figure 1:”), not in references.
@@ -113,6 +113,7 @@ Don't repeat the title or the abstract below the header.
 - The caption is a line above the table that starts with `Table:`, then an empty line, then the table.
 - The first row is the header. Colons in the second row align a column: `:---` left, `:---:` centre, `---:` right.
 - Cells hold one line of text, with formatting and formulas. Merged cells are not possible.
+- Every row has as many cells as the first one. A vertical bar in the text of a cell is written `\|`. In formulas, write it as `\vert`, or `\Vert` for a norm.
 
 ## Figures
 
@@ -121,7 +122,7 @@ Don't repeat the title or the abstract below the header.
 
 ## Sources
 
-Put all sources as BibTeX into one code block at the end of the document, and cite them by their key. The app numbers them and writes the list, so don't write one yourself.
+Put all sources as BibTeX into one code block marked `bibtex` at the end of the document, and cite them by their key: `[@key]`, or `[@one; @two]` for several. The app numbers them and writes the list, so don't write one yourself. Keys have letters, digits, hyphens and colons, without spaces. To name a page, write `[@key, p. 3]`.
 
 ````text
 Every symmetry has a conserved quantity [@noether1918]. Others agree [@hill1951; @kosmann2011].

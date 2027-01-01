@@ -182,7 +182,7 @@ Noether, E. (1918). Invariant $x^2$ problems. *Nachr.* [doi:10.1/a\\_b](<https:/
 
 exports[`citations and sources as source text 3`] = `
 "
-See \\cite{noether}\\cite{knuth} and [gone?].
+See \\cite{noether,knuth} and [gone?].
 
 \\renewcommand{\\refname}{References}
 \\begin{thebibliography}{2}

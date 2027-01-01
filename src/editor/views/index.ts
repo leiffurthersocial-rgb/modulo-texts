@@ -145,11 +145,11 @@ export function segmentsToDom(segments: readonly Segment[]): HTMLElement[] {
 const bibliographyView: NodeViewConstructor = (_node, _view, _getPos, initial) => {
   const dom = document.createElement('section');
   dom.className = 'bibliography';
-  let key = '';
+  let drawn: { title: string; sources: Source[] } | undefined;
   const draw = (decorations: readonly Decoration[]) => {
     const spec = decorations.find((d) => 'sources' in (d.spec as object))?.spec as { title: string; sources: Source[] } | undefined;
-    if (!spec || JSON.stringify(spec) === key) return;
-    key = JSON.stringify(spec);
+    if (!spec || (spec.sources === drawn?.sources && spec.title === drawn.title)) return;
+    drawn = spec;
     const title = Object.assign(document.createElement('p'), { className: 'bibliography-title', textContent: spec.title });
     const lines = spec.sources.map(({ label, segments }) => {
       const line = Object.assign(document.createElement('p'), { className: label ? 'source is-numbered' : 'source' });

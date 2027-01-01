@@ -49,16 +49,20 @@ export function toMarkdown(document: ModuloDocument, assets: ReadonlyMap<string,
   const notes: string[] = [];
   // Numbered elements are visited in the order they were counted in.
   let counted = 0;
+  /** In a table, a bar would end the cell, even in a formula or code. */
+  let inTable = false;
   const nextNumber = () => ordered[counted++]!.number;
 
   function inlineNode(node: Node): string {
     switch (node.type.name) {
       case 'text':
-        return node.marks.some((mark) => mark.type.name === 'code') ? codeSpan(node.text!) : escape(node.text!);
+        return node.marks.some((mark) => mark.type.name === 'code') ? codeSpan(node.text!).replace(/\|/g, inTable ? '\\|' : '|') : escape(node.text!);
       case 'hard_break':
         return '\\\n';
-      case 'math_inline':
-        return String(node.attrs.latex).trim() ? `$${String(node.attrs.latex).trim().replace(/\s*\n\s*/g, ' ')}$` : '';
+      case 'math_inline': {
+        const latex = String(node.attrs.latex).trim().replace(/\s*\n\s*/g, ' ');
+        return latex && `$${inTable ? latex.replace(/\\\\|\\?\|/g, (bar) => ({ '\\|': '\\Vert ', '|': '\\vert ' })[bar] ?? bar).trim() : latex}$`;
+      }
       case 'footnote': {
         const number = footnotes.push('');
         footnotes[number - 1] = indent(inline(node), `[^${number}]: `);
@@ -99,7 +103,9 @@ export function toMarkdown(document: ModuloDocument, assets: ReadonlyMap<string,
       let x = 0;
       row.forEach((cell) => {
         while (line[x] !== undefined) x++;
+        inTable = true;
         const text = cell.children.map(oneLine).join('<br>');
+        inTable = false;
         // Markdown has no merged cells. The text stays in the first one.
         for (let dy = 0; dy < Number(cell.attrs.rowspan); dy++) {
           for (let dx = 0; dx < Number(cell.attrs.colspan); dx++) (grid[y + dy] ??= [])[x + dx] = dx || dy ? '' : text;

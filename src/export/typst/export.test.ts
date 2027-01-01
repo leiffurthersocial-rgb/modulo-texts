@@ -345,6 +345,19 @@ describe('on the page', () => {
     }
   });
 
+  test('a root reaches over everything under it, and a root sign in the text stands on the line', async () => {
+    for (const font of ['libertinus', 'stix'] as const) {
+      const own = await startEngine(font);
+      const { warnings: _, ...request } = toTypst({ body: doc(equation('e', '\\sqrt{\\frac{a}{b}}'), p('Root √ sign')), settings: { ...DEFAULT_SETTINGS, font }, bibliography: '' }, new Map());
+      const page = await (await getDocument({ data: (await own.typeset(request)).pdf.slice(), verbosity: 0 }).promise).getPage(1);
+      const items = (await page.getTextContent()).items.flatMap((item) => ('str' in item && item.str.trim() ? [item] : []));
+      const inFormula = items.slice(0, items.findIndex((item) => item.str.includes('Root')));
+      // Any other font has no roots that grow.
+      expect(new Set(inFormula.filter((item) => !item.str.includes('(1)')).map((item) => item.fontName)).size, font).toBe(1);
+      expect(items.some((item) => item.str.includes('√') && !inFormula.includes(item)), font).toBe(true);
+    }
+  });
+
   test('a shortened header leaves formulas whole', async () => {
     const title = n('title', null, 'On the Convergence of ', math('\\sum_{n=1}^\\infty\\frac{1}{n^s}'), ` and ${'the Unreasonable Effectiveness of It '.repeat(4)}`);
     const found = await places(doc(title, n('page_break', null), p('x')), { runningHeader: true });

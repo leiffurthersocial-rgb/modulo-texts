@@ -152,3 +152,109 @@ test('sources given as BibTeX can be cited', () => {
   expect(document.body.children.filter((node) => node.type.name === 'heading')).toHaveLength(1);
   expect(notes).toEqual(['“gone” is cited, but isn’t among the sources.']);
 });
+
+describe('nothing is lost, however it is written', () => {
+  const words = (source: string) => lines(source).join('\n');
+
+  test('footnotes after a table caption, and in the caption', () => {
+    expect(words('Before^[zero].\n\nTable: Cap[^2]\n\n| a^[in] |\n|---|\n| b |\n\nText^[one] and[^1].\n\n[^1]: Second.\n[^2]: Third.')).toBe(
+      ['paragraph: Before^[zero].', 'table_figure(caption: Cap^[Third.] | table(table_row(table_header(paragraph: a^[in])) | table_row(table_cell(paragraph: b))))', 'paragraph: Text^[one] and^[Second.].'].join('\n'));
+    expect(words('---\nmodulo: 1\ntitle: T[^1]\nabstract: A[^1b]\n---\nB\n\n[^1]: N\n\n[^1b]: M')).toBe('title: T^[N]\nabstract(paragraph: A^[M])\nparagraph: B');
+  });
+
+  test('braces that are not a name do not take long, and stay', () => {
+    const start = performance.now();
+    const pairs = Array.from({ length: 40 }, (_, i) => `k${i}=0.${i}`).join(',');
+    expect(words(`We used: {${pairs}} for training.`)).toContain('k39=0.39} for');
+    expect(words(`Name: {${'.a'.repeat(60)}`)).toContain('{.a.a');
+    expect(performance.now() - start).toBeLessThan(300);
+    expect(words('The solution: {n=3}\n\n# The case {n=2}\n\n# B')).toBe('paragraph: The solution: {n=3}\nheading1: The case {n=2}\nheading1: B');
+  });
+
+  const row = (source: string) => {
+    const cells: string[] = [];
+    readText(source).document.body.descendants((node) => void (node.type.name === 'table_cell' && cells.push(show(node.firstChild!).replace('paragraph: ', ''))));
+    return cells;
+  };
+  test('money, norms and bars in a table', () => {
+    const table = (line: string) => `| a | b | c |\n|---|---|---|\n${line}`;
+    expect(row(table('| Coffee | \\$5 | \\$6 |'))).toEqual(['Coffee', '$5', '$6']);
+    expect(row(table('| Coffee | $5 | $6 |'))).toEqual(['Coffee', '$5', '$6']);
+    expect(row(table('| $\\|x\\|$ | $\\left\\|A\\right\\|$ | $|y|$ |'))).toEqual(['$\\|x\\|$', '$\\left\\|A\\right\\|$', '$|y|$']);
+    expect(row(table('| $P(A\\|B)$ | `p|q` | x |'))).toEqual(['$P(A|B)$', '<code>p|q</>', 'x']);
+  });
+  test('cells beyond the last column', () => {
+    const source = '| a | b |\n|---|---|\n| 1 | P(A|B) = 0.5 | more |\n| 2 | x | |';
+    expect(row(source)).toEqual(['1', 'P(A|B) = 0.5 | more', '2', 'x']);
+    expect(notes(source)).toEqual([expect.stringMatching(/^A row of a table has more cells than the first one/)]);
+  });
+
+  test('lists and formulas in the abstract', () => {
+    expect(words('---\nmodulo: 1\nabstract: |\n  We show:\n\n  - first result\n\n  $$\n  a=b\n  $$\n---\nx')).toBe('abstract(paragraph: We show: | paragraph: • first result | paragraph: $a=b$)\nparagraph: x');
+  });
+  test('header lines that are not indented, or not known', () => {
+    expect(words('---\nmodulo: 1\nabstract: |\nWe show\nthis.\n---\nx')).toBe('abstract(paragraph: We show this.)\nparagraph: x');
+    expect(words('---\nmodulo: 1\nabstract: We show\nthis.\ntitle: T\n---\nx')).toBe('title: T\nabstract(paragraph: We show this.)\nparagraph: x');
+    expect(notes('---\nmodulo: 1\nkeywords: a, b\ntemplate: thesis\nlanguage: es\n---\nx')).toEqual([
+      '“keywords” in the header has no place in the document and was left out: a, b', '“thesis” isn’t a possible value of “template”. The usual one is used.', '“es” isn’t a possible value of “language”. The usual one is used.',
+    ]);
+  });
+  test('a header without its end', () => {
+    for (const end of ['', '\n\n---\n\n# Two\n\nb']) expect(words(`---\nmodulo: 1\ntitle: T\n\n# One\n\nAll of this.${end}`)).toMatch(/^title: T\nheading1: One\nparagraph: All of this\./);
+    expect(words('---\nmodulo: 1\ntitle: T\n\nAll of this.\n\n---\n\nb')).toBe('title: T\nparagraph: All of this.\nparagraph: b');
+    expect(words('---\n\nHello there.\n\n---\n\nb')).toBe('paragraph: Hello there.\nparagraph: b');
+  });
+
+  test('numbers that belong to a heading', () => {
+    expect(words('# 1914 Outbreak\n\n# 1915 Stalemate\n\n# 1916 Verdun')).toBe('heading1: 1914 Outbreak\nheading1: 1915 Stalemate\nheading1: 1916 Verdun');
+    expect(words('# 3 Gründe\n\n# 5 Tipps')).toBe('heading1: 3 Gründe\nheading1: 5 Tipps');
+    expect(words('# Introduction\n\n# 1. Methods\n\n## 1.1 Data\n\n## 1.2 Model\n\n# 2. Results')).toBe('heading1: Introduction\nheading1: Methods\nheading2: Data\nheading2: Model\nheading1: Results');
+  });
+
+  test('brackets with a backslash are brackets, unless there is a formula in them', () => {
+    expect(words('As in \\[1, 2\\] and \\[sic\\], but \\[\\alpha\\] and \\[x^2\\].')).toBe('paragraph: As in [1, 2] and [sic], but $\\alpha$ and $x^2$.');
+  });
+
+  test('names with letters of any language, and keys with other signs', () => {
+    expect(words('# Einführung {#sec-einführung}\n\n# B\n\nSiehe @sec-einführung.')).toBe('heading1#sec-einführung: Einführung\nheading1: B\nparagraph: Siehe {sec-einführung}.');
+    const source = 'See [@müller2020], [@DBLP:conf/nips/V17; @2020x] and [@a, p. 3].\n\n```bibtex\n@misc{müller2020, title={A}}\n@misc{DBLP:conf/nips/V17, title={B}}\n@misc{2020x, title={C}}\n@misc{a, title={D}}\n```';
+    const keys: string[] = [];
+    const { document, notes: found } = readText(source);
+    document.body.descendants((node) => void (node.type.name === 'citation' && keys.push(String(node.attrs.key))));
+    expect(keys).toEqual(['müller2020', 'DBLP:conf/nips/V17', '2020x', 'a']);
+    expect(document.body.firstChild!.textContent).toContain(', p. 3');
+    expect(found).toEqual([]);
+  });
+  test('sources in an ordinary code block, missing sources and \\cite', () => {
+    const { document, notes: found } = readText('See [@smith2020], \\cite{smith2020, b} and \\citep[p. 2]{b}.\n\n```\n@article{smith2020, title={A}}\n@misc{b, title={B}}\n```');
+    expect(document.body.children.map((node) => node.type.name)).toEqual(['paragraph', 'bibliography']);
+    expect(document.body.firstChild!.children.filter((node) => node.type.name === 'citation')).toHaveLength(4);
+    expect(found).toEqual([]);
+    expect(lines('See [@smith2020].')).toEqual(['paragraph: See [@smith2020].']);
+    expect(notes('See [@smith2020].')).toEqual(['“smith2020” is cited, but the text has no sources as BibTeX. It stays as it was written.']);
+  });
+
+  test('captions written differently', () => {
+    const table = '\n\n| a |\n|---|\n| b |';
+    for (const caption of ['**Table 1: Results**', '*Table 1: Results*', '**Table 1 – Results**', 'Table 1. Results', '**Table 1:** Results', ': Results']) expect(lines(caption + table)[0], caption).toMatch(/^table_figure\(caption: Results \|/);
+    expect(lines(`2024: The good year${table}`)[0]).toBe('paragraph: 2024: The good year');
+    expect(words('![Seen from above](placeholder){#fig-a width=50%}\n*Figure 1: The setup*\n\n![D](placeholder){#fig-b}\n![E](placeholder) {#fig-c}')).toBe(
+      'figure#fig-a(caption: The setup)\nfigure#fig-b(caption: D)\nfigure#fig-c(caption: E)');
+    expect(words('![C](placeholder){#fig-a}\n\n**Figure 1.** C\n\nFigure 1: shows')).toBe('figure#fig-a(caption: C)\nparagraph: Figure 1: shows');
+  });
+
+  test('double definitions, addresses without a use and text after a code block', () => {
+    expect(notes('A[^1].\n\n[^1]: One.\n\n[^1]: Two.\n\n[1]: https://example.org "Smith 2020"')).toEqual([
+      'The footnote “1” is written twice. The second one was left out: Two.', 'This address isn’t used in the text and was left out: https://example.org Smith 2020',
+    ]);
+    expect(words(`\`\`\`text\ncode\n\`\`\`\n\n${'A long text that goes on. '.repeat(20)}`)).toMatch(/^code_block: code\nparagraph: A long/);
+  });
+  test('a heading with a name is no title', () => {
+    expect(lines('# Intro {#sec-intro}\n\nSee @sec-intro.')[0]).toBe('heading1#sec-intro: Intro');
+    expect(notes('# A\n\nSee @sec-refs. [@a]\n\n# References {#sec-refs}\n\n```bibtex\n@misc{a, title={A}}\n```')).toEqual(['Something refers to “sec-refs”, but nothing has that name.']);
+  });
+  test('lists inside numbered ones with two spaces', () => {
+    expect(words('1. one\n  - a\n    - deep\n  - b\n2. two')).toBe(
+      'ordered_list(list_item(paragraph: one | bullet_list(list_item(paragraph: a | bullet_list(list_item(paragraph: deep))) | list_item(paragraph: b))) | list_item(paragraph: two))');
+  });
+});

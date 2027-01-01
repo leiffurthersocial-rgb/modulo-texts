@@ -83,6 +83,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
   const numeric = settings.citationStyle === 'numeric';
   const listed = body.children.find((node) => node.type.name === 'bibliography');
   const cited = new Set(citations.sources.map(({ key }) => key));
+  const isCited = (node: Node) => node.type.name === 'citation' && numeric && listed !== undefined && cited.has(String(node.attrs.key));
   const terms = termsFor(settings.language);
   const layout = layoutFor(settings);
   const { labels } = computeNumbering(body, settings);
@@ -112,7 +113,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
       }
       case 'citation':
         // \cite only works with a list of sources.
-        return numeric && listed && cited.has(String(node.attrs.key)) ? `\\cite{${citeKey(String(node.attrs.key))}}` : escape(citations.byNode.get(node)!);
+        return isCited(node) ? `\\cite{${citeKey(String(node.attrs.key))}}` : escape(citations.byNode.get(node)!);
       case 'cross_ref': {
         const label = labels.get(String(node.attrs.target));
         if (!label || (!label.number && !label.text)) return '\\textbf{??}';
@@ -131,7 +132,11 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
     for (let i = 0; i < nodes.length; ) {
       const mark = nodes[i]!.marks[depth];
       let end = i + 1;
-      if (!mark) out += inlineNode(nodes[i]!);
+      if (!mark && isCited(nodes[i]!)) {
+        // Neighbours share their brackets, as on the page.
+        while (end < nodes.length && !nodes[end]!.marks.length && isCited(nodes[end]!)) end++;
+        out += `\\cite{${nodes.slice(i, end).map((node) => citeKey(String(node.attrs.key))).join(',')}}`;
+      } else if (!mark) out += inlineNode(nodes[i]!);
       else {
         while (end < nodes.length && nodes[end]!.marks[depth]?.eq(mark)) end++;
         out += WRAP[mark.type.name]!(marked(nodes.slice(i, end), depth + 1), mark);

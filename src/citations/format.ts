@@ -22,29 +22,42 @@ const WORDS: Record<Language, Words> = {
   it: { and: 'e', etAl: 'et al.', volume: 'vol.', issue: 'n.', pages: 'pp.', page: 'p.', edition: 'ed.', editors: 'a cura di', in: 'in', noDate: 's.d.', thesis: 'tesi di dottorato', masters: 'tesi di laurea magistrale' },
 };
 
-const people = (entry: Entry) => parseNames(entry.fields.author || entry.fields.editor || '');
+/** Results are kept for as long as the entry is, because every letter typed asks for all of them again. */
+function kept<T>(work: (entry: Entry, ...more: string[]) => T): (entry: Entry, ...more: string[]) => T {
+  const results = new WeakMap<Entry, Map<string, T>>();
+  return (entry, ...more) => {
+    let own = results.get(entry);
+    if (!own) results.set(entry, (own = new Map()));
+    const key = more.join(' ');
+    if (!own.has(key)) own.set(key, work(entry, ...more));
+    return own.get(key)!;
+  };
+}
+
+const people = kept((entry) => parseNames(entry.fields.author || entry.fields.editor || ''));
 export const yearOf = (entry: Entry): string | null => /\d{4}/.exec(entry.fields.year ?? entry.fields.date ?? '')?.[0] ?? (entry.fields.year ? plainLatex(entry.fields.year) : null);
 
+/** "J. P.", also for "Jean Paul", "J.P." and "JP". */
 const initials = (given: string) =>
   given.split(/[\s\u00a0]+/).filter(Boolean)
-    .map((name) => name.split('-').filter(Boolean).map((part) => `${[...part][0]}.`).join('-'))
+    .map((name) => name.split('-').map((part) => (/^\p{Lu}{2,3}$/u.test(part) ? [...part] : part.split('.').filter(Boolean)).map((word) => `${[...word][0]}.`).join('\u00a0')).filter(Boolean).join('-'))
     .join('\u00a0');
 
 /** "Müller", "Müller and Meier", "Müller et al." */
-export function shortNames(entry: Entry, language: Language): string {
-  const words = WORDS[language];
+export const shortNames: (entry: Entry, language: Language) => string = kept((entry, language) => {
+  const words = WORDS[language as Language];
   const { names, others } = people(entry);
   const [first, second] = names;
   if (!first) return plainLatex(entry.fields.title ?? entry.key).replace(/^(.{40}\S*).*$/, '$1…');
   if (names.length > 2 || others) return `${first.family} ${words.etAl}`;
   return second ? `${first.family} ${words.and} ${second.family}` : first.family;
-}
+});
 
 /** What to sort an alphabetical list by. */
-export const sortKey = (entry: Entry): string => {
+export const sortKey = kept((entry): string => {
   const names = people(entry).names.map(({ family, given }) => `${family} ${given}`).join(' ');
   return `${names || plainLatex(entry.fields.title ?? entry.key)} ${yearOf(entry) ?? ''}`;
-};
+});
 
 function nameList(names: Name[], others: boolean, style: CitationStyle, words: Words): string {
   const one = ({ given, family }: Name) => (!given ? family : style === 'numeric' ? `${initials(given)}\u00a0${family}` : `${family}, ${initials(given)}`);
@@ -66,7 +79,8 @@ function rich(latex: string, italic = false): Segment[] {
 function address(fields: Record<string, string>): Segment | null {
   const doi = fields.doi && plainLatex(fields.doi).replace(/^(https?:\/\/(dx\.)?doi\.org\/|doi:\s*)/i, '').trim();
   if (doi) return { text: `doi:${doi}`, href: `https://doi.org/${encodeURI(doi)}` };
-  const url = fields.url?.replace(/^\\url\{(.*)\}$/, '$1').replace(/\\([%#&_~])/g, '$1').trim();
+  const given = [fields.url, fields.howpublished].find((value) => value && /^\s*(\\url\s*)?\{*https?:/i.test(value));
+  const url = given?.replace(/\\url\s*(?=\{)/, '').replace(/\\([%#&_~])/g, '$1').replace(/[{}]/g, '').trim();
   if (url && /^https?:\/\//i.test(url)) return { text: url, href: url };
   if (fields.eprint && /arxiv/i.test(`${fields.archiveprefix} ${fields.eprinttype} ${fields.journal}`)) {
     return { text: `arXiv:${fields.eprint}`, href: `https://arxiv.org/abs/${encodeURI(fields.eprint)}` };
@@ -75,7 +89,9 @@ function address(fields: Record<string, string>): Segment | null {
 }
 
 /** One source as it appears in the bibliography, without its number. */
-export function formatEntry(entry: Entry, style: CitationStyle, language: Language, suffix = ''): Segment[] {
+export const formatEntry = (entry: Entry, style: CitationStyle, language: Language, suffix = ''): Segment[] => formatted(entry, style, language, suffix);
+const formatted = kept((entry, style, language, suffix) => format(entry, style as CitationStyle, language as Language, suffix!));
+function format(entry: Entry, style: CitationStyle, language: Language, suffix: string): Segment[] {
   const { fields: f, type } = entry;
   const words = WORDS[language];
   const text = (name: string) => plainLatex(f[name] ?? '').trim();
@@ -106,7 +122,7 @@ export function formatEntry(entry: Entry, style: CitationStyle, language: Langua
   if (text('edition')) place.push([{ text: `${text('edition')} ${words.edition}` }]);
   if (type === 'phdthesis' || (type === 'thesis' && !/master/i.test(f.type ?? ''))) place.push([{ text: words.thesis }]);
   if (type === 'mastersthesis' || (type === 'thesis' && /master/i.test(f.type ?? ''))) place.push([{ text: words.masters }]);
-  const publisher = text('publisher') || text('school') || text('institution') || text('organization') || text('howpublished').replace(/^https?:\S+$/, '');
+  const publisher = text('publisher') || text('school') || text('institution') || text('organization') || text('howpublished').replace(/^https?:\S+$/i, '');
   const town = text('address') || text('location');
   if (publisher) place.push([{ text: town && !publisher.includes(town) ? `${town}: ${publisher}` : publisher }]);
   const pages = text('pages').replace(/\s*[-–—]+\s*/g, '–');

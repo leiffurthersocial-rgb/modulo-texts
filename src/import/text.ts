@@ -27,17 +27,25 @@ interface Attributes {
   width: number | null;
 }
 
-const ATTRIBUTES = /\s*\{\s*((?:(?:[#.][\w:.-]+|[\w-]+=(?:"[^"]*"|[^\s}]+))\s*)+)\}\s*$/;
-function attributes(source: string): Attributes {
+/** What can stand in names and keys: letters of any language, digits and a few signs. */
+const NAME = '[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_:.-]*[\\p{L}\\p{N}_])?';
+const KEY = '[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_:.+/-]*[\\p{L}\\p{N}_])?';
+const IS_ATTRIBUTE = new RegExp(`^(?:#${NAME}|\\.[A-Za-z][\\w-]*|[A-Za-z][\\w-]*=(?:"[^"]*"|[^\\s"=,]+))$`, 'u');
+
+/** Reads what stands between braces. Null if it is something else, such as a set. */
+function attributes(source: string): Attributes | null {
+  const parts = source.match(/[\w-]+="[^"]*"|\S+/g) ?? [];
+  if (!parts.every((part) => IS_ATTRIBUTE.test(part)) || !parts.some((part) => /^[#.]|^width=/.test(part))) return null;
   const width = /(?:^|\s)width="?(\d+(?:\.\d+)?)/.exec(source);
-  return { id: /(?:^|\s)#([\w:.-]+)/.exec(source)?.[1] ?? null, width: width ? Number(width[1]) : null };
+  return { id: parts.find((part) => part.startsWith('#'))?.slice(1) ?? null, width: width ? Number(width[1]) : null };
 }
 /** Takes {#name width=70%} or \label{name} off the end of a line. */
 function withoutAttributes(line: string): { text: string; found: Attributes } {
-  const label = /\s*\\label\{([^{}]+)\}\s*$/.exec(line);
-  if (label) return { text: line.slice(0, label.index), found: { id: label[1]!, width: null } };
-  const match = ATTRIBUTES.exec(line);
-  return match ? { text: line.slice(0, match.index), found: attributes(match[1]!) } : { text: line, found: { id: null, width: null } };
+  const label = /\\label\{([^{}]+)\}\s*$/.exec(line);
+  if (label) return { text: line.slice(0, label.index).trimEnd(), found: { id: label[1]!, width: null } };
+  const match = /\{([^{}]*)\}\s*$/.exec(line);
+  const found = match && attributes(match[1]!);
+  return match && found ? { text: line.slice(0, match.index).trimEnd(), found } : { text: line, found: { id: null, width: null } };
 }
 
 // The parser
@@ -67,14 +75,11 @@ function mathBlock(state: StateBlock, startLine: number, endLine: number, silent
   }
   if (rest === null) return false;
   // Words after the formula: it is a formula within a sentence.
-  const attrs = /^\s*$/.test(rest) ? '' : ATTRIBUTES.exec(rest)?.index === 0 ? ATTRIBUTES.exec(rest)![1]! : null;
-  if (attrs === null) {
-    if (!/^\s*[.,;:]?\s*$/.test(rest)) return false;
-    lines.push(rest.trim());
-  }
+  const { text: behind, found } = withoutAttributes(rest);
+  if (!/^\s*[.,;:]?\s*$/.test(behind)) return false;
+  lines.push(behind.trim());
   if (silent) return true;
   let latex = lines.join('\n').trim();
-  const found = attributes(attrs ?? '');
   latex = latex.replace(/\\label\{([^{}]+)\}/g, (_all, name: string) => {
     found.id ??= name;
     return '';
@@ -88,39 +93,76 @@ function mathBlock(state: StateBlock, startLine: number, endLine: number, silent
   return true;
 }
 
+/** A formula between dollar signs. Not "$5 and $6", and not "\$". */
+const DOLLARS = '\\$\\$[^$]+\\$\\$|\\$(?![\\s$])(?:\\\\[^]|[^\\\\$])*?(?:[^\\s\\\\]|\\\\[^])\\$(?!\\d)';
+const DOLLARS_HERE = new RegExp(`^(?:${DOLLARS})`);
+
 function mathInline(state: StateInline, silent: boolean): boolean {
   const rest = state.src.slice(state.pos, state.posMax);
-  const match = /^\$\$([^$]+)\$\$/.exec(rest) ?? /^\$(?![\s$])((?:\\[^]|[^\\$])*?[^\s\\]|(?:\\[^]|[^\\$])*?\\[^])\$(?!\d)/.exec(rest) ?? /^\\\(([^]+?)\\\)/.exec(rest) ?? /^\\\[([^]+?)\\\]/.exec(rest);
+  const dollars = DOLLARS_HERE.exec(rest)?.[0];
+  const match = dollars ? [dollars, dollars.replace(/^\$+|\$+$/g, '')] : /^\\\(([^]+?)\\\)/.exec(rest) ?? /^\\\[([^]+?)\\\]/.exec(rest);
   if (!match) return false;
-  if (!silent) state.push('math_inline', '', 0).content = match[1]!.replace(/\s*\n\s*/g, ' ').trim();
-  state.pos += match[0].length;
+  // "\[1\]" and "\[sic\]" are how brackets are written in Markdown.
+  if (!dollars && !/\\[a-zA-Z]|(?<!\\)[\^_]/.test(match[1]!) && (rest[1] === '[' || /^\s*(?:[\d\s,.–-]+|\p{L}{3,}[^=+<>]*)\s*$/u.test(match[1]!))) return false;
+  if (!silent) state.push('math_inline', '', 0).content = match[1]!.replace(/\s*\n\s*/g, ' ').replaceAll(BAR, '|').trim();
+  state.pos += match[0]!.length;
   return true;
 }
+
+const GROUP = new RegExp(`^\\[@${KEY}(?:\\s*[;,]\\s*@${KEY})*(,\\s+[^\\]@\\[\\n]{1,40})?\\]`, 'u');
+const ALONE = new RegExp(`^\\[-@(${NAME})\\]`, 'u');
+const BARE = new RegExp(`^@(${NAME})`, 'u');
+const KEYS = new RegExp(`@(${KEY})`, 'gu');
 
 function reference(state: StateInline, silent: boolean): boolean {
   const before = state.src[state.pos - 1] ?? ' ';
   const rest = state.src.slice(state.pos, state.posMax);
-  const latex = /^\\(eq|auto|c|C)?ref\{([^{}]+)\}/.exec(rest);
-  const group = /^\[@[A-Za-z][\w:.-]*\w(?:\s*[;,]\s*@[A-Za-z][\w:.-]*\w)+\]/.exec(rest)?.[0];
-  if (group) {
-    if (!silent) {
-      for (const [markup, key] of group.matchAll(/@([A-Za-z][\w:.-]*\w)/g)) {
-        const token = state.push('reference', '', 0);
-        token.content = key!;
-        token.markup = markup;
-        token.meta = { number: false, bracketed: true };
-      }
-    }
-    state.pos += group.length;
-    return true;
-  }
-  const match = latex ?? /^\[(-?)@([A-Za-z][\w:.-]*\w)\]/.exec(rest) ?? (/[\w.]/.test(before) ? null : /^()@([A-Za-z][\w:.-]*\w)/.exec(rest));
-  if (!match) return false;
-  if (!silent) {
+  const push = (content: string, markup: string, meta: { number: boolean; bracketed: boolean }) => {
+    if (silent) return;
     const token = state.push('reference', '', 0);
-    token.content = match[2]!;
-    token.markup = match[0];
-    token.meta = { bracketed: !latex && match[0].startsWith('['), number: latex ? !/^(auto|c|C)$/.test(match[1] ?? '') : match[1] === '-' };
+    token.content = content;
+    token.markup = markup;
+    token.meta = meta;
+  };
+  let length: number;
+  // [@one; @two], [@one, p. 3] and \cite{one,two}
+  const group = GROUP.exec(rest);
+  const cite = /^\\cite(?:[pt]|author|year|alp)?\*?((?:\[[^\]]*\])*)\{([^{}]+)\}/.exec(rest);
+  const latex = /^\\(eq|auto|c|C)?ref\{([^{}]+)\}/.exec(rest);
+  const alone = ALONE.exec(rest);
+  const bare = /[\p{L}\p{N}_.]/u.test(before) ? null : BARE.exec(rest);
+  if (group || cite) {
+    const keys = cite ? cite[2]!.split(',').map((key) => key.trim()).filter(Boolean) : [...group![0].matchAll(KEYS)].map((match) => match[1]!);
+    if (!keys.length) return false;
+    const all = (group ?? cite)![0];
+    keys.forEach((key, i) => push(key, keys.length === 1 && !group?.[1] ? all : `${i ? '' : '['}@${key}${i < keys.length - 1 ? '; ' : group?.[1] ? '' : ']'}`, { number: false, bracketed: true }));
+    const place = group?.[1] ?? cite?.[1]?.replace(/^\[([^\]]*)\].*$/, ', $1');
+    if (place && !silent) state.push('reference_place', '', 0).content = place;
+    length = all.length;
+  } else if (latex) {
+    push(latex[2]!, latex[0], { bracketed: false, number: !/^(auto|c|C)$/.test(latex[1] ?? '') });
+    length = latex[0].length;
+  } else if (alone) {
+    push(alone[1]!, alone[0], { bracketed: false, number: true });
+    length = alone[0].length;
+  } else if (bare && bare[1]!.length > 1) {
+    push(bare[1]!, bare[0], { bracketed: false, number: false });
+    length = bare[0].length;
+  } else return false;
+  state.pos += length;
+  return true;
+}
+
+/** {#name width=70%} right behind a picture. */
+function pictureAttributes(state: StateInline, silent: boolean): boolean {
+  if (state.src[state.pos] !== '{' || state.pending.trim()) return false;
+  const picture = state.tokens.at(-1);
+  const match = picture?.type === 'image' ? /^\{([^{}]*)\}/.exec(state.src.slice(state.pos, state.posMax)) : null;
+  const found = match && attributes(match[1]!);
+  if (!match || !found) return false;
+  if (!silent) {
+    picture!.meta = { ...found };
+    state.pending = '';
   }
   state.pos += match[0].length;
   return true;
@@ -170,11 +212,12 @@ function createParser(): MarkdownIt {
   md.inline.ruler.before('escape', 'cross_reference', reference);
   md.inline.ruler.after('footnote_inline', 'small', small);
   md.inline.ruler.before('link', 'span', span);
+  md.inline.ruler.before('escape', 'picture_attributes', pictureAttributes);
   md.core.ruler.before('inline', 'attributes', ({ tokens }) => {
     tokens.forEach((token, i) => {
       const inside = tokens[i - 1]?.type;
       if (token.type !== 'inline' || (inside !== 'heading_open' && inside !== 'paragraph_open')) return;
-      if (inside === 'paragraph_open' && !/^(!\[|[^\n]*:\s)/.test(token.content)) return;
+      if (inside === 'paragraph_open' && !TABLE_CAPTION.test(token.content.replace(/^[*_]+/, '')) && !/^[^\n]*:\s/.test(token.content)) return;
       const { text, found } = withoutAttributes(token.content);
       token.content = text;
       token.meta = { ...found };
@@ -192,7 +235,9 @@ type Room = 'page' | 'list' | 'quote';
 const HTML_MARKS: Record<string, string> = { b: 'bold', strong: 'bold', i: 'italic', em: 'italic', u: 'underline', ins: 'underline', sup: 'superscript', sub: 'subscript', code: 'code' };
 const KINDS = /^(eq|equation|fig|figure|tab|tbl|table|sec|section)[-:_.]/i;
 const KIND_WORDS = /(?:^|[\s(])(?:eqs?\.?|equations?|gl\.?|gleichung(?:en)?|éq\.?|équations?|equazion[ei]|figs?\.?|figures?|abb\.?|abbildung(?:en)?|figur[ae]|tables?|tab\.?|tabellen?|tableaux?|tabell[ae]|sections?|sec\.?|abschnitte?|sezion[ei]|kapitel)\s$/i;
-const TABLE_CAPTION = /^(?:\*\*)?(?:table|tabelle|tableau|tabella|tbl|tab\.)?\s*\d*\s*[:.](?:\*\*)?\s+(?=\S)/i;
+/** "Table 1: " and "Figure 2 – " in front of a caption, and ": ", which Pandoc uses for tables. */
+const TABLE_CAPTION = /^\s*(?:(?:table|tabelle|tableau|tabella|tbl|tab\.?)\s*\d*\s*(?:[:.]|\s[–—-])[*_]*|:)\s+(?=\S)/i;
+const FIGURE_CAPTION = /^\s*(?:figure|fig\.?|abbildung|abb\.?|figura)\s*\d*\s*(?:[:.]|\s[–—-])[*_]*\s+(?=\S)/i;
 const ABSTRACT = new Set(['abstract', 'summary', 'zusammenfassung', 'kurzfassung', 'résumé', 'resume', 'sommario', 'riassunto']);
 
 const SOURCES = new Set(['references', 'bibliography', 'sources', 'works cited', 'literatur', 'literaturverzeichnis', 'quellen', 'références', 'bibliographie', 'riferimenti', 'bibliografia']);
@@ -207,9 +252,12 @@ class Reader {
   bibliography = '';
   private sources: ReadonlyMap<string, unknown> = new Map();
   private cited = new Set<string>();
-  private env: { footnotes?: { list?: { label?: string; content?: string; tokens?: Token[] }[] } } = {};
+  /** Shared by all parts of the document, so that a footnote can be written anywhere. */
+  private readonly env: { footnotes?: { list?: { label?: string; content?: string; tokens?: Token[] }[] }; references?: Record<string, { href: string; title: string }> } = {};
   private notesByLabel = new Map<string, Token[]>();
   private used = new Set<string>();
+  private readonly addresses = new Set<string>();
+  private readonly twice: [string, Token[]][] = [];
   private after: Node[] = [];
 
   constructor(private readonly language: DocumentSettings['language']) {}
@@ -218,10 +266,9 @@ class Reader {
     if (!this.notes.includes(text)) this.notes.push(text);
   }
 
-  blocks(source: string): Node[] {
-    this.env = {};
+  blocks(source: string, room: Room = 'page'): Node[] {
     const all = this.md.parse(source, this.env);
-    const isBibtex = (token: Token) => token.type === 'fence' && /^(bibtex|biblatex|bib)\b/i.test(token.info.trim());
+    const isBibtex = (token: Token) => token.type === 'fence' && (/^(bibtex|biblatex|bib)\b/i.test(token.info.trim()) || (/^(text|txt|latex|tex)?$/i.test(token.info.trim()) && /^\s*@[a-z]+\s*\{[^{}]*,/i.test(token.content)));
     const given = all.filter(isBibtex).map((token) => token.content.trim());
     if (given.length) {
       this.bibliography = [this.bibliography, ...given].filter(Boolean).join('\n\n');
@@ -230,13 +277,17 @@ class Reader {
       problems.forEach((problem) => this.note(problem));
     }
     const tokens = all.filter((token) => !isBibtex(token));
-    for (const token of tokens) if ((token.meta as Partial<Attributes> | null)?.id) this.known.add((token.meta as Partial<Attributes>).id!);
-    const text = this.takeNotes(tokens);
-    return this.row(text, 'page');
+    for (const token of tokens.flatMap((each) => [each, ...(each.children ?? [])])) {
+      const id = (token.meta as Partial<Attributes> | null)?.id;
+      if (typeof id === 'string') this.known.add(id);
+      if (token.type === 'link_open') this.addresses.add(String(token.attrGet('href')));
+      if (token.type === 'image') this.addresses.add(String(token.attrGet('src')));
+    }
+    const made = this.row(this.takeNotes(tokens), room);
+    return room === 'page' ? made : [...made, ...this.after.splice(0)];
   }
 
   line(source: string): Node[] {
-    this.env = {};
     return this.inline(this.md.parseInline(source.replace(/\s*\n\s*/g, ' '), this.env)[0]?.children ?? []);
   }
 
@@ -245,8 +296,12 @@ class Reader {
     const rest: Token[] = [];
     let note: Token[] | null = null;
     for (const token of tokens) {
-      if (token.type === 'footnote_reference_open') this.notesByLabel.set((token.meta as { label: string }).label, (note = []));
-      else if (token.type === 'footnote_reference_close') note = null;
+      if (token.type === 'footnote_reference_open') {
+        const { label } = token.meta as { label: string };
+        note = [];
+        if (!this.notesByLabel.has(label)) this.notesByLabel.set(label, note);
+        else this.twice.push([label, note]);
+      } else if (token.type === 'footnote_reference_close') note = null;
       else (note ?? rest).push(token);
     }
     return rest;
@@ -279,14 +334,21 @@ class Reader {
       const next = end + 1;
       // A caption stands in the line above its table, or in the line below.
       if (token.type === 'paragraph_open' && room === 'page') {
-        const beside = tokens[next]?.type === 'table_open' || (out.at(-1)?.type.name === 'table_figure' && !out.at(-1)!.firstChild!.childCount);
-        const content = inside[0]!.content;
-        const caption = TABLE_CAPTION.exec(content);
-        if (beside && caption) {
-          const nodes = this.line(content.slice(caption[0].length));
+        const last = out.at(-1);
+        const isAbove = tokens[next]?.type === 'table_open';
+        const beside = isAbove || (last?.type.name === 'table_figure' && !last.firstChild!.childCount);
+        const caption = beside ? this.caption(inside[0]!, TABLE_CAPTION) : null;
+        if (caption) {
           const id = (inside[0]!.meta as Attributes | null)?.id ?? null;
-          if (tokens[next]?.type === 'table_open') waiting = { nodes, id };
-          else out.push(tableFigure(this.id(id), nodes, out.pop()!.lastChild!));
+          if (isAbove) waiting = { nodes: caption, id };
+          else out.push(tableFigure(this.id(id), caption, out.pop()!.lastChild!));
+          i = next;
+          continue;
+        }
+        // A picture has its caption in brackets. Many write it once more below.
+        const below = last?.type.name === 'figure' && tokens[i - 1]?.type === 'paragraph_close' ? this.caption(inside[0]!, FIGURE_CAPTION) : null;
+        if (below && (isMarked(inside[0]!.content) || sameWords(below, last!.firstChild!.children))) {
+          out.push(withCaption(out.pop()!, below));
           i = next;
           continue;
         }
@@ -304,6 +366,23 @@ class Reader {
     return out;
   }
 
+  /** The words of a caption without "Table 1:" in front of them, or null if the line isn't one. */
+  private caption(content: Token, start: RegExp): Node[] | null {
+    if (!start.test(content.content.replace(/^[*_]+/, ''))) return null;
+    const nodes = this.inline(content.children ?? []);
+    let length = start.exec(nodes.map((node) => node.text ?? '\ufffc').join(''))?.[0].length ?? 0;
+    if (!length) return null;
+    // Bold or italic as a whole is only how a caption is set apart.
+    const common = nodes.reduce<readonly Mark[]>((marks, node) => marks.filter((mark) => mark.isInSet(node.marks)), nodes[0]!.marks).filter((mark) => /^(bold|italic)$/.test(mark.type.name));
+    const rest: Node[] = [];
+    for (const node of nodes) {
+      const cut = node.isText ? Math.min(length, node.text!.length) : 0;
+      length -= cut;
+      if (!node.isText || cut < node.text!.length) rest.push((cut ? node.cut(cut) : node).mark(node.marks.filter((mark) => !common.includes(mark))));
+    }
+    return trimmed(rest);
+  }
+
   private block(token: Token, inside: Token[], room: Room): Node[] {
     const meta = (token.type === 'heading_open' || token.type === 'paragraph_open' ? inside[0]?.meta : token.meta) as (Attributes & { numbered?: boolean }) | null;
     switch (token.type) {
@@ -312,7 +391,7 @@ class Reader {
         if (room !== 'page') return [schema.node('paragraph', null, content.map((node) => node.mark(schema.mark('bold').addToSet(node.marks))))];
         return [schema.node('heading', { level: Math.min(3, Number(token.tag.slice(1))), id: this.id(meta?.id) }, content)];
       }
-      case 'paragraph_open': return this.paragraph(inside[0]!, room, meta);
+      case 'paragraph_open': return this.paragraph(inside[0]!, room);
       case 'math_block': {
         const latex = this.formula(token.content, true);
         if (room === 'quote') return [schema.node('paragraph', null, [schema.node('math_inline', { latex })])];
@@ -347,7 +426,7 @@ class Reader {
     }
   }
 
-  private paragraph(content: Token, room: Room, meta: Attributes | null): Node[] {
+  private paragraph(content: Token, room: Room): Node[] {
     const text = content.content.trim();
     if (room === 'page') {
       if (/^\\(newpage|pagebreak|clearpage)(\{\})?$/.test(text)) return [schema.node('page_break')];
@@ -357,8 +436,10 @@ class Reader {
     const children = content.children ?? [];
     const pictures = children.filter((token) => token.type === 'image');
     const words = children.filter((token) => token.type !== 'image');
-    const figures = pictures.map((token) => this.figure(token, pictures.length === 1 ? meta : null));
-    const line = this.inline(words);
+    const figures = pictures.map((token) => this.figure(token, token.meta as Attributes | null));
+    const own = figures.length === 1 && children[0]?.type === 'image' ? this.caption({ ...content, content: words.map((token) => token.markup + token.content).join('').trim(), children: words } as Token, FIGURE_CAPTION) : null;
+    const line = own ? [] : this.inline(words);
+    if (own) figures[0] = withCaption(figures[0]!, own);
     const isEmpty = line.every((node) => node.isText && !node.text!.trim());
     if (room === 'page') return [...(isEmpty ? [] : [schema.node('paragraph', null, line)]), ...figures];
     this.after.push(...figures);
@@ -430,10 +511,14 @@ class Reader {
           if (!this.known.has(token.content) && (this.sources.has(token.content) || (bracketed && this.sources.size && !KINDS.test(token.content)))) {
             this.cited.add(token.content);
             atom(schema.node('citation', { key: token.content }));
-          } else if (!this.known.has(token.content) && !KINDS.test(token.content)) text(token.markup);
+          } else if (!this.known.has(token.content) && !KINDS.test(token.content)) {
+            if (bracketed) this.note(`“${token.content}” is cited, but the text has no sources as BibTeX. It stays as it was written.`);
+            text(token.markup);
+          }
           else atom(schema.node('cross_ref', { target: token.content, form: (token.meta as { number: boolean }).number || KIND_WORDS.test(before.slice(-20)) ? 'number' : 'full' }));
           break;
         }
+        case 'reference_place': text(`${token.content}${out.at(-1)?.isText ? ']' : ''}`); break;
         case 'footnote_ref': {
           const entry = this.env.footnotes?.list?.[(token.meta as { id: number }).id];
           const written = entry?.label === undefined ? undefined : this.notesByLabel.get(entry.label);
@@ -478,10 +563,19 @@ class Reader {
   /** Called at the end: what was written but leads nowhere. */
   check(nodes: readonly Node[]): void {
     for (const label of this.notesByLabel.keys()) if (!this.used.has(label)) this.note(`The footnote “${label}” isn’t used in the text and was left out.`);
-    const missing = new Set<string>();
-    for (const node of nodes) node.descendants((child) => {
-      if (child.type.name === 'cross_ref' && !this.ids.has(String(child.attrs.target))) missing.add(String(child.attrs.target));
-    });
+    for (const [label, tokens] of this.twice) this.note(`The footnote “${label}” is written twice. The second one was left out: ${this.noteText(tokens).map((node) => node.text ?? '').join('')}`);
+    for (const { href, title } of Object.values(this.env.references ?? {})) if (!this.addresses.has(href)) this.note(`This address isn’t used in the text and was left out: ${[href, title].filter(Boolean).join(' ')}`);
+    const present = new Set<string>();
+    const targets = new Set<string>();
+    for (const top of nodes) {
+      const visit = (node: Node) => {
+        if (node.attrs.id) present.add(String(node.attrs.id));
+        if (node.type.name === 'cross_ref') targets.add(String(node.attrs.target));
+      };
+      visit(top);
+      top.descendants(visit);
+    }
+    const missing = [...targets].filter((target) => !present.has(target));
     for (const key of this.cited) if (!this.sources.has(key)) this.note(`“${key}” is cited, but isn’t among the sources.`);
     for (const name of missing) this.note(`Something refers to “${name}”, but nothing has that name.`);
   }
@@ -507,6 +601,16 @@ function closing(tokens: readonly Token[], start: number): number {
 
 const tableFigure = (id: string | null, caption: Node[], table: Node) => schema.node('table_figure', { id }, [schema.node('caption', null, caption), table]);
 
+const withCaption = (figure: Node, caption: Node[]) => {
+  const words = figure.firstChild!.textContent;
+  return figure.type.create({ ...figure.attrs, alt: figure.attrs.alt || (sameWords(caption, figure.firstChild!.children) ? '' : words) }, schema.node('caption', null, caption));
+};
+const isMarked = (source: string) => /^[*_]/.test(source.trim());
+const sameWords = (a: readonly Node[], b: readonly Node[]) => {
+  const words = (nodes: readonly Node[]) => nodes.map((node) => node.text ?? String(node.attrs.latex ?? '')).join('').replace(/[\s.]+/g, ' ').trim();
+  return words(a) === words(b);
+};
+
 /** Without spaces and line breaks at either end. */
 function trimmed(nodes: Node[]): Node[] {
   const list = [...nodes];
@@ -526,31 +630,78 @@ function findDocument(text: string): string {
   if (!fence || !isWhole) return lines.slice(Math.max(from, 0)).join('\n');
   const first = start >= 0 ? start : from + 1;
   const last = lines.findLastIndex((line) => line.trim() === fence);
+  // A few words after the block belong to the answer. More than that is the document, and the block a part of it.
+  if (start < 0 && lines.slice(last + 1).join(' ').trim().length > 300) return lines.slice(from).join('\n');
   return lines.slice(first, last > first ? last : undefined).join('\n');
 }
 
+/** Stands for a bar in a formula while the rows of a table are taken apart. */
+const BAR = '\ue000';
+const IN_ROW = new RegExp(`(\`+)[^\`\\n]+?\\1|${DOLLARS}|\\\\\\([^]+?\\\\\\)|\\\\[^]`, 'g');
+/** A bar inside a formula or code does not end a cell. */
+function withoutInnerBars(line: string): string {
+  return line.replace(IN_ROW, (part) => {
+    if (part.startsWith('`')) return part.replace(/(?<!\\)\|/g, '\\|');
+    if (!/^(\$|\\\()/.test(part)) return part;
+    // Two bars with a backslash are a norm. A single one is a plain bar, written as Markdown asks for.
+    const isNorm = (part.replace(/\\\\/g, '').match(/\\\|/g)?.length ?? 0) % 2 === 0;
+    return part.replace(/\\\\|\\?\|/g, (bar) => (bar === '\\\\' ? bar : bar.startsWith('\\') && isNorm ? `\\${BAR}` : BAR));
+  });
+}
+
+/** The cells of a row, which ends with a bar or not. */
+const cellsOf = (line: string) => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/);
+
 /** Small repairs that are easier to make in the text than in what was read from it. */
-function prepared(text: string): string {
+function prepared(text: string, note: (text: string) => void): string {
   let fence: string | null = null;
+  let columns = 0;
+  /** How far the lines inside an item of a numbered list are moved, as they need three spaces. */
+  let shift: number | null = null;
+  let item = 0;
   const out: string[] = [];
-  for (const line of text.split('\n')) {
+  for (const source of text.split('\n')) {
+    let line = source;
     const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
+    if (!fence) {
+      const number = /^(\d+[.)]\s+)\S/.exec(line);
+      const depth = line.length - line.trimStart().length;
+      if (number) [item, shift] = [number[1]!.length, null];
+      else if (line.trim() && !depth) item = 0;
+      else if (item && line.trim()) line = ' '.repeat((shift ??= /^\s+([-*+]|\d+[.)])\s/.test(line) ? Math.max(0, item - depth) : 0)) + line;
+    }
     if (mark && (!fence || (mark.startsWith(fence) && line.trim() === mark))) fence = fence ? null : mark;
     else if (!fence) {
       // The line below a table would become another row of it.
       if (out.at(-1)?.trim().startsWith('|') && !line.includes('|') && line.trim()) out.push('');
-      // A bar inside a formula or code does not end a cell.
       if (line.trim().startsWith('|')) {
-        out.push(line.replace(/\$[^$\n]+\$|`[^`\n]+`/g, (part) => part.replace(/(?<!\\)\|/g, '\\|').replace(/\\\\\|/g, '\\\\|')));
+        line = withoutInnerBars(line);
+        const cells = cellsOf(line);
+        if (/^[\s|:-]+$/.test(line) && line.includes('-') && out.at(-1)?.trim().startsWith('|') && !columns) columns = cellsOf(out.at(-1)!).length;
+        else if (columns && cells.length > columns) {
+          const extra = cells.slice(columns);
+          const kept = cells.slice(0, columns);
+          if (extra.some((cell) => cell.trim())) {
+            kept[columns - 1] += `\\|${extra.join('\\|')}`;
+            note(`A row of a table has more cells than the first one. The rest is in its last cell: ${kept[columns - 1]!.replaceAll('\\|', '|').trim()}`);
+          }
+          line = `|${kept.join('|')}|`;
+        }
+        out.push(line);
         continue;
       }
     }
+    columns = 0;
     out.push(line);
   }
   return out.join('\n');
 }
 
-function settingsFrom(header: ReadonlyMap<string, string>): DocumentSettings {
+const HEADER = ['modulo', 'title', 'subtitle', 'authors', 'author', 'affiliation', 'affiliations', 'institution', 'abstract', 'lang'];
+const SETTINGS = ['template', 'font', 'language', 'paper', 'citationStyle', 'margins', 'fontSize', 'lineSpacing', 'numberHeadings', 'runningHeader', 'pageNumbers'];
+const KNOWN = new Set([...HEADER, ...SETTINGS].map((name) => name.toLowerCase()));
+
+function settingsFrom(header: ReadonlyMap<string, string>, note: (text: string) => void): DocumentSettings {
   const given = (name: string) => header.get(name.toLowerCase())?.trim() ?? '';
   const match = (options: object, value: string) => {
     const wanted = value.toLowerCase().replace(/[\s_]/g, '-');
@@ -565,22 +716,43 @@ function settingsFrom(header: ReadonlyMap<string, string>): DocumentSettings {
     font: exact(FONTS, given('font')),
     language: match(LANGUAGES, given('language') || given('lang')),
     paper: /letter/i.test(given('paper')) ? 'us-letter' : /a4/i.test(given('paper')) ? 'a4' : undefined,
-    citationStyle: /author|year|apa|harvard/i.test(given('citationStyle')) ? 'author-year' : undefined,
+    citationStyle: /author|year|apa|harvard/i.test(given('citationStyle')) ? 'author-year' : /num|ieee|vancouver/i.test(given('citationStyle')) ? 'numeric' : undefined,
     margins: given('margins').toLowerCase() || undefined,
     fontSize: Number.parseFloat(given('fontSize')) || undefined,
     lineSpacing: Number.parseFloat(given('lineSpacing')) || undefined,
     numberHeadings: flag(given('numberHeadings')), runningHeader: flag(given('runningHeader')), pageNumbers: flag(given('pageNumbers')),
   };
   for (const [key, value] of Object.entries(values)) if (value !== undefined) settings[key] = value;
-  return normalizeSettings(settings);
+  const result = normalizeSettings(settings);
+  for (const name of SETTINGS) {
+    const value = given(name);
+    const isUsed = name === 'template' ? exact(TEMPLATES, value) : values[name] !== undefined && result[name as keyof DocumentSettings] === values[name];
+    if (value && !isUsed) note(`“${value}” isn’t a possible value of “${name}”. The usual one is used.`);
+  }
+  return result;
 }
 
-const headingNumber = /^\s*(?:\d+(?:\.\d+)*\.?|[IVX]+\.)\s+(?=\S)/;
-/** Numbers typed in front of headings would stand beside the ones the document gives them. */
+const headingNumber = /^\s*(?:(\d+(?:\.\d+)*)[.)]?|([IVX]+)\.)\s+(?=\S)/;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
+/**
+ * Numbers typed in front of headings would stand beside the ones the document gives them. They are only taken away if
+ * they count: 1, 1.1, 1.2, 2. In "1914 Outbreak" and "5 Tips" they belong to the words.
+ */
 function withoutNumbers(nodes: Node[]): Node[] {
   const headings = nodes.filter((node) => node.type.name === 'heading');
-  const typed = headings.filter((node) => headingNumber.test(node.firstChild?.text ?? ''));
-  if (typed.length < 2 || typed.length < headings.length * 0.6) return nodes;
+  const numbers = headings.flatMap((node) => {
+    const match = headingNumber.exec(node.firstChild?.text ?? '');
+    return match ? [match[1] ? match[1].split('.').map(Number) : [ROMAN.indexOf(match[2]!) + 1]] : [];
+  });
+  let last: number[] = [];
+  const counts = numbers.every((number) => {
+    const before = last;
+    last = number;
+    if (!before.length) return number.length === 1 && number[0]! <= 1;
+    if (number.length === before.length + 1) return number.at(-1)! <= 1 && before.every((part, i) => part === number[i]);
+    return number.length <= before.length && number.every((part, i) => part === before[i]! + (i === number.length - 1 ? 1 : 0));
+  });
+  if (numbers.length < 2 || !counts) return nodes;
   return nodes.map((node) => {
     const length = node.type.name === 'heading' ? (headingNumber.exec(node.firstChild?.text ?? '')?.[0].length ?? 0) : 0;
     return length ? node.cut(length) : node;
@@ -588,15 +760,19 @@ function withoutNumbers(nodes: Node[]): Node[] {
 }
 
 export function readText(source: string): ImportedText {
-  const { header, body } = readHeader(findDocument(source));
-  const settings = settingsFrom(header);
+  const { values: header, names, body } = readHeader(findDocument(source), KNOWN);
+  const problems: string[] = [];
+  const settings = settingsFrom(header, (problem) => problems.push(problem));
   const reader = new Reader(settings.language);
-  let blocks = reader.blocks(prepared(body));
+  const note = (problem: string) => reader.note(problem);
+  for (const [name, value] of header) if (!KNOWN.has(name) && value) note(`“${names.get(name)}” in the header has no place in the document and was left out: ${value.replace(/\s+/g, ' ')}`);
+  problems.forEach(note);
+  let blocks = reader.blocks(prepared(body, note));
   const front: Node[] = [];
   const isHeading = (node: Node | undefined, level: number) => node?.type.name === 'heading' && node.attrs.level === level;
 
-  // Ordinary Markdown has its title in the only large heading.
-  if (!header.get('title') && isHeading(blocks[0], 1) && !blocks.slice(1).some((node) => isHeading(node, 1))) {
+  // Ordinary Markdown has its title in the only large heading. One with a name is a section.
+  if (!header.get('title') && isHeading(blocks[0], 1) && !blocks[0]!.attrs.id && !blocks.slice(1).some((node) => isHeading(node, 1))) {
     front.push(schema.node('title', null, blocks[0]!.content));
     blocks = blocks.slice(1).map((node) => (node.type.name === 'heading' ? schema.node('heading', { ...node.attrs, level: Math.max(1, Number(node.attrs.level) - 1) }, node.content) : node));
   } else if (header.get('title')) front.push(schema.node('title', null, reader.line(header.get('title')!)));
@@ -605,8 +781,12 @@ export function readText(source: string): ImportedText {
     if (value) front.push(schema.node(name, null, reader.line(value)));
   }
   const onlyText = (nodes: Node[]) => nodes.filter((node) => node.type.name === 'paragraph' && node.childCount);
-  if (header.get('abstract')) front.push(...abstract(onlyText(reader.blocks(header.get('abstract')!))));
-  else if (blocks[0]?.type.name === 'heading' && ABSTRACT.has(blocks[0].textContent.trim().toLowerCase())) {
+  if (header.get('abstract')) {
+    const read = reader.blocks(prepared(header.get('abstract')!, note), 'quote');
+    front.push(...abstract(onlyText(read)));
+    // Pictures and tables can't be in an abstract.
+    blocks = [...read.filter((node) => node.type.name !== 'paragraph'), ...blocks];
+  } else if (blocks[0]?.type.name === 'heading' && ABSTRACT.has(blocks[0].textContent.trim().toLowerCase())) {
     const end = blocks.findIndex((node, i) => i > 0 && node.type.name !== 'paragraph');
     const text = blocks.slice(1, end < 0 ? undefined : end);
     front.push(...abstract(onlyText(text)));

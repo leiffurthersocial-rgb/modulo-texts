@@ -18,6 +18,7 @@ import { currentBlock } from './plugins/current';
 import { citationsIn, numberingOf, numbers, numbersKey } from './plugins/numbers';
 import { copiedText } from './plugins/copy';
 import { cleanPastedHtml } from './plugins/paste';
+import { sourceList } from './plugins/sourceList';
 import { suggest } from './plugins/suggest';
 import { emptyLine } from './emptyLine';
 import { nodeViews, type ImageSource } from './views';
@@ -64,6 +65,7 @@ export class ModuloEditor {
         keymap(baseKeymap),
         history({ newGroupDelay: 400 }),
         uniqueIds(),
+        sourceList(),
         numbers(() => ({ settings: this.settings, bibliography: this.bibliography })),
         currentBlock(),
         mathField(),

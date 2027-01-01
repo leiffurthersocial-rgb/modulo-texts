@@ -119,6 +119,8 @@
 #let noted(body) = { set text(costs: (widow: 0%, orphan: 0%)); body }
 // A list inside a list sits as close as its items do.
 #let nested(body) = { set block(above: leading(l.lineHeight), below: leading(l.lineHeight)); body }
+// STIX Two Text has no root sign, and the one of the math font hangs below the line.
+#let root-sign = text(font: if l.font == "STIX Two Text" { "DejaVu Sans Mono" } else { l.font }, "√")
 // An empty line the writer left between two paragraphs.
 #let blank-line = v(l.lineHeight * body-size)
 #let missing-image = rect(width: 60%, height: 3cm, stroke: 0.5pt + luma(150), align(center + horizon, text(fill: luma(90), "Image not found")))
@@ -303,8 +305,6 @@
   show math.equation.where(block: true): set text(top-edge: "cap-height", bottom-edge: "baseline")
   show regex("\S{30,}"): it => breakable(it.text)
 
-  // STIX Two Text has no root sign, and the one of the math font hangs below the line.
-  show "√": set text(font: if l.font == "STIX Two Text" { ("DejaVu Sans Mono", l.font) } else { l.font })
   show raw: set text(font: "DejaVu Sans Mono", size: em(l.codeSize))
   show link: it => if type(it.dest) == str { text(fill: rgb("#1d4f7c"), it) } else { it }
 

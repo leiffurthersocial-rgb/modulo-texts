@@ -8,6 +8,7 @@ import { schema } from '../schema/schema';
 import { sampleBody } from '../schema/sample';
 import { DEFAULT_SETTINGS, TEMPLATE_SETTINGS, type DocumentSettings } from '../schema/settings';
 import type { Node } from 'prosemirror-model';
+import { readText } from '../import/text';
 import { toLatex } from './latex';
 import { toMarkdown } from './markdown';
 
@@ -109,4 +110,20 @@ test('citations and sources as source text', () => {
   const latex = (style: DocumentSettings['citationStyle']) => toLatex(given(style), new Map()).source.split('\\begin{document}')[1];
   expect(latex('numeric')).toMatchSnapshot();
   expect(latex('author-year')).toMatchSnapshot();
+});
+
+test('neighbouring citations share one \\cite, and bars stay inside the cells of a Markdown table', () => {
+  const bibliography = '@misc{a, title={A}}\n@misc{b, title={B}}';
+  const cite = (key: string) => n('citation', { key });
+  const body = doc(p('See ', cite('a'), cite('b'), ' [sic].'), table('t', 'C', [['a', 'b'], ['x|y', '$5']]), n('bibliography', null));
+  const document = { body, settings: DEFAULT_SETTINGS, bibliography };
+  expect(toLatex(document, new Map()).source).toContain('See \\cite{a,b} ');
+  const opened = readText(toMarkdown(document, new Map()).source).document.body;
+  const words: string[] = [];
+  opened.descendants((node) => void (node.isTextblock && words.push(node.textContent)));
+  expect(words).toContain('See [1, 2] [sic].');
+  expect(words).toContain('x|y');
+  expect(words).toContain('$5');
+  const withFormula = n('table_figure', { id: 't' }, n('caption', null), n('table', null, n('table_row', null, n('table_cell', null, p(math('\\|x\\| + |y|'))))));
+  expect(toMarkdown({ ...document, body: doc(withFormula) }, new Map()).source).toContain('$\\Vert x\\Vert  + \\vert y\\vert$');
 });

@@ -121,6 +121,13 @@ export function parseBibtex(source: string): Bibliography {
       at = next < 0 ? source.length : start + 1 + next;
     }
   }
+  // A chapter can leave what it shares with the others to the entry of the whole volume.
+  for (const entry of entries.values()) {
+    const whole = entry.fields.crossref && entries.get(entry.fields.crossref);
+    if (!whole || whole === entry) continue;
+    const { title, ...shared } = whole.fields;
+    entry.fields = { ...shared, ...(title ? { booktitle: title } : {}), ...entry.fields };
+  }
   if (!entries.size && !problems.length && source.trim()) problems.push('No sources found. Paste the contents of a .bib file.');
   return { entries, problems };
 }
@@ -133,7 +140,12 @@ const LETTERS: Record<string, string> = {
   aa: 'å', AA: 'Å', o: 'ø', O: 'Ø', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', ss: 'ß', l: 'ł', L: 'Ł', i: 'ı', j: 'ȷ',
   TeX: 'TeX', LaTeX: 'LaTeX', BibTeX: 'BibTeX', dh: 'ð', DH: 'Ð', th: 'þ', TH: 'Þ', dj: 'đ', DJ: 'Đ', textendash: '–', textemdash: '—', textquoteright: '’', textquoteleft: '‘',
   ldots: '…', dots: '…', textregistered: '®', texttrademark: '™', copyright: '©', S: '§', textbackslash: '\\', textasciitilde: '~', slash: '/',
+  textless: '<', textgreater: '>', textmu: 'µ', textdegree: '°', textpm: '±', texttimes: '×', textasciicircum: '^', textunderscore: '_', textbar: '|', textellipsis: '…',
+  textquotedblleft: '“', textquotedblright: '”', textquotesingle: "'", textperiodcentered: '·', textbullet: '•', textsection: '§', texteuro: '€', pounds: '£', P: '¶', ng: 'ŋ', NG: 'Ŋ',
 };
+/** Commands that change how the following letters look. */
+const LOOKS = /^(em|it|bf|sc|sl|tt|rm|sf|up|tiny|small|large|normalfont|itshape|bfseries|scshape|upshape|relax|protect|selectfont|ignorespaces|newblock|noindent)$/;
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', '#39': '’', nbsp: '\u00a0', ndash: '–', mdash: '—' };
 
 /** LaTeX text as plain text: accents become letters, and braces and commands disappear. */
 export function plainLatex(latex: string): string {
@@ -143,7 +155,8 @@ export function plainLatex(latex: string): string {
       return (letter + ACCENTS[sign]!).normalize('NFC');
     })
     .replace(/\\(?:url|href\{[^}]*\})\s*(?=\{)/g, '')
-    .replace(/\\([a-zA-Z]+)\s*/g, (_all, command: string) => LETTERS[command] ?? '')
+    .replace(/<\/?(?:i|b|em|strong|sub|sup|scp|inf)>/gi, '')
+    .replace(/\\([a-zA-Z]+)(\s*)(?=(\{?))/g, (_all, command: string, space: string, brace: string) => LETTERS[command] ?? (brace || LOOKS.test(command) ? '' : command + space))
     .replace(/\\([&%$#_{}])/g, (_all, char: string) => ({ '{': '\u0001', '}': '\u0002' })[char] ?? char)
     .replace(/\\[,;: ]/g, ' ')
     .replace(/\\[-/!]/g, '')
@@ -155,6 +168,7 @@ export function plainLatex(latex: string): string {
     .replace(/--/g, '–')
     .replace(/``/g, '“')
     .replace(/''/g, '”')
+    .replace(/&(amp|lt|gt|quot|apos|#39|nbsp|ndash|mdash);/g, (_all, name: string) => ENTITIES[name]!)
     .normalize('NFC');
 }
 

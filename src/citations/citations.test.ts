@@ -85,3 +85,32 @@ describe('citations in the text', () => {
     expect(sources[0]!.segments[0]!.text).toContain('(2020a)');
   });
 });
+
+describe('what other programs write', () => {
+  const made = (source: string, style: CitationStyle = 'numeric') => {
+    const all = parseBibtex(source).entries;
+    const segments = formatEntry([...all.values()][0]!, style, 'en-GB');
+    return { text: segments.map(({ text }) => text).join('').replaceAll('\u00a0', ' '), href: segments.find(({ href }) => href)?.href };
+  };
+  test('an address in howpublished, and braces in one', () => {
+    expect(made('@misc{a, author={Smith, J.}, title={My page}, howpublished={\\url{https://example.org/page}}, year={2020}}')).toEqual({ text: 'J. Smith, “My page”, 2020, https://example.org/page.', href: 'https://example.org/page' });
+    expect(made('@misc{a, title={T}, url={https://example.org/a{\\_}b?x=1{\\&}y=2}}').href).toBe('https://example.org/a_b?x=1&y=2');
+  });
+  test('fields of the volume an entry is part of', () => {
+    expect(made('@inproceedings{a, author={Smith, J.}, title={T}, crossref={conf}}\n@proceedings{conf, title={Proc. X}, year={2019}, publisher={ACM}}').text).toBe('J. Smith, “T”, in Proc. X, ACM, 2019.');
+  });
+  test('signs, initials and HTML', () => {
+    expect(plainLatex(String.raw`p {\textless} 0.05 and 5 {\textmu}m, 20 {\textdegree}C {\textpm} 1, \unknown x, {\em y}`)).toBe('p < 0.05 and 5 µm, 20 °C ± 1, unknown x, y');
+    expect(plainLatex('A \\&amp; B &amp; C in <i>Drosophila</i>')).toBe('A & B & C in Drosophila');
+    expect(made('@misc{a, author={Smith, J.P. and Hill, EL and Sartre, J.-P. and Ng, Jo}, title={T}, year={2020}}').text).toMatch(/^J\. P\. Smith, E\. L\. Hill, J\.-P\. Sartre, and J\. Ng,/);
+  });
+  test('hundreds of sources are quick after the first time', () => {
+    const names = Array.from({ length: 7 }, (_, i) => `Family${i}, Given Name${i}`).join(' and ');
+    const many = parseBibtex(Array.from({ length: 400 }, (_, i) => `@article{k${i}, author={${names}}, title={Title ${i}}, journal={J}, year={${1900 + (i % 100)}}}`).join('\n')).entries;
+    const body = doc(...Array.from({ length: 400 }, (_, i) => p('x', n('citation', { key: `k${i}` }), ' y ', n('citation', { key: `k${(i * 7) % 400}` }))));
+    const first = computeCitations(body, many, 'author-year', 'en-GB');
+    const start = performance.now();
+    for (let i = 0; i < 5; i++) expect(computeCitations(body, many, 'author-year', 'en-GB').sources).toBe(first.sources);
+    expect((performance.now() - start) / 5).toBeLessThan(25);
+  });
+});

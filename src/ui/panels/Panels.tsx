@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentSession } from '../../app/session';
 import type { PdfResult, Typesetter } from '../../app/typesetter';
 import type { ModuloEditor } from '../../editor/editor';
@@ -10,7 +10,7 @@ import {
 } from '../../schema/settings';
 import { fileName } from '../../storage/files';
 import type { Store, Version } from '../../storage/store';
-import { ACTIONS, searchActions, showKeys, usable, type Action } from '../actions';
+import { ACTIONS, keysOf, searchActions, showKeys, usable, type Action } from '../actions';
 import { Dialog, Picker } from '../parts';
 
 const isTouch = () => navigator.maxTouchPoints > 0;
@@ -65,7 +65,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
               {actions.map((action) => (
                 <div key={action.id}>
                   <dt>{action.name}</dt>
-                  <dd><kbd>{showKeys(action.keys!)}</kbd></dd>
+                  <dd>{keysOf(action).map((keys, i) => <Fragment key={keys}>{i > 0 && ' or '}<kbd>{showKeys(keys)}</kbd></Fragment>)}</dd>
                 </div>
               ))}
             </dl>

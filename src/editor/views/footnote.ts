@@ -10,7 +10,7 @@ import { schema } from '../../schema/schema';
 import { renderMath } from '../../math/render';
 import type { Language } from '../../numbering/terms';
 import { typingRules } from '../inputRules';
-import { FORMAT_KEYS } from '../keymap';
+import { FORMAT_KEYS, systemUndo } from '../keymap';
 import { suggest } from '../plugins/suggest';
 
 /** What a footnote needs from the editor around it. */
@@ -124,6 +124,7 @@ class FootnoteView implements NodeView {
         citation: reference,
       },
       handleDOMEvents: {
+        beforeinput: (_view, event) => systemUndo(event, this.outer),
         // Without this, the first tap would be taken for a tap on the footnote number.
         mousedown: () => {
           if (this.outer.hasFocus()) this.inner?.focus();

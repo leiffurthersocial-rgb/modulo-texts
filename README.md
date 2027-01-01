@@ -41,13 +41,13 @@ On Windows and Linux, use Ctrl for ⌘ and Alt for ⌥. ⌘/ shows this list in 
 | Keys | Action | Keys | Action |
 |---|---|---|---|
 | ⌘B, ⌘I, ⌘U | Bold, italic, underline | ⌘E | Formula in the text |
-| ⌘. and ⌘; | Superscript, subscript | ⌘⇧M | Equation |
+| ⌘⌥↑, ⌘⌥↓ | Superscript, subscript (also ⌘. and ⌘;) | ⌘⌥4 | Equation (also ⌘⇧M) |
 | ⌘⇧H | Small caps | ⌘⌥F | Footnote |
 | ⌘⇧C | Code in the text | ⌘⇧K | Link |
 | ⌘\ | Clear formatting | ⌘P | Page preview |
 | ⌘⌥0 to ⌘⌥3 | Body, heading 1 to 3 | ⌘⇧E | Export PDF |
 | ⌘⇧7, ⌘⇧8 | Numbered, bulleted list | ⌘S | Save a copy as a file |
-| ⌘Z, ⌘⇧Z | Undo, redo | ⌘K, ⌘/ | Find an action, shortcuts |
+| ⌘Z, ⌘⇧Z | Undo, redo | ⌘K, ⌘/ | Find an action, shortcuts (also ⌘⌥K) |
 
 While typing:
 

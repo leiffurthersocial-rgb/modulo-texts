@@ -7,7 +7,7 @@ Status: 1 January 2027. Includes the requirements update (no live pagination, PD
 - **[measured]**: I ran it in this project's cloud container with throwaway scripts (not in the repo).
 - **[source]**: from official docs, source code, compatibility data or an issue tracker. Most I read directly. A few official pages I could only read through search extracts (Butterick, Quarto, WebKit's user activation post). Links are at the end.
 - **[reported]**: a user report, blog, or search summary. Plausible, not confirmed.
-- **[device]**: can only be settled on a real iPad. Nothing here was run on one.
+- **[device]**: can only be settled on a real iPad. The results so far are in section 5 and in PLAN.md.
 
 The Safari-engine measurements use WebKitGTK 2.52.6, which is WebKit on Linux. It shares Safari's layout and WebAssembly engine, but not iPadOS memory limits, its keyboard, or its share sheet.
 
@@ -187,6 +187,8 @@ What this means for us:
 | Topic | Finding |
 |---|---|
 | Shortcuts Safari keeps | Cmd+T, N, W, L, R are reported as unavailable to pages [reported]. We don't use them |
+| Measured on the real iPad | Cmd+K, B, I, U, E, S, P, Enter and Cmd+Option+1, 2 arrive. Cmd+. and Cmd+Shift+M didn't, so superscript and equation have other shortcuts [device] |
+| German and Swiss keyboards | Cmd+/ is the same press as Cmd+Shift+7, and Cmd+; can't be pressed on a Mac or iPad. Both have a second shortcut |
 | Cmd+F | A page can take it over on iPadOS [source, via a third party's research] |
 | Cmd+K, Cmd+/, Cmd+B, I, U | Expected to work. [device] Every command also has a button and a palette entry |
 | Option combinations | Type special characters on many layouts. We match physical keys and avoid bare Option |

@@ -12,7 +12,7 @@ import type { DocumentSettings } from '../schema/settings';
 import { fillIds, uniqueIds } from './ids';
 import { typingRules } from './inputRules';
 import { onOwnLine, typeOnSelectedNode } from './insert';
-import { editorKeys } from './keymap';
+import { editorKeys, systemUndo } from './keymap';
 import { mathField, mathFieldKey } from './mathField';
 import { currentBlock } from './plugins/current';
 import { citationsIn, numberingOf, numbers, numbersKey } from './plugins/numbers';
@@ -113,6 +113,7 @@ export class ModuloEditor {
         line?.scrollIntoView({ block: 'nearest' });
         return line !== null;
       },
+      handleDOMEvents: { beforeinput: (view, event) => systemUndo(event, view) },
       handleKeyDown: (_view, event) => !event.isComposing && (this.keyHandler?.(event) ?? false),
       // Copies from this editor already have the right shape.
       transformPastedHTML: (html) => (html.includes('data-pm-slice') ? html : cleanPastedHtml(html)),

@@ -45,6 +45,8 @@ test('ticks off shortcuts as they arrive', async ({ page }) => {
   await page.keyboard.press('Meta+KeyK');
   await expect(page.getByTestId('shortcut-Cmd+K')).toHaveAttribute('data-arrived', 'true');
   await expect(page.getByTestId('shortcut-Cmd+/')).toHaveAttribute('data-arrived', 'false');
+  await page.keyboard.press('Meta+KeyJ');
+  await expect(page.locator('textarea').last()).toHaveValue(/Other shortcuts that arrived: Cmd\+J/);
 });
 
 test('Return starts a new line below', async ({ page }) => {

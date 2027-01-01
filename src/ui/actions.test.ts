@@ -1,12 +1,11 @@
 import { expect, test } from 'vitest';
 import { editorKeys } from '../editor/keymap';
-import { ACTIONS, isShortcut, searchActions } from './actions';
+import { ACTIONS, actionById, isShortcut, keysOf, searchActions } from './actions';
 
 test('every shortcut is used once, and editor shortcuts really exist', () => {
-  const keys = ACTIONS.flatMap((a) => (a.keys ? [a.keys] : []));
+  const keys = ACTIONS.flatMap(keysOf);
   expect(new Set(keys).size).toBe(keys.length);
-  for (const { keys: own, command, id } of ACTIONS) if (own && command) expect([id, own in editorKeys]).toEqual([id, true]);
-  for (const { keys: own, host, id } of ACTIONS) if (own && host) expect([id, own in editorKeys]).toEqual([id, false]);
+  for (const action of ACTIONS) for (const own of keysOf(action)) expect([own, own in editorKeys]).toEqual([own, !!action.command]);
 });
 
 test('search finds actions by name and by what people call them', () => {
@@ -32,4 +31,17 @@ test('a shortcut only fires with exactly its own keys', () => {
   expect(isShortcut(press('/', 'Ctrl', 'Shift'), 'Mod-/', false)).toBe(false); // Ctrl+Shift+7 on a German keyboard
   expect(isShortcut(press('p', 'Ctrl', 'Alt'), 'Mod-p', false)).toBe(false);
   expect(isShortcut(press('F6'), 'F6', false)).toBe(true);
+});
+
+test('with Option held, the key counts and not the special character it types', () => {
+  const press = { key: '˚', code: 'KeyK', metaKey: true, ctrlKey: false, shiftKey: false, altKey: true };
+  expect(isShortcut(press, 'Mod-Alt-k', true)).toBe(true);
+  expect(isShortcut(press, 'Mod-k', true)).toBe(false);
+});
+
+test('what iPadOS or a German keyboard keeps for itself has a second shortcut', () => {
+  const unsafe = /^Mod-(Shift-m|[^a-z0-9]|Shift-[^a-z0-9])$/;
+  // Clearing formatting is in the menu and the palette.
+  for (const action of ACTIONS) if (action.id !== 'clear' && keysOf(action).length) expect([action.id, keysOf(action).some((keys) => !unsafe.test(keys))]).toEqual([action.id, true]);
+  expect(keysOf(actionById('equation'))).toContain('Mod-Alt-4');
 });

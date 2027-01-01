@@ -303,3 +303,44 @@ test('a paper leaves as LaTeX with its pictures', async ({ page }) => {
   expect(Object.keys(files).sort()).toEqual(['On pendulums.tex', 'images/figure-1.png']);
   expect(strFromU8(files['On pendulums.tex']!)).toContain('Energy $E=mc^2$ for 50\\% of cases');
 });
+
+test('undo from the system, as from the iPad’s on-screen keyboard, is the app’s own undo', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('kept');
+  await shortcut(page, 'Mod+b');
+  await page.keyboard.type(' gone');
+  const system = (inputType: string) => page.evaluate((type) => {
+    const event = new InputEvent('beforeinput', { inputType: type, bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  }, inputType);
+  const line = text(page).locator('> p').last();
+  await expect(line).toHaveText('kept gone');
+  expect(await system('historyUndo')).toBe(true);
+  await expect(line).toHaveText('kept');
+  expect(await system('historyRedo')).toBe(true);
+  await expect(line).toHaveText('kept gone');
+
+  await insert(page, 'Footnote');
+  await page.keyboard.type('note');
+  await expect(page.getByRole('textbox', { name: 'Footnote' })).toHaveText('note');
+  expect(await system('historyUndo')).toBe(true);
+  await expect(text(page)).not.toContainText('note');
+});
+
+test('equation, raised and lowered text have shortcuts that iPadOS leaves alone', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('x');
+  await shortcut(page, 'Mod+Alt+ArrowUp');
+  await page.keyboard.type('2');
+  await shortcut(page, 'Mod+Alt+ArrowUp');
+  await shortcut(page, 'Mod+Alt+ArrowDown');
+  await page.keyboard.type('i');
+  await expect(text(page).locator('sup')).toHaveText('2');
+  await expect(text(page).locator('sub')).toHaveText('i');
+  await shortcut(page, 'Mod+Alt+k');
+  await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await shortcut(page, 'Mod+Alt+4');
+  await expect(page.getByRole('group', { name: 'Equation' })).toBeVisible();
+});

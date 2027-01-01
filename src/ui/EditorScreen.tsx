@@ -18,7 +18,7 @@ import { fileName, writeDocumentFile } from '../storage/files';
 import { local } from '../storage/local';
 import type { Store } from '../storage/store';
 import { layoutFor, type Layout } from '../template/layout';
-import { ACTIONS, isShortcut, type Host, type Panel } from './actions';
+import { ACTIONS, isShortcut, keysOf, type Host, type Panel } from './actions';
 import { Bar, StyleItems, runAction } from './Bar';
 import { MathPanel } from './MathPanel';
 import { DescribeDialog, ExportDialog, LinkDialog, Palette, Settings, Shortcuts, Versions } from './panels/Panels';
@@ -207,7 +207,7 @@ export function EditorScreen({ store, session, isNew, notice, onLeave }: Props) 
   useEffect(() => {
     if (!editor) return;
     const onKey = (event: KeyboardEvent) => {
-      const action = event.isComposing ? undefined : ACTIONS.find(({ keys, host: act }) => keys && act && isShortcut(event, keys));
+      const action = event.isComposing ? undefined : ACTIONS.find((candidate) => candidate.host && keysOf(candidate).some((keys) => isShortcut(event, keys)));
       if (action) runAction(action, editor, host);
       else if (event.key === 'Escape' && (event.target as HTMLElement).closest?.('.bar') && !document.querySelector('.menu')) editor.focus();
       else return;

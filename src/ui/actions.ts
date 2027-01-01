@@ -29,6 +29,8 @@ export interface Action {
   words?: string;
   /** In ProseMirror notation, such as "Mod-Shift-m". */
   keys?: string;
+  /** A second shortcut, for habits from other apps. Not every keyboard or system lets it through. */
+  also?: string;
   group: 'Style' | 'Insert' | 'Format' | 'Table' | 'Figure' | 'Equation' | 'Document';
   /** Offered in the "/" menu. */
   slash?: boolean;
@@ -56,7 +58,7 @@ export const ACTIONS: Action[] = [
   { id: 'bullets', name: 'Bulleted list', group: 'Style', slash: true, keys: 'Mod-Shift-8', words: 'points unordered', command: toggleList('bullet_list'), isActive: (s) => activeList(s) === 'bullet_list' },
   { id: 'numbers', name: 'Numbered list', group: 'Style', slash: true, keys: 'Mod-Shift-7', words: 'ordered steps', command: toggleList('ordered_list'), isActive: (s) => activeList(s) === 'ordered_list' },
 
-  { id: 'equation', name: 'Equation', group: 'Insert', slash: true, keys: 'Mod-Shift-m', words: 'display math formula latex numbered', command: insertMath('display') },
+  { id: 'equation', name: 'Equation', group: 'Insert', slash: true, keys: 'Mod-Alt-4', also: 'Mod-Shift-m', words: 'display math formula latex numbered', command: insertMath('display') },
   { id: 'formula', name: 'Formula in the text', group: 'Insert', slash: true, keys: 'Mod-e', words: 'inline math latex', command: insertMath('inline') },
   { id: 'figure', name: 'Figure', group: 'Insert', slash: true, words: 'image picture photo', host: (host) => host.pickImage() },
   { id: 'table', name: 'Table', group: 'Insert', slash: true, words: 'grid rows columns', command: insertTable(3, 3) },
@@ -70,8 +72,8 @@ export const ACTIONS: Action[] = [
   mark('bold', 'Bold', 'Mod-b', 'strong'),
   mark('italic', 'Italic', 'Mod-i', 'emphasis'),
   mark('underline', 'Underline', 'Mod-u'),
-  mark('superscript', 'Superscript', 'Mod-.', 'power raised'),
-  mark('subscript', 'Subscript', 'Mod-;', 'index lowered'),
+  { ...mark('superscript', 'Superscript', 'Mod-Alt-ArrowUp', 'power raised'), also: 'Mod-.' },
+  { ...mark('subscript', 'Subscript', 'Mod-Alt-ArrowDown', 'index lowered'), also: 'Mod-;' },
   mark('smallcaps', 'Small caps', 'Mod-Shift-h'),
   mark('code', 'Code in the text', 'Mod-Shift-c', 'monospace', 'inline-code'),
   { id: 'link', name: 'Link', group: 'Format', keys: 'Mod-Shift-k', words: 'web address url', host: (host) => host.open('link'), isActive: (s) => s.selection.empty && linkRange(s) !== null },
@@ -105,7 +107,7 @@ export const ACTIONS: Action[] = [
   { id: 'redo', name: 'Redo', group: 'Document', keys: 'Mod-Shift-z', command: redo },
   { id: 'palette', name: 'Find an action', group: 'Document', keys: 'Mod-k', words: 'command palette search', host: (host) => host.open('palette') },
   { id: 'toolbar', name: 'Go to the toolbar', group: 'Document', keys: 'F6', words: 'buttons menu focus', host: (host) => host.toToolbar() },
-  { id: 'shortcuts', name: 'Keyboard shortcuts', group: 'Document', keys: 'Mod-/', words: 'cheat sheet help', host: (host) => host.open('shortcuts') },
+  { id: 'shortcuts', name: 'Keyboard shortcuts', group: 'Document', keys: 'Mod-/', also: 'Mod-Alt-k', words: 'cheat sheet help', host: (host) => host.open('shortcuts') },
   { id: 'library', name: 'All documents', group: 'Document', words: 'library close back', host: (host) => host.leave() },
 ];
 
@@ -115,12 +117,16 @@ export const actionById = (id: string): Action => {
   return action;
 };
 
+export const keysOf = ({ keys, also }: Action): string[] => [keys, also].filter((own) => own !== undefined);
+
 const isApple = typeof navigator !== 'undefined' && /Mac|iPad|iPhone/.test(navigator.platform);
 
 export function showKeys(keys: string): string {
   const names: Record<string, string> = isApple
     ? { Mod: '⌘', Shift: '⇧', Alt: '⌥' }
     : { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt' };
+  names.ArrowUp = '↑';
+  names.ArrowDown = '↓';
   const parts = keys.split(/-(?=.)/).map((key) => names[key] ?? (key.length === 1 ? key.toUpperCase() : key));
   return parts.join(isApple ? '\u2009' : '+');
 }
@@ -156,9 +162,11 @@ export const usable = (actions: Action[], state: EditorState): Action[] =>
   });
 
 /** Whether a key press is a shortcut, exactly as written. A shortcut without Shift doesn't fire with it. */
-export function isShortcut(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'>, keys: string, apple = isApple): boolean {
+export function isShortcut(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey'> & { code?: string }, keys: string, apple = isApple): boolean {
   const parts = keys.split(/-(?=.)/);
   const key = parts.pop()!;
   const [mod, other] = apple ? [event.metaKey, event.ctrlKey] : [event.ctrlKey, event.metaKey];
-  return event.key.toLowerCase() === key.toLowerCase() && !other && mod === parts.includes('Mod') && event.shiftKey === parts.includes('Shift') && event.altKey === parts.includes('Alt');
+  // On Apple devices, Option turns letters into special characters.
+  const pressed = (apple && event.altKey && /^Key([A-Z])$/.exec(event.code ?? '')?.[1]) || event.key;
+  return pressed.toLowerCase() === key.toLowerCase() && !other && mod === parts.includes('Mod') && event.shiftKey === parts.includes('Shift') && event.altKey === parts.includes('Alt');
 }

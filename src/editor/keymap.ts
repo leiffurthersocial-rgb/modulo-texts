@@ -4,6 +4,7 @@ import { undoInputRule } from 'prosemirror-inputrules';
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list';
 import { NodeSelection, type Command } from 'prosemirror-state';
 import { addRowAfter, goToNextCell, isInTable } from 'prosemirror-tables';
+import type { EditorView } from 'prosemirror-view';
 import { schema } from '../schema/schema';
 import { enterInFrontMatter, enterOverSelection, protectFromCode, setStyle, toggleList } from './commands';
 import { exitCaption, insertFootnote, safeBackspace } from './insert';
@@ -66,12 +67,27 @@ export const FORMAT_KEYS: Record<string, Command> = {
   'Mod-b': ownStep(toggleMark(marks.bold!)),
   'Mod-i': ownStep(toggleMark(marks.italic!)),
   'Mod-u': ownStep(toggleMark(marks.underline!)),
+  // Cmd+. doesn't arrive on iPadOS, and German keyboards have no Cmd+; to press.
+  'Mod-Alt-ArrowUp': ownStep(toggleMark(marks.superscript!)),
+  'Mod-Alt-ArrowDown': ownStep(toggleMark(marks.subscript!)),
   'Mod-.': ownStep(toggleMark(marks.superscript!)),
   'Mod-;': ownStep(toggleMark(marks.subscript!)),
   'Mod-Shift-c': ownStep(toggleMark(marks.code!)),
   'Mod-Shift-h': ownStep(toggleMark(marks.smallcaps!)),
   'Mod-\\': ownStep(clearFormatting),
 };
+
+/**
+ * Undo that comes from the system and not from a key: the button of the iPad's on-screen keyboard, or its gestures.
+ * The browser's own undo knows nothing of the document and would mix up the text.
+ */
+export function systemUndo(event: InputEvent, view: EditorView): boolean {
+  const command = event.inputType === 'historyUndo' ? undo : event.inputType === 'historyRedo' ? redo : null;
+  if (!command) return false;
+  event.preventDefault();
+  if (view.editable) command(view.state, view.dispatch);
+  return true;
+}
 
 export const editorKeys: Record<string, Command> = {
   ...FORMAT_KEYS,
@@ -82,6 +98,7 @@ export const editorKeys: Record<string, Command> = {
   'Mod-Shift-7': always(toggleList('ordered_list')),
   'Mod-Shift-8': always(toggleList('bullet_list')),
   'Mod-e': always(insertMath('inline')),
+  'Mod-Alt-4': always(insertMath('display')),
   'Mod-Shift-m': always(insertMath('display')),
   'Mod-Alt-f': ownStep(insertFootnote),
   'Mod-z': always(chainCommands(undoInputRule, undo)),

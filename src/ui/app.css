@@ -178,7 +178,8 @@ input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--accent);
 .shortcut-columns section { break-inside: avoid; margin-bottom: 1.2rem; }
 .shortcut-columns dl { margin: 0; }
 .shortcut-columns dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.22rem 0; }
-.shortcut-columns dd { margin: 0; text-align: right; }
+.shortcut-columns dd { margin: 0; color: var(--quiet); font-size: 0.88em; text-align: right; }
+.shortcut-columns dd kbd { font-size: inherit; }
 .versions { margin: 0; padding: 0; list-style: none; }
 .versions li { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0; border-top: 1px solid var(--line); }
 .versions small { display: block; color: var(--quiet); font-size: 0.9rem; }

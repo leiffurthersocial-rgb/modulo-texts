@@ -1,13 +1,14 @@
 import { undoInputRule } from 'prosemirror-inputrules';
 import { EditorState, TextSelection } from 'prosemirror-state';
 import { describe, expect, test } from 'vitest';
-import { doc, equation, h, math, n, p, t } from '../schema/build';
+import { doc, h, math, n, p, t } from '../schema/build';
 import { typingRules } from './inputRules';
+import { mathField, mathFieldKey } from './mathField';
 import { run, type } from './testing';
 
 const empty = () => {
   const d = doc(p());
-  return EditorState.create({ doc: d, plugins: [typingRules(() => 'en-GB')], selection: TextSelection.create(d, 1) });
+  return EditorState.create({ doc: d, plugins: [typingRules(() => 'en-GB'), mathField()], selection: TextSelection.create(d, 1) });
 };
 const li = (...c: Parameters<typeof p>) => n('list_item', null, p(...c));
 
@@ -36,7 +37,8 @@ describe('typing shortcuts', () => {
 
   test('$$ and a space start a display equation', () => {
     const s = type(empty(), '$$ ');
-    expect(s.doc.firstChild!.eq(equation(null, ''))).toBe(true);
+    expect(s.doc.firstChild!.type.name).toBe('math_block');
+    expect(mathFieldKey.getState(s)).toMatchObject({ pos: 0 });
   });
 
   test.each(['it costs $5 and $6', 'a snake_case_name', '2 * 3 * 4', '# '.trim() + 'tag', 'a $ b$'])('"%s" stays as typed', (text) => {

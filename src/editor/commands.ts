@@ -1,7 +1,8 @@
-import { lift, setBlockType, wrapIn } from 'prosemirror-commands';
-import { Fragment, type Node } from 'prosemirror-model';
+import { lift, wrapIn } from 'prosemirror-commands';
+import { closeHistory } from 'prosemirror-history';
+import { Fragment, type Node, type ResolvedPos } from 'prosemirror-model';
 import { liftListItem, wrapInList } from 'prosemirror-schema-list';
-import { EditorState, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
+import { AllSelection, EditorState, NodeSelection, Selection, TextSelection, type Command, type Transaction } from 'prosemirror-state';
 import { FRONT_MATTER, schema } from '../schema/schema';
 
 const { nodes } = schema;
@@ -38,21 +39,35 @@ function sequence(...commands: Command[]): Command {
       for (const s of step.steps) tr.step(s);
       current = current.apply(step);
     }
-    if (dispatch) dispatch(tr.setSelection(Selection.fromJSON(tr.doc, current.selection.toJSON())).scrollIntoView());
+    if (dispatch) dispatch(closeHistory(tr.setSelection(Selection.fromJSON(tr.doc, current.selection.toJSON())).scrollIntoView()));
     return true;
   };
 }
 
-export function activeStyle(state: EditorState): Style | 'caption' | null {
-  const { $from } = state.selection;
-  for (let depth = $from.depth; depth > 0; depth--) {
-    const { type, attrs } = $from.node(depth);
+function styleAt($pos: ResolvedPos): Style | 'caption' | null {
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    const { type, attrs } = $pos.node(depth);
     if (type === nodes.heading) return `heading${attrs.level as 1 | 2 | 3}`;
     if (type === nodes.code_block) return 'code';
     if (type.name in STYLES) return type.name as Style;
     if (type === nodes.caption) return 'caption';
   }
-  return $from.parent.type === nodes.paragraph ? 'body' : null;
+  return $pos.parent.type === nodes.paragraph ? 'body' : null;
+}
+
+export const activeStyle = (state: EditorState) => styleAt(state.selection.$from);
+
+/** Whether everything selected already has a style. */
+function isAll(state: EditorState, style: Style): boolean {
+  const { from, to } = state.selection;
+  let found = false;
+  let all = true;
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isTextblock) return;
+    found = true;
+    if (styleAt(state.doc.resolve(pos + 1)) !== style) all = false;
+  });
+  return found && all;
 }
 
 export function activeList(state: EditorState): ListType | null {
@@ -91,6 +106,16 @@ const inlineOnly = (node: Node): Fragment =>
       ]))
     : node.content;
 
+/** "Select all", or a block selected as a whole, becomes a selection of the text in it. */
+const selectText: Command = (state, dispatch) => {
+  const { doc, selection, tr } = state;
+  const whole = selection instanceof NodeSelection && selection.node.isBlock && !selection.node.isAtom && !selection.node.type.spec.isolating;
+  if (selection instanceof AllSelection || whole) {
+    dispatch?.(tr.setSelection(TextSelection.between(doc.resolve(selection.from + (whole ? 1 : 0)), doc.resolve(selection.to - (whole ? 1 : 0)))));
+  }
+  return true;
+};
+
 /** Moves selected front matter into the body, below whatever front matter is left. */
 const leaveFrontMatter: Command = (state, dispatch) => {
   const { $from, $to } = state.selection;
@@ -108,53 +133,89 @@ const leaveFrontMatter: Command = (state, dispatch) => {
   if (dispatch) {
     const at = kept.filter(isFront).length;
     const tr = state.tr;
-    // A copy, so that the cursor can be put back even if the same paragraph object appears twice.
-    const last = moved.pop()!;
-    const target = last.copy(last.content);
-    replaceChildren(tr, [...kept.slice(0, at), ...moved, target, ...kept.slice(at)]);
-    placeCursor(tr, target, $to.parent.content.size - $to.parentOffset);
+    const { selection, doc } = state;
+    // Everything after the front matter stays where it is, counted from the end of the document.
+    const wasBehind = $to.depth > 0 && !isFront($to.node(1)) ? doc.content.size - $to.pos : null;
+    // Copies, so that the moved lines can be found again even if the same paragraph object appears twice.
+    const targets = moved.map((node) => node.copy(node.content));
+    replaceChildren(tr, [...kept.slice(0, at), ...targets, ...kept.slice(at)]);
+    let start = 0;
+    let end = 0;
+    tr.doc.forEach((node, offset) => {
+      if (node === targets[0]) start = offset + 1;
+      if (node === targets.at(-1)) end = offset + 1;
+    });
+    const inFirst = $from.parent.isTextblock ? Math.min($from.parentOffset, targets[0]!.content.size) : 0;
+    const inLast = $to.parent.isTextblock ? Math.min($to.parentOffset, targets.at(-1)!.content.size) : targets.at(-1)!.content.size;
+    const head = wasBehind === null ? end + inLast : tr.doc.content.size - wasBehind;
+    const anchor = selection.empty ? head : start + inFirst;
+    tr.setSelection(TextSelection.between(tr.doc.resolve(anchor), tr.doc.resolve(head)));
     dispatch(tr);
   }
   return true;
 };
 
-/** Lifts the selection out of lists and quotes, up to the top level of the document. */
+const inTable = ($pos: ResolvedPos) => $pos.depth > 0 && ($pos.node(1).type === nodes.table_figure || $pos.node(1).type === nodes.figure);
+
+/** Lifts everything selected out of lists and quotes, up to the top level of the document. */
 const leaveContainers: Command = (state, dispatch) => {
-  const steps: Command[] = [];
-  let current = EditorState.create({ doc: state.doc, selection: state.selection });
-  while (current.selection.$from.depth > 1 || current.selection.$to.depth > 1) {
-    const { $from, $to } = current.selection;
-    const inList = [$from, $to].some(($pos) => $pos.depth > 1 && $pos.node(-1).type === nodes.list_item);
-    const out = inList ? liftListItem(nodes.list_item!) : lift;
-    let next: EditorState | undefined;
-    if (steps.length > 50 || !out(current, (tr) => (next = current.apply(tr))) || !next) return false;
-    steps.push(out);
-    current = next;
+  const tr = state.tr;
+  for (let round = 0; round < 2000; round++) {
+    const from = tr.mapping.map(state.selection.from, 1);
+    const to = Math.max(from, tr.mapping.map(state.selection.to, -1));
+    let inside = -1;
+    tr.doc.nodesBetween(from, to, (node, pos) => {
+      if (inside >= 0 || !node.isTextblock) return inside < 0;
+      const $in = tr.doc.resolve(pos + 1);
+      if ($in.depth > 1 && !inTable($in) && !isFront($in.node(1))) inside = pos + 1;
+      return false;
+    });
+    if (inside < 0) {
+      const { $from, $to } = state.selection;
+      if (inTable($from) && $from.sameParent($to)) return false;
+      dispatch?.(tr.setSelection(TextSelection.between(tr.doc.resolve(from), tr.doc.resolve(to))));
+      return true;
+    }
+    const current = EditorState.create({ doc: tr.doc, selection: TextSelection.create(tr.doc, inside) });
+    const out = current.selection.$from.node(-1).type === nodes.list_item ? liftListItem(nodes.list_item!) : lift;
+    let step: Transaction | undefined;
+    if (!out(current, (result) => (step = result)) || !step) return false;
+    for (const s of step.steps) tr.step(s);
   }
-  return sequence(...steps)(state, dispatch);
+  return false;
 };
 
+/** Changes every selected line of text. Equations, figures and tables in between stay as they are. */
 const setBlock = (name: 'paragraph' | 'heading' | 'code_block', level?: number): Command => (state, dispatch) => {
-  setBlockType(nodes[name]!, level ? { level } : null)(state, dispatch);
-  let fits = true;
-  state.doc.nodesBetween(state.selection.from, state.selection.to, (node) => {
-    if (node.isBlock && !node.isTextblock) fits = false;
+  const type = nodes[name]!;
+  const { from, to } = state.selection;
+  let any = false;
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (node.isTextblock && !inTable(state.doc.resolve(pos + 1))) any = true;
+    return !node.isTextblock;
   });
-  return fits && state.selection instanceof TextSelection;
+  if (!any) return false;
+  const tr = state.tr;
+  // Keeps the heading's id, so that references to it still work, and the language of code.
+  tr.setBlockType(from, to, type, (node) => ({ ...(node.type === type ? node.attrs : {}), ...(level ? { level } : {}) }));
+  dispatch?.(tr);
+  return true;
 };
 
 /** Code can only hold text: formulas become their source. Anything else that would be lost stops the change. */
 const sourceForCode: Command = (state, dispatch) => {
   const tr = state.tr;
   let safe = true;
-  for (const { $from, $to } of state.selection.ranges) {
-    state.doc.nodesBetween($from.start(), $to.end(), (node, pos) => {
+  state.doc.nodesBetween(state.selection.from, state.selection.to, (line, start) => {
+    if (!line.isTextblock) return !inTable(state.doc.resolve(start + 1));
+    line.forEach((node, offset) => {
       if (['footnote', 'cross_ref', 'citation'].includes(node.type.name)) safe = false;
       if (node.type !== nodes.math_inline) return;
-      const from = tr.mapping.map(pos);
-      tr.replaceWith(from, from + 1, schema.text(`$${node.attrs.latex}$`));
+      const from = tr.mapping.map(start + 1 + offset);
+      tr.replaceWith(from, from + 1, schema.text('$' + String(node.attrs.latex) + '$'));
     });
-  }
+    return false;
+  });
   if (safe) dispatch?.(tr);
   return safe;
 };
@@ -171,7 +232,8 @@ const toFrontMatter = (name: (typeof FRONT_MATTER)[number]): Command => (state, 
   const rest = [...all.slice(0, first), ...all.slice(last + 1)];
   const at = rest.findIndex((node) => node.type.name === name);
   const existing = at >= 0 ? rest.splice(at, 1)[0]! : null;
-  const written = existing !== null && existing.textContent + existing.childCount !== '0' && !(name === 'abstract' && existing.textContent === '');
+  const isEmpty = (node: Node) => node.content.size === 0 || (node.type === nodes.abstract && node.childCount === 1 && node.firstChild!.content.size === 0);
+  const written = existing !== null && !isEmpty(existing);
   if (written && name !== 'abstract') return false;
 
   const make = (type: string, node: Node) => nodes[type]!.create(null, inlineOnly(node));
@@ -210,12 +272,16 @@ export function setStyle(style: Style): Command {
     affiliation: [leaveContainers, toFrontMatter('affiliation')],
     abstract: [leaveContainers, toFrontMatter('abstract')],
   };
-  // Without this, text already in an abstract would be lifted out of it and put back.
-  return (state, dispatch) =>
-    activeStyle(state) === style && state.selection.$from.sameParent(state.selection.$to)
-      ? false
-      : sequence(...commands[style])(state, dispatch);
+  return (state, dispatch) => (isAll(state, style) ? false : sequence(selectText, ...commands[style])(state, dispatch));
 }
+
+/** Some library commands say they apply and then do nothing. This finds out by trying. */
+const honest = (command: Command): Command => (state, dispatch) => {
+  let result: Transaction | undefined;
+  if (!command(state, (tr) => (result = tr)) || !result) return false;
+  dispatch?.(result);
+  return true;
+};
 
 export function toggleList(type: ListType): Command {
   return (state, dispatch) => {
@@ -224,26 +290,28 @@ export function toggleList(type: ListType): Command {
     for (let depth = range?.depth ?? 0; depth > 0; depth--) {
       const list = $from.node(depth);
       if (!isList(list)) continue;
-      if (list.type.name === type) return liftListItem(nodes.list_item!)(state, dispatch);
-      dispatch?.(state.tr.setNodeMarkup($from.before(depth), nodes[type]).scrollIntoView());
+      if (list.type.name === type) return honest(sequence(liftListItem(nodes.list_item!)))(state, dispatch);
+      dispatch?.(closeHistory(state.tr.setNodeMarkup($from.before(depth), nodes[type]).scrollIntoView()));
       return true;
     }
-    if (!$from.depth || isFront($from.node(1))) return false;
-    return sequence(...($from.parent.type === nodes.paragraph ? [] : [setBlock('paragraph')]), wrapInList(nodes[type]!))(state, dispatch);
+    if ($from.depth && isFront($from.node(1))) return false;
+    return sequence(selectText, leaveContainers, setBlock('paragraph'), wrapInList(nodes[type]!))(state, dispatch);
   };
 }
 
 /** Return in the title, subtitle, authors or affiliation moves on instead of making a second one. */
 export const enterInFrontMatter: Command = (state, dispatch) => {
-  const { $from, $to } = state.selection;
-  if ($from.depth !== 1 || !isFront($from.parent) || !$from.sameParent($to)) return false;
+  const { $to } = state.selection;
+  // A selected formula or reference is not text to overwrite. The line splits after it.
+  const $from = state.selection instanceof NodeSelection ? $to : state.selection.$from;
+  if ($from.depth !== 1 || !isFront($from.parent) || !$from.parent.isTextblock || !$from.sameParent($to)) return false;
   if (!dispatch) return true;
   const tr = state.tr;
   const index = $from.index(0);
   const tail = $from.parent.content.cut($to.parentOffset);
   const next = state.doc.maybeChild(index + 1);
   if (tail.size === 0 && next && (isFront(next) || (next.type === nodes.paragraph && next.childCount === 0))) {
-    tr.deleteSelection();
+    tr.delete($from.pos, $to.pos);
     tr.setSelection(Selection.near(tr.doc.resolve(tr.mapping.map($from.after()) + 1)));
   } else {
     const head = $from.parent.copy($from.parent.content.cut(0, $from.parentOffset));
@@ -254,5 +322,43 @@ export const enterInFrontMatter: Command = (state, dispatch) => {
     placeCursor(tr, paragraph, tail.size);
   }
   dispatch(tr.scrollIntoView());
+  return true;
+};
+
+const isCode = ($pos: ResolvedPos) => $pos.parent.type === nodes.code_block;
+const hasObjects = (node: Node) => node.children.some((child) => !child.isText);
+
+/**
+ * Joining a line to a code block would throw away its formulas, footnotes and references. So a deletion that
+ * starts or ends next to code removes what is selected and leaves such a line where it is.
+ */
+export const protectFromCode = (direction: 'back' | 'forward'): Command => (state, dispatch) => {
+  const { $from, $to, empty } = state.selection;
+  if (!(state.selection instanceof TextSelection)) return false;
+  if (!empty) {
+    if (!isCode($from) || $from.sameParent($to) || !hasObjects($to.parent)) return false;
+    const tr = state.tr.delete($to.start(), $to.pos);
+    const before = $to.before();
+    if (before > $from.after()) tr.delete($from.after(), before);
+    tr.delete($from.pos, $from.end());
+    dispatch?.(tr.setSelection(TextSelection.create(tr.doc, $from.pos)).scrollIntoView());
+    return true;
+  }
+  const back = direction === 'back';
+  if (back ? $from.parentOffset > 0 || isCode($from) : $from.parentOffset < $from.parent.content.size || !isCode($from)) return false;
+  const edge = state.doc.resolve(back ? $from.before() : $from.after());
+  const neighbour = back ? edge.nodeBefore : edge.nodeAfter;
+  const line = back ? $from.parent : neighbour;
+  if (!neighbour || !line || (back && neighbour.type !== nodes.code_block) || !hasObjects(line)) return false;
+  dispatch?.(state.tr.setSelection(Selection.near(edge, back ? -1 : 1)).scrollIntoView());
+  return true;
+};
+
+/** Return over a selection. Deleting it can leave an equation selected, which the library's own command can't split. */
+export const enterOverSelection: Command = (state, dispatch) => {
+  if (!(state.selection instanceof TextSelection) || state.selection.empty) return false;
+  const tr = state.tr.deleteSelection();
+  if (tr.selection.$from.parent.isTextblock) return false;
+  dispatch?.(tr.scrollIntoView());
   return true;
 };

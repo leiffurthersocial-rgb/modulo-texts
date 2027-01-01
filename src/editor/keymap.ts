@@ -1,11 +1,11 @@
 import { baseKeymap, chainCommands, exitCode, toggleMark } from 'prosemirror-commands';
-import { redo, undo } from 'prosemirror-history';
+import { closeHistory, redo, undo } from 'prosemirror-history';
 import { undoInputRule } from 'prosemirror-inputrules';
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list';
 import { NodeSelection, type Command } from 'prosemirror-state';
 import { addRowAfter, goToNextCell, isInTable } from 'prosemirror-tables';
 import { schema } from '../schema/schema';
-import { enterInFrontMatter, setStyle, toggleList } from './commands';
+import { enterInFrontMatter, enterOverSelection, protectFromCode, setStyle, toggleList } from './commands';
 import { exitCaption, insertFootnote, safeBackspace } from './insert';
 import { insertMath, openMath } from './mathField';
 
@@ -14,8 +14,8 @@ const { nodes, marks } = schema;
 /** "```python" and Return start a code block, as in Markdown. */
 const enterCodeFence: Command = (state, dispatch) => {
   const { $from, empty } = state.selection;
-  const match = /^```([a-z]*)$/.exec($from.parent.textContent);
-  if (!empty || !match || $from.parent.type !== nodes.paragraph || $from.parentOffset !== $from.parent.content.size) return false;
+  const match = /^```([\w+#-]*)$/.exec($from.parent.textContent);
+  if (!empty || !match || $from.parent.type !== nodes.paragraph || $from.parent.content.size !== match[0].length || $from.parentOffset !== match[0].length) return false;
   if (!$from.node(-1).canReplaceWith($from.index(-1), $from.indexAfter(-1), nodes.code_block!)) return false;
   dispatch?.(state.tr.delete($from.start(), $from.end()).setBlockType($from.start(), $from.start(), nodes.code_block!, { language: match[1] }));
   return true;
@@ -58,16 +58,18 @@ const always = (command: Command): Command => (state, dispatch, view) => {
   command(state, dispatch, view);
   return true;
 };
+/** The same, and the change is undone separately from the typing before it. */
+const ownStep = (command: Command): Command => always((state, dispatch, view) => command(state, dispatch && ((tr) => dispatch(closeHistory(tr))), view));
 
 export const editorKeys: Record<string, Command> = {
-  'Mod-b': always(toggleMark(marks.bold!)),
-  'Mod-i': always(toggleMark(marks.italic!)),
-  'Mod-u': always(toggleMark(marks.underline!)),
-  'Mod-.': always(toggleMark(marks.superscript!)),
-  'Mod-;': always(toggleMark(marks.subscript!)),
-  'Mod-Shift-c': always(toggleMark(marks.code!)),
-  'Mod-Shift-h': always(toggleMark(marks.smallcaps!)),
-  'Mod-\\': always(clearFormatting),
+  'Mod-b': ownStep(toggleMark(marks.bold!)),
+  'Mod-i': ownStep(toggleMark(marks.italic!)),
+  'Mod-u': ownStep(toggleMark(marks.underline!)),
+  'Mod-.': ownStep(toggleMark(marks.superscript!)),
+  'Mod-;': ownStep(toggleMark(marks.subscript!)),
+  'Mod-Shift-c': ownStep(toggleMark(marks.code!)),
+  'Mod-Shift-h': ownStep(toggleMark(marks.smallcaps!)),
+  'Mod-\\': ownStep(clearFormatting),
   'Mod-Alt-0': always(setStyle('body')),
   'Mod-Alt-1': always(setStyle('heading1')),
   'Mod-Alt-2': always(setStyle('heading2')),
@@ -76,14 +78,16 @@ export const editorKeys: Record<string, Command> = {
   'Mod-Shift-8': always(toggleList('bullet_list')),
   'Mod-e': always(insertMath('inline')),
   'Mod-Shift-m': always(insertMath('display')),
-  'Mod-Alt-f': always(insertFootnote),
-  'Mod-z': always(undo),
+  'Mod-Alt-f': ownStep(insertFootnote),
+  'Mod-z': always(chainCommands(undoInputRule, undo)),
   'Mod-Shift-z': always(redo),
   'Mod-y': always(redo),
   'Mod-Enter': lineBreak,
   'Shift-Enter': lineBreak,
-  Enter: chainCommands(editSelectedMath, enterInFrontMatter, enterCodeFence, exitCaption, splitListItem(nodes.list_item!), baseKeymap.Enter!),
-  Backspace: chainCommands(undoInputRule, safeBackspace, baseKeymap.Backspace!),
+  Enter: chainCommands(editSelectedMath, protectFromCode('back'), enterOverSelection, enterInFrontMatter, enterCodeFence, exitCaption, splitListItem(nodes.list_item!), baseKeymap.Enter!),
+  Backspace: chainCommands(undoInputRule, safeBackspace, protectFromCode('back'), baseKeymap.Backspace!),
+  'Mod-Backspace': chainCommands(protectFromCode('back'), baseKeymap['Mod-Backspace']!),
+  Delete: chainCommands(protectFromCode('forward'), baseKeymap.Delete!),
   Tab: chainCommands(tabInTable, sinkListItem(nodes.list_item!), indentCode, () => true),
   'Shift-Tab': chainCommands(goToNextCell(-1), liftListItem(nodes.list_item!), () => true),
 };

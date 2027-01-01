@@ -1,7 +1,7 @@
 import type { Node } from 'prosemirror-model';
 import { NodeSelection, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
 import { FRONT_MATTER, isSafeLink, schema } from '../schema/schema';
-import { openMath } from './mathField';
+import { marksForNode, openMath } from './mathField';
 
 const { nodes, marks } = schema;
 const isFront = (node: Node) => (FRONT_MATTER as readonly string[]).includes(node.type.name);
@@ -56,7 +56,7 @@ function insertInline(node: Node): Command {
   return (state, dispatch) => {
     const { $from, $to, to } = state.selection;
     if (!$from.sameParent($to) || !$to.parent.canReplaceWith($to.index(), $to.index(), node.type)) return false;
-    const tr = state.tr.insert(to, node);
+    const tr = state.tr.insert(to, node.mark(marksForNode(state)));
     dispatch?.(tr.setSelection(TextSelection.create(tr.doc, to + node.nodeSize)).scrollIntoView());
     return true;
   };

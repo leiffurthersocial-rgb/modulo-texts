@@ -13,6 +13,7 @@ import { typingRules } from './inputRules';
 import { typeOnSelectedNode } from './insert';
 import { editorKeys } from './keymap';
 import { mathField, mathFieldKey } from './mathField';
+import { currentBlock } from './plugins/current';
 import { numbers, numbersKey } from './plugins/numbers';
 import { cleanPastedHtml } from './plugins/paste';
 import { suggest } from './plugins/suggest';
@@ -34,6 +35,9 @@ export class ModuloEditor {
   readonly view: EditorView;
   private settings: DocumentSettings;
   private readonly listeners = new Set<() => void>();
+  private keyHandler: ((event: KeyboardEvent) => boolean) | null = null;
+  /** Changes whenever a formula is opened, so that the field for it starts fresh. */
+  fieldKey = 0;
 
   constructor({ place, body, settings, images, onImages, onChange }: Options) {
     this.settings = settings;
@@ -48,6 +52,7 @@ export class ModuloEditor {
         history({ newGroupDelay: 400 }),
         uniqueIds(),
         numbers(getSettings),
+        currentBlock(),
         mathField(),
         dropCursor({ color: 'var(--accent)', width: 2 }),
         gapCursor(),
@@ -71,11 +76,14 @@ export class ModuloEditor {
         lang: settings.language,
       },
       dispatchTransaction: (tr) => {
+        const wasOpen = mathFieldKey.getState(this.view.state)!.pos !== null;
         const next = this.view.state.applyTransaction(tr);
+        if (!wasOpen && mathFieldKey.getState(next.state)!.pos !== null) this.fieldKey++;
         this.view.updateState(next.state);
         if (next.transactions.some((t) => t.docChanged)) onChange(next.state.doc);
         this.notify();
       },
+      handleKeyDown: (_view, event) => !event.isComposing && (this.keyHandler?.(event) ?? false),
       // Copies from this editor already have the right shape.
       transformPastedHTML: (html) => (html.includes('data-pm-slice') ? html : cleanPastedHtml(html)),
       handlePaste: (_view, event) => {
@@ -111,6 +119,20 @@ export class ModuloEditor {
   };
   private notify(): void {
     for (const listener of this.listeners) listener();
+  }
+
+  /** Lets an open menu see keys before the text does. Returns a function that ends it. */
+  captureKeys(handler: (event: KeyboardEvent) => boolean): () => void {
+    this.keyHandler = handler;
+    return () => {
+      if (this.keyHandler === handler) this.keyHandler = null;
+    };
+  }
+
+  /** Replaces the whole text, for example with an earlier version. Can be undone. */
+  replaceBody(body: Node): void {
+    const { tr, doc } = this.view.state;
+    this.view.dispatch(tr.replaceWith(0, doc.content.size, body.content));
   }
 
   /** Runs a command and returns the cursor to the text. */

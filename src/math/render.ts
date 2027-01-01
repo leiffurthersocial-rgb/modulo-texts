@@ -16,7 +16,7 @@ export function renderMath(latex: string, display: boolean): RenderedMath {
       result = { html: katex.renderToString(latex, { displayMode: display, throwOnError: true, strict: false, maxExpand: 200 }), error: null };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      result = { html: '', error: message.replace(/^KaTeX parse error:\s*/, '').replace(/[\u0332]/g, '') };
+      result = { html: '', error: message.replace(/^KaTeX parse error:\s*/, '').replace(/[\u0332]/g, '').replace(/ at position \d+:.*$/s, '').replace(/ at end of input:.*$/s, '. Something is missing at the end') };
     }
     if (cache.size > 2000) cache.clear();
     cache.set(key, result);

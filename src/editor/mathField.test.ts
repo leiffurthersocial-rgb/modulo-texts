@@ -1,9 +1,10 @@
+import { GapCursor } from 'prosemirror-gapcursor';
 import { history, redo, undo } from 'prosemirror-history';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
-import { expect, test } from 'vitest';
-import { doc, equation, math, p } from '../schema/build';
+import { describe, expect, test } from 'vitest';
+import { doc, equation, math, p, t } from '../schema/build';
 import { closeMath, insertMath, mathField, mathFieldKey, openMath, updateMath } from './mathField';
-import { run, stateAt } from './testing';
+import { run, stateAt, type } from './testing';
 
 const plugins = () => [history(), mathField()];
 const at = (d: ReturnType<typeof doc>, text: string, select = false) => stateAt(d, text, plugins(), select);
@@ -70,4 +71,24 @@ test('text added above moves the field along', () => {
 test('the selected formula is the one being edited', () => {
   const s = run(at(doc(p('a', math('x'))), 'a'), openMath(2));
   expect(s.selection).toBeInstanceOf(NodeSelection);
+});
+
+describe('leaving an equation that another equation follows', () => {
+  const open = () => run(at(doc(p('a'), equation(null, 'x'), equation(null, 'y')), 'a'), openMath(3));
+  test('Return makes a line for text between them', () => {
+    const s = type(run(open(), closeMath('next')), 'so');
+    expect(s.doc.children.map((n) => n.type.name)).toEqual(['paragraph', 'math_block', 'paragraph', 'math_block']);
+    expect(s.doc.child(2).textContent).toBe('so');
+    expect(s.doc.child(3).attrs.latex).toBe('y');
+  });
+  test('moving out with an arrow changes nothing and selects neither', () => {
+    const s = run(open(), closeMath('after'));
+    expect(s.doc.childCount).toBe(3);
+    expect(s.selection).toBeInstanceOf(GapCursor);
+  });
+});
+
+test('a formula written in italic text is followed by italic text', () => {
+  const s = run(run(run(at(doc(p(t('ab', 'italic'))), 'a'), insertMath('inline')), updateMath('x')), closeMath('after'));
+  expect(type(s, 'c').doc.toString()).toBe('doc(paragraph(italic("a"), italic(math_inline), italic("cb")))');
 });

@@ -1,0 +1,137 @@
+import { toggleMark } from 'prosemirror-commands';
+import type { Command, EditorState } from 'prosemirror-state';
+import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, isInTable, mergeCells, setCellAttr, splitCell, toggleHeaderRow } from 'prosemirror-tables';
+import { redo, undo } from 'prosemirror-history';
+import { STYLES, activeList, activeStyle, setStyle, toggleList, type Style } from '../editor/commands';
+import { insertBlock, insertFootnote, insertTable, linkRange, removeFigure } from '../editor/insert';
+import { clearFormatting } from '../editor/keymap';
+import { insertMath } from '../editor/mathField';
+import { schema } from '../schema/schema';
+
+export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference';
+
+/** Things an action can ask the screen around the editor to do. */
+export interface Host {
+  open: (panel: Panel) => void;
+  togglePreview: () => void;
+  pickImage: () => void;
+  saveFile: () => void;
+  leave: () => void;
+}
+
+export interface Action {
+  id: string;
+  name: string;
+  /** Extra words that find it in the menus. */
+  words?: string;
+  /** In ProseMirror notation, such as "Mod-Shift-m". */
+  keys?: string;
+  group: 'Style' | 'Insert' | 'Format' | 'Table' | 'Document';
+  /** Offered in the "/" menu. */
+  slash?: boolean;
+  command?: Command;
+  host?: (host: Host) => void;
+  isActive?: (state: EditorState) => boolean;
+}
+
+const { marks } = schema;
+
+const STYLE_KEYS: Partial<Record<Style, string>> = { body: 'Mod-Alt-0', heading1: 'Mod-Alt-1', heading2: 'Mod-Alt-2', heading3: 'Mod-Alt-3' };
+const STYLE_WORDS: Partial<Record<Style, string>> = { body: 'paragraph text normal', heading1: 'section h1', heading2: 'subsection h2', heading3: 'subsubsection h3', quote: 'citation blockquote', code: 'program monospace', abstract: 'summary' };
+
+const mark = (name: string, label: string, keys: string, words = ''): Action => ({
+  id: name, name: label, keys, words, group: 'Format', command: toggleMark(marks[name]!),
+  isActive: ({ selection, storedMarks, doc }) =>
+    selection.empty ? !!marks[name]!.isInSet(storedMarks ?? selection.$from.marks()) : doc.rangeHasMark(selection.from, selection.to, marks[name]!),
+});
+
+export const ACTIONS: Action[] = [
+  ...(Object.entries(STYLES) as [Style, string][]).map(([style, name]): Action => ({
+    id: style, name, group: 'Style', slash: true, words: STYLE_WORDS[style], keys: STYLE_KEYS[style],
+    command: setStyle(style), isActive: (state) => activeStyle(state) === style,
+  })),
+  { id: 'bullets', name: 'Bulleted list', group: 'Style', slash: true, keys: 'Mod-Shift-8', words: 'points unordered', command: toggleList('bullet_list'), isActive: (s) => activeList(s) === 'bullet_list' },
+  { id: 'numbers', name: 'Numbered list', group: 'Style', slash: true, keys: 'Mod-Shift-7', words: 'ordered steps', command: toggleList('ordered_list'), isActive: (s) => activeList(s) === 'ordered_list' },
+
+  { id: 'equation', name: 'Equation', group: 'Insert', slash: true, keys: 'Mod-Shift-m', words: 'display math formula latex numbered', command: insertMath('display') },
+  { id: 'formula', name: 'Formula in the text', group: 'Insert', slash: true, keys: 'Mod-e', words: 'inline math latex', command: insertMath('inline') },
+  { id: 'figure', name: 'Figure', group: 'Insert', slash: true, words: 'image picture photo', host: (host) => host.pickImage() },
+  { id: 'table', name: 'Table', group: 'Insert', slash: true, words: 'grid rows columns', command: insertTable(3, 3) },
+  { id: 'footnote', name: 'Footnote', group: 'Insert', slash: true, keys: 'Mod-Alt-f', words: 'note', command: insertFootnote },
+  { id: 'reference', name: 'Cross-reference', group: 'Insert', slash: true, words: 'see equation figure table section link @', host: (host) => host.open('reference') },
+  { id: 'toc', name: 'Table of contents', group: 'Insert', slash: true, words: 'outline overview', command: insertBlock('toc') },
+  { id: 'pagebreak', name: 'Page break', group: 'Insert', slash: true, words: 'new page', command: insertBlock('page_break') },
+
+  mark('bold', 'Bold', 'Mod-b', 'strong'),
+  mark('italic', 'Italic', 'Mod-i', 'emphasis'),
+  mark('underline', 'Underline', 'Mod-u'),
+  mark('superscript', 'Superscript', 'Mod-.', 'power raised'),
+  mark('subscript', 'Subscript', 'Mod-;', 'index lowered'),
+  mark('smallcaps', 'Small caps', 'Mod-Shift-h'),
+  mark('code', 'Code in the text', 'Mod-Shift-c', 'monospace'),
+  { id: 'link', name: 'Link', group: 'Format', keys: 'Mod-Shift-k', words: 'web address url', host: (host) => host.open('link'), isActive: (s) => s.selection.empty && linkRange(s) !== null },
+  { id: 'clear', name: 'Clear formatting', group: 'Format', keys: 'Mod-\\', words: 'remove plain', command: clearFormatting },
+
+  { id: 'row-add', name: 'Add row below', group: 'Table', command: addRowAfter },
+  { id: 'column-add', name: 'Add column to the right', group: 'Table', command: addColumnAfter },
+  { id: 'row-delete', name: 'Delete row', group: 'Table', command: deleteRow },
+  { id: 'column-delete', name: 'Delete column', group: 'Table', command: deleteColumn },
+  { id: 'header-row', name: 'Header row', group: 'Table', words: 'heading', command: toggleHeaderRow },
+  { id: 'merge', name: 'Merge cells', group: 'Table', words: 'join combine', command: mergeCells },
+  { id: 'split', name: 'Split cell', group: 'Table', command: splitCell },
+  ...(['left', 'center', 'right'] as const).map((align): Action => ({ id: `align-${align}`, name: align === 'center' ? 'Center cell' : `Align cell ${align}`, group: 'Table', command: setCellAttr('align', align) })),
+  { id: 'figure-delete', name: 'Delete figure or table', group: 'Table', words: 'remove', command: removeFigure },
+
+  { id: 'preview', name: 'Page preview', group: 'Document', keys: 'Mod-p', words: 'print pages view', host: (host) => host.togglePreview() },
+  { id: 'export', name: 'Export PDF', group: 'Document', keys: 'Mod-Shift-e', words: 'share download print save', host: (host) => host.open('export') },
+  { id: 'save', name: 'Save a copy as a file', group: 'Document', keys: 'Mod-s', words: 'modulo backup download', host: (host) => host.saveFile() },
+  { id: 'settings', name: 'Document settings', group: 'Document', words: 'font size margins paper language template spacing', host: (host) => host.open('settings') },
+  { id: 'versions', name: 'Earlier versions', group: 'Document', words: 'history restore backup', host: (host) => host.open('versions') },
+  { id: 'undo', name: 'Undo', group: 'Document', keys: 'Mod-z', command: undo },
+  { id: 'redo', name: 'Redo', group: 'Document', keys: 'Mod-Shift-z', command: redo },
+  { id: 'palette', name: 'Find an action', group: 'Document', keys: 'Mod-k', words: 'command palette search', host: (host) => host.open('palette') },
+  { id: 'shortcuts', name: 'Keyboard shortcuts', group: 'Document', keys: 'Mod-/', words: 'cheat sheet help', host: (host) => host.open('shortcuts') },
+  { id: 'library', name: 'All documents', group: 'Document', words: 'library close back', host: (host) => host.leave() },
+];
+
+export const actionById = (id: string): Action => {
+  const action = ACTIONS.find((candidate) => candidate.id === id);
+  if (!action) throw new Error(`No action "${id}"`);
+  return action;
+};
+
+const isApple = typeof navigator !== 'undefined' && /Mac|iPad|iPhone/.test(navigator.platform);
+
+export function showKeys(keys: string): string {
+  const names: Record<string, string> = isApple
+    ? { Mod: '⌘', Shift: '⇧', Alt: '⌥' }
+    : { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt' };
+  const parts = keys.split(/-(?=.)/).map((key) => names[key] ?? (key.length === 1 ? key.toUpperCase() : key));
+  return parts.join(isApple ? '\u2009' : '+');
+}
+
+/** Actions that fit a search, best first. An empty search gives all of them in order. */
+export function searchActions(actions: Action[], query: string): Action[] {
+  const wanted = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const score = ({ name, words = '' }: Action) => {
+    const own = name.toLowerCase();
+    let total = 0;
+    for (const word of wanted) {
+      if (own.startsWith(word)) total += 0;
+      else if (own.includes(` ${word}`)) total += 1;
+      else if (words.split(' ').some((other) => other.startsWith(word))) total += 2;
+      else if (own.includes(word)) total += 3;
+      else return Infinity;
+    }
+    return total;
+  };
+  return actions
+    .map((action) => ({ action, rank: score(action) }))
+    .filter(({ rank }) => rank < Infinity)
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ action }) => action);
+}
+
+/** Actions that can be used right now. */
+export const usable = (actions: Action[], state: EditorState): Action[] =>
+  actions.filter((action) => (action.group === 'Table' && !isInTable(state) && action.id !== 'figure-delete' ? false : !action.command || action.command(state) || action.isActive?.(state)));

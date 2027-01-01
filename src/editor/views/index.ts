@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model';
 import type { Decoration, EditorView, NodeView, NodeViewConstructor } from 'prosemirror-view';
 import { renderMath } from '../../math/render';
 import type { Label } from '../../numbering/numbering';
-import { openMath } from '../mathField';
+import { mathFieldKey, openMath } from '../mathField';
 import { footnoteView } from './footnote';
 
 /** Where the editor gets pictures from. Resolves to null when an image is missing. */
@@ -15,9 +15,13 @@ function mathView(display: boolean): NodeViewConstructor {
     const content = dom.appendChild(document.createElement('span'));
     content.className = 'math-content';
     let node = initial;
+    let drawn = false;
     const draw = () => {
       const latex = String(node.attrs.latex);
       const { html, error } = latex.trim() ? renderMath(latex, display) : { html: '', error: null };
+      // While a command is half typed, the last readable version stays, so the page doesn't jump.
+      if (error !== null && drawn && mathFieldKey.getState(view.state)?.pos === getPos()) return;
+      drawn = error === null && latex.trim() !== '';
       dom.classList.toggle('is-empty', !latex.trim());
       dom.classList.toggle('is-wrong', error !== null);
       dom.title = error ?? '';

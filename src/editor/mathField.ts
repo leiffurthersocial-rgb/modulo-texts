@@ -1,5 +1,7 @@
+import { GapCursor } from 'prosemirror-gapcursor';
 import { closeHistory } from 'prosemirror-history';
-import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Command } from 'prosemirror-state';
+import { NodeSelection, Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import type { Mark } from 'prosemirror-model';
 import { schema } from '../schema/schema';
 
 const { nodes } = schema;
@@ -41,6 +43,10 @@ export const openMath = (pos: number): Command => (state, dispatch) => {
   return true;
 };
 
+/** An inserted formula or reference continues italic or bold text, so that typing after it does too. */
+export const marksForNode = (state: EditorState): readonly Mark[] =>
+  (state.storedMarks ?? state.selection.$from.marks()).filter((mark) => mark.type !== schema.marks.code);
+
 export const insertMath = (kind: 'inline' | 'display'): Command => (state, dispatch) => {
   const { $from, $to, from, to } = state.selection;
   if (!$from.sameParent($to) || !$from.parent.isTextblock) return false;
@@ -49,7 +55,7 @@ export const insertMath = (kind: 'inline' | 'display'): Command => (state, dispa
   let pos = from;
   if (kind === 'inline') {
     if (!$from.parent.canReplaceWith($from.index(), $to.indexAfter(), nodes.math_inline!)) return false;
-    tr.replaceWith(from, to, nodes.math_inline!.create({ latex }));
+    tr.replaceWith(from, to, nodes.math_inline!.create({ latex }, null, marksForNode(state)));
   } else {
     const container = $from.node(-1);
     const index = $from.index(-1);
@@ -83,8 +89,11 @@ export const updateMath = (latex: string): Command => (state, dispatch) => {
   return true;
 };
 
-/** Ends editing. The whole edit becomes a single undo step. */
-export const closeMath = (side: 'before' | 'after'): Command => (state, dispatch) => {
+/**
+ * Ends editing. The whole edit becomes a single undo step. "next" is Return: the cursor goes to a line of text
+ * below an equation, and there will be one. Otherwise nothing is added to the document.
+ */
+export const closeMath = (side: 'before' | 'after' | 'next'): Command => (state, dispatch) => {
   const { pos, original } = mathFieldKey.getState(state)!;
   const node = pos === null ? null : state.doc.nodeAt(pos);
   if (pos === null || !node) return false;
@@ -104,10 +113,15 @@ export const closeMath = (side: 'before' | 'after'): Command => (state, dispatch
   if (latex.trim() === '') tr.delete(pos, pos + node.nodeSize);
   else if (latex !== (original ?? '')) tr.setNodeAttribute(pos, 'latex', latex);
   const end = latex.trim() === '' ? pos : pos + node.nodeSize;
-  if (node.isInline) tr.setSelection(TextSelection.create(tr.doc, side === 'after' ? end : pos));
+  const target = side === 'before' ? pos : end;
+  if (node.isInline) tr.setSelection(TextSelection.create(tr.doc, target));
   else {
-    if (end >= tr.doc.content.size) tr.insert(end, nodes.paragraph!.create());
-    tr.setSelection(Selection.near(tr.doc.resolve(side === 'after' ? end : pos), side === 'after' ? 1 : -1));
+    const following = tr.doc.resolve(end).nodeAfter;
+    if (!following || (side === 'next' && !following.isTextblock)) tr.insert(end, nodes.paragraph!.create());
+    const $target = tr.doc.resolve(target);
+    const beside = side === 'before' ? $target.nodeBefore : $target.nodeAfter;
+    // Between two equations there is no text to put the cursor in, and selecting the other one would edit it.
+    tr.setSelection(beside?.type === nodes.math_block ? new GapCursor($target) : Selection.near($target, side === 'before' ? -1 : 1));
   }
   tr.setMeta(mathFieldKey, closed).scrollIntoView();
   // A new formula joins the step that inserted it, which is how the history plugin marks follow-up changes.

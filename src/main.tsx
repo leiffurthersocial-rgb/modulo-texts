@@ -1,12 +1,16 @@
 import { createRoot } from 'react-dom/client';
+import 'katex/dist/katex.min.css';
+import 'prosemirror-view/style/prosemirror.css';
+import 'prosemirror-gapcursor/style/gapcursor.css';
+import 'prosemirror-tables/style/tables.css';
+import './ui/fonts.css';
 import './ui/base.css';
+import './ui/app.css';
+import './ui/sheet.css';
+import { workOffline } from './app/offline';
+import { App } from './ui/App';
+import { followViewport } from './ui/viewport';
 
-createRoot(document.getElementById('root')!).render(
-  <main className="page">
-    <h1>Modulo Texts</h1>
-    <p>The editor arrives with the next milestone.</p>
-    <p>
-      <a href="/check.html">Open the iPad check</a>
-    </p>
-  </main>,
-);
+followViewport();
+workOffline();
+createRoot(document.getElementById('root')!).render(<App />);

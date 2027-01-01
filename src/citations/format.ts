@@ -1,4 +1,4 @@
-import type { Language } from '../numbering/terms';
+import { termsFor, type Language } from '../numbering/terms';
 import type { DocumentSettings } from '../schema/settings';
 import { parseNames, plainLatex, type Entry, type Name } from './bibtex';
 
@@ -122,7 +122,7 @@ function format(entry: Entry, style: CitationStyle, language: Language, suffix: 
   // Each part is a list of segments. Parts are joined with commas (numeric) or full stops (author and year).
   const parts: Segment[][] = [];
   if (who && numeric) parts.push([{ text: who }]);
-  if (f.title) parts.push(numeric && !whole ? [{ text: '“' }, ...rich(f.title), { text: '”' }] : rich(f.title, whole));
+  if (f.title) parts.push(numeric && !whole ? [{ text: termsFor(language).quotes[0] }, ...rich(f.title), { text: termsFor(language).quotes[1] }] : rich(f.title, whole));
 
   const place: Segment[][] = [];
   if (container) {

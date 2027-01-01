@@ -80,6 +80,7 @@ test('fits a narrow window and keeps buttons large enough to tap', async ({ page
   await page.setViewportSize({ width: 320, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   for (const button of await page.getByRole('button').all()) {
-    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Firefox works the height out from two positions, which can give 43.9999.
+    expect(Math.round((await button.boundingBox())!.height * 100) / 100).toBeGreaterThanOrEqual(44);
   }
 });

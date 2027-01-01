@@ -35,7 +35,7 @@ export function FileCheck({ report }: { report: Report }) {
 
   return (
     <section>
-      <h2>4. Save and open a file</h2>
+      <h2>5. Save and open a file</h2>
       <p>
         Save the sample to Files. Then open it with the first button. If the file is greyed out there, use the second one.
       </p>

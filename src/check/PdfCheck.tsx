@@ -70,7 +70,7 @@ export function PdfCheck({ report }: { report: Report }) {
 
   return (
     <section>
-      <h2>1. Make a PDF</h2>
+      <h2>2. A long PDF, many times</h2>
       <p>
         Typesets a 50-page paper {RUNS} times and shows one page of it. The first run downloads about 10 MB. Then try both
         buttons, and check that the PDF opens in Files.

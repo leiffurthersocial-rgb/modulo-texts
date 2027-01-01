@@ -84,3 +84,31 @@ test('fits a narrow window and keeps buttons large enough to tap', async ({ page
     expect(Math.round((await button.boundingBox())!.height * 100) / 100).toBeGreaterThanOrEqual(44);
   }
 });
+
+test('the automatic checks run through, and the report has them all', async ({ page }) => {
+  test.slow();
+  await page.route('https://api.crossref.org/**', (route) => route.abort());
+  await page.getByRole('button', { name: 'Run all checks' }).click();
+  await expect(page.getByTestId('automatic-result')).toHaveText('All done, nothing failed.', { timeout: 120_000 });
+  const rows = page.locator('.checks').first().locator('li');
+  await expect(rows).toHaveCount(17);
+  await expect(rows.filter({ hasText: 'Editing' })).toHaveAttribute('data-status', 'passed');
+  await expect(page.getByLabel('Report')).toHaveValue(/PDF, Journal: Passed\. \d pages?/);
+  await expect(page.getByLabel('Report')).toHaveValue(/Sources by DOI: Note/);
+  await expect(page.locator('.stage')).toBeEmpty();
+});
+
+test('the typing list ticks itself off', async ({ page }) => {
+  await page.getByTestId('editor').locator('[contenteditable]').click();
+  await page.keyboard.type('a **bold** word');
+  await expect(page.getByTestId('task-Bold')).toHaveAttribute('data-status', 'passed');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('```');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('code');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+  await expect(page.getByTestId('task-Out of a code box')).toHaveAttribute('data-status', 'open');
+  await page.keyboard.type('text');
+  await expect(page.getByTestId('task-Out of a code box')).toHaveAttribute('data-status', 'passed');
+  await expect(page.getByTestId('task-Heading')).toHaveAttribute('data-status', 'open');
+});

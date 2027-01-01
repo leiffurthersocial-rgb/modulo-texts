@@ -1,5 +1,3 @@
-const KEY = 'modulo-check-run';
-
 interface Run {
   done: number;
   total: number;
@@ -10,7 +8,7 @@ interface Run {
 export class RunLog {
   private run: Run = { done: 0, total: 0, note: '' };
 
-  constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {}
+  constructor(private readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>, private readonly key = 'modulo-check-run') {}
 
   start(total: number): void {
     this.save({ done: 0, total, note: 'starting' });
@@ -21,12 +19,12 @@ export class RunLog {
   }
 
   finish(): void {
-    this.storage.removeItem(KEY);
+    this.storage.removeItem(this.key);
   }
 
   interrupted(): Run | null {
     try {
-      return JSON.parse(this.storage.getItem(KEY) ?? 'null') as Run | null;
+      return JSON.parse(this.storage.getItem(this.key) ?? 'null') as Run | null;
     } catch {
       return null;
     }
@@ -34,6 +32,6 @@ export class RunLog {
 
   private save(run: Run): void {
     this.run = run;
-    this.storage.setItem(KEY, JSON.stringify(run));
+    this.storage.setItem(this.key, JSON.stringify(run));
   }
 }

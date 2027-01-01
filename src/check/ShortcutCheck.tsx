@@ -34,9 +34,9 @@ export function ShortcutCheck({ report }: { report: Report }) {
 
   return (
     <section>
-      <h2>2. Keyboard shortcuts</h2>
+      <h2>3. Keyboard shortcuts</h2>
       <p>
-        With your keyboard attached, tap the typing field of check 3 below, type a letter, then press each one. It turns green when it arrives. If Safari does something itself, such
+        With your keyboard attached, tap the typing field of check 4 below, type a letter, then press each one. It turns green when it arrives. If Safari does something itself, such
         as opening a search box, tell me which one.
       </p>
       <ul className="keys">

@@ -1,4 +1,4 @@
-/* The page while writing. Sizes come from the same table as the PDF, see pageStyle() in EditorScreen.tsx. */
+/* The page while writing. Sizes come from the same table as the PDF, see pageStyle.ts. */
 .sheet {
   min-height: calc(var(--paper-width) * 1.3);
   padding: var(--margin-y) min(var(--margin-x), 12%);

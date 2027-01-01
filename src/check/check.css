@@ -9,15 +9,19 @@ canvas[hidden] { display: none; }
 .keys li { padding: 0.35rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
 .keys li[data-arrived='true'] { color: var(--good); border-color: currentColor; font-weight: 600; }
 
-.editor .ProseMirror {
-  min-height: 7rem;
-  padding: 0.9rem 1.1rem;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: #1d2321;
-  background: #fff;
-}
-.editor p { margin: 0 0 0.4rem; }
+.sheet { min-height: 9rem; margin-bottom: 0.75rem; padding: 1rem 1.2rem; }
+.sheet-text { min-height: 7rem; }
+
+.checks { margin: 0 0 1rem; padding: 0; list-style: none; }
+.checks li { display: flex; gap: 0.7rem; padding: 0.3rem 0; overflow-wrap: anywhere; }
+.checks li > span { width: 1.2em; flex: none; text-align: center; font-weight: 700; color: var(--quiet); }
+.checks li > div { min-width: 0; }
+.checks [data-status='passed'] > span { color: var(--good); }
+.checks [data-status='failed'] { color: var(--bad); }
+.checks [data-status='failed'] > span { color: inherit; }
+/* Where the automatic checks try the editor. It has to be on the page, or nothing would be laid out. */
+.stage { height: 20rem; overflow: auto; contain: strict; }
+.stage:empty { display: none; }
 
 .file-button { position: relative; }
 .file-button input { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); opacity: 0; cursor: pointer; }

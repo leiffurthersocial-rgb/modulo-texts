@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AutoCheck } from './AutoCheck';
 import { EditorCheck } from './EditorCheck';
 import { FileCheck } from './FileCheck';
 import { PdfCheck } from './PdfCheck';
@@ -26,10 +27,11 @@ export function CheckPage() {
     <main className="page">
       <h1>iPad check</h1>
       <p>
-        Four short checks that only a real iPad can answer. Do them in Safari, then add this page to your Home Screen
-        and do them again there. Send me the report at the end.
+        What only a real iPad can answer. The first check runs by itself, the others need your hands. Do them in Safari, then
+        add this page to your Home Screen and do them again there. Send me the report at the end.
       </p>
 
+      <AutoCheck report={report} />
       <PdfCheck report={report} />
       <ShortcutCheck report={report} />
       <EditorCheck report={report} />

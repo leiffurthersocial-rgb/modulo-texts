@@ -15,7 +15,7 @@ export function stateAt(doc: Node, text: string, plugins: Plugin[] = [], select 
 
 export function run(state: EditorState, command: Command): EditorState {
   let next = state;
-  if (!command(state, (tr) => (next = state.apply(tr)))) throw new Error('The command does not apply here');
+  if (!command(state, (tr) => (next = next.apply(tr)))) throw new Error('The command does not apply here');
   next.doc.check();
   return next;
 }

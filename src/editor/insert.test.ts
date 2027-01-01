@@ -1,0 +1,73 @@
+import { EditorState, TextSelection } from 'prosemirror-state';
+import { expect, test } from 'vitest';
+import { doc, equation, footnote, h, n, p, ref, table } from '../schema/build';
+import { exitCaption, insertBlock, insertFootnote, insertReference, insertTable, removeFigure, safeBackspace, setLink } from './insert';
+import { run, stateAt } from './testing';
+
+test('a table goes below the current line and the cursor into its first cell', () => {
+  const s = run(stateAt(doc(p('ab'), p('c')), 'a'), insertTable(2, 2));
+  expect(s.doc.child(1).type.name).toBe('table_figure');
+  expect(s.doc.child(1).child(1).childCount).toBe(2);
+  expect(s.doc.child(1).child(1).firstChild!.firstChild!.type.name).toBe('table_header');
+  expect(s.selection.$from.node(-1).type.name).toBe('table_header');
+  expect(s.doc.childCount).toBe(3);
+});
+
+test('a block at the very end is followed by a line to go on writing', () => {
+  const s = run(stateAt(doc(p('ab')), 'ab'), insertBlock('page_break'));
+  expect(s.doc.eq(doc(p('ab'), n('page_break', null), p()))).toBe(true);
+  expect(s.selection.$from.index(0)).toBe(2);
+});
+
+test('inserting from inside a table or a list puts the block after it', () => {
+  const d = doc(table('t', '', [['cell']]), p('x'));
+  expect(run(stateAt(d, 'cell'), insertBlock('toc')).doc.child(1).type.name).toBe('toc');
+  const list = doc(n('bullet_list', null, n('list_item', null, p('item'))), p('x'));
+  expect(run(stateAt(list, 'item'), insertBlock('toc')).doc.child(1).type.name).toBe('toc');
+});
+
+test('from the title, a block lands below all front matter', () => {
+  const s = run(stateAt(doc(n('title', null, 'T'), n('authors', null, 'A'), p('x')), 'T'), insertBlock('toc'));
+  expect(s.doc.child(2).type.name).toBe('toc');
+});
+
+const cursorAt = (d: ReturnType<typeof doc>, pos: number) => EditorState.create({ doc: d, selection: TextSelection.create(d, pos) });
+
+test('an empty line is replaced instead of left behind', () => {
+  expect(run(cursorAt(doc(p('a'), p(), p('b')), 4), insertBlock('toc')).doc.eq(doc(p('a'), n('toc', null), p('b')))).toBe(true);
+});
+
+test('references and footnotes', () => {
+  const s = run(stateAt(doc(equation('e', 'x'), p('see ')), 'see '), insertReference('e'));
+  expect(s.doc.eq(doc(equation('e', 'x'), p('see ', ref('e'))))).toBe(true);
+  expect(run(stateAt(doc(p('ab')), 'a'), insertFootnote).doc.eq(doc(p('a', footnote(), 'b')))).toBe(true);
+  expect(insertFootnote(stateAt(doc(n('code_block', null, 'ab')), 'a'))).toBe(false);
+});
+
+test('links: added, changed, removed, and never unsafe', () => {
+  const s = stateAt(doc(p('see here now')), 'here', [], true);
+  const linked = run(s, setLink('example.org'));
+  expect(linked.doc.toString()).toContain('link("here")');
+  expect(linked.doc.firstChild!.child(1).marks[0]!.attrs.href).toBe('https://example.org');
+  const inside = stateAt(linked.doc, 'he');
+  expect(run(inside, setLink('https://b.org')).doc.firstChild!.child(1).marks[0]!.attrs.href).toBe('https://b.org');
+  expect(run(inside, setLink('')).doc.eq(s.doc)).toBe(true);
+  expect(setLink('javascript:alert(1)')(s)).toBe(false);
+});
+
+test('Backspace selects a footnote before it can delete it', () => {
+  const s = run(cursorAt(doc(p('a', footnote('note'), 'b')), 8), safeBackspace);
+  expect(s.selection.toJSON()).toMatchObject({ type: 'node', anchor: 2 });
+});
+
+test('Return in a caption goes on below the figure', () => {
+  const s = run(stateAt(doc(n('figure', { id: 'f' }, n('caption', null, 'cap')), p('x')), 'ca'), exitCaption);
+  expect(s.doc.childCount).toBe(3);
+  expect(s.selection.$from.index(0)).toBe(1);
+  expect(s.doc.firstChild!.textContent).toBe('cap');
+});
+
+test('a figure can be removed, also when it is the only thing there', () => {
+  expect(run(stateAt(doc(table('t', 'cap', [['a']])), 'a'), removeFigure).doc.eq(doc(p()))).toBe(true);
+  expect(run(stateAt(doc(h(1, null, 'x'), table('t', 'cap', [['a']])), 'a'), removeFigure).doc.eq(doc(h(1, null, 'x')))).toBe(true);
+});

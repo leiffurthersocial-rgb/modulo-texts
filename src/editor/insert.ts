@@ -1,0 +1,150 @@
+import type { Node } from 'prosemirror-model';
+import { NodeSelection, Selection, TextSelection, type Command, type EditorState } from 'prosemirror-state';
+import { FRONT_MATTER, isSafeLink, schema } from '../schema/schema';
+
+const { nodes, marks } = schema;
+const isFront = (node: Node) => (FRONT_MATTER as readonly string[]).includes(node.type.name);
+
+/** Where a new block goes: in place of an empty line, otherwise below the current top-level block. */
+function blockSlot(state: EditorState): { from: number; to: number } {
+  const { doc, selection } = state;
+  const { $to } = selection;
+  let end = $to.depth ? $to.after(1) : selection.to;
+  let front = 0;
+  doc.forEach((node, offset) => {
+    if (isFront(node)) front = offset + node.nodeSize;
+  });
+  end = Math.max(end, front);
+  const isEmptyLine = $to.depth === 1 && $to.parent.type === nodes.paragraph && $to.parent.childCount === 0;
+  return { from: isEmptyLine ? $to.before(1) : end, to: end };
+}
+
+/** Inserts a block and, if it comes last, a line below it to go on writing. */
+export function insertNode(node: Node, cursor: 'inside' | 'after'): Command {
+  return (state, dispatch) => {
+    if (!dispatch) return true;
+    const { from, to } = blockSlot(state);
+    const last = to >= state.doc.content.size;
+    const tr = state.tr.replaceWith(from, to, last ? [node, nodes.paragraph!.create()] : node);
+    const near = cursor === 'inside' ? from : from + node.nodeSize;
+    dispatch(tr.setSelection(Selection.near(tr.doc.resolve(near), 1)).scrollIntoView());
+    return true;
+  };
+}
+
+export const insertBlock = (name: 'toc' | 'page_break' | 'bibliography'): Command => insertNode(nodes[name]!.create(), 'after');
+
+export function insertTable(rows: number, columns: number): Command {
+  const cell = (type: string) => nodes[type]!.create(null, nodes.paragraph!.create());
+  const row = (type: string) => nodes.table_row!.create(null, Array.from({ length: columns }, () => cell(type)));
+  const table = nodes.table!.create(null, Array.from({ length: rows }, (_, i) => row(i === 0 ? 'table_header' : 'table_cell')));
+  const figure = nodes.table_figure!.create(null, [nodes.caption!.create(), table]);
+  return (state, dispatch) => {
+    const { from } = blockSlot(state);
+    return insertNode(figure, 'after')(state, dispatch && ((tr) => {
+      // Past the figure, the empty caption, the table, the row and the cell, into the first paragraph.
+      dispatch(tr.setSelection(TextSelection.create(tr.doc, from + 7)));
+    }));
+  };
+}
+
+export const insertFigure = (attrs: { asset: string; width: number }): Command =>
+  insertNode(nodes.figure!.create(attrs, nodes.caption!.create()), 'inside');
+
+function insertInline(node: Node): Command {
+  return (state, dispatch) => {
+    const { $from, $to, to } = state.selection;
+    if (!$from.sameParent($to) || !$to.parent.canReplaceWith($to.index(), $to.index(), node.type)) return false;
+    const tr = state.tr.insert(to, node);
+    dispatch?.(tr.setSelection(TextSelection.create(tr.doc, to + node.nodeSize)).scrollIntoView());
+    return true;
+  };
+}
+
+export const insertReference = (target: string): Command => insertInline(nodes.cross_ref!.create({ target }));
+export const insertCitation = (key: string): Command => insertInline(nodes.citation!.create({ key }));
+
+/** Adds an empty footnote after the selection and selects it, which opens it for writing. */
+export const insertFootnote: Command = (state, dispatch) => {
+  const { to } = state.selection;
+  return insertInline(nodes.footnote!.create())(state, dispatch && ((tr) => dispatch(tr.setSelection(NodeSelection.create(tr.doc, to)))));
+};
+
+/** The link around the cursor, or the selection. */
+export function linkRange(state: EditorState): { from: number; to: number; href: string } | null {
+  const { $from, from, to, empty } = state.selection;
+  const mark = marks.link!.isInSet($from.marks()) ?? marks.link!.isInSet($from.nodeAfter?.marks ?? []);
+  if (!mark) return empty ? null : { from, to, href: '' };
+  if (!empty) return { from, to, href: String(mark.attrs.href) };
+  let index = $from.index();
+  const parent = $from.parent;
+  if (index >= parent.childCount || !mark.isInSet(parent.child(index).marks)) index--;
+  let first = index;
+  let last = index + 1;
+  while (first > 0 && mark.isInSet(parent.child(first - 1).marks)) first--;
+  while (last < parent.childCount && mark.isInSet(parent.child(last).marks)) last++;
+  const offset = (end: number) => parent.children.slice(0, end).reduce((sum, node) => sum + node.nodeSize, $from.start());
+  return { from: offset(first), to: offset(last), href: String(mark.attrs.href) };
+}
+
+/** Turns what a person types into an address, or null if it can't be a safe one. */
+export function toAddress(input: string): string | null {
+  const text = input.trim();
+  if (/^[^\s@/:]+@[^\s@/]+\.[^\s@/]+$/.test(text)) return `mailto:${text}`;
+  const address = /^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`;
+  return isSafeLink(address) && URL.canParse(address) ? address : null;
+}
+
+/** Links the selection, changes the link at the cursor, or removes it when the address is empty. */
+export const setLink = (input: string): Command => (state, dispatch) => {
+  const range = linkRange(state);
+  if (!range) return false;
+  const tr = state.tr.removeMark(range.from, range.to, marks.link);
+  if (input.trim()) {
+    const href = toAddress(input);
+    if (!href) return false;
+    tr.addMark(range.from, range.to, marks.link!.create({ href }));
+  }
+  dispatch?.(tr.scrollIntoView());
+  return true;
+};
+
+/** Backspace next to a footnote or formula first selects it, so that it is never deleted by accident. */
+export const safeBackspace: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  const before = $from.nodeBefore;
+  if (!empty || !before || !(before.type === nodes.footnote || before.type === nodes.math_inline)) return false;
+  dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, $from.pos - before.nodeSize)));
+  return true;
+};
+
+export const exitCaption: Command = (state, dispatch) => {
+  const { $from } = state.selection;
+  if ($from.parent.type !== nodes.caption) return false;
+  const after = $from.after(-1);
+  const tr = state.tr.insert(after, nodes.paragraph!.create());
+  dispatch?.(tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView());
+  return true;
+};
+
+/** The figure or table around the selection. */
+export function currentFigure(state: EditorState): { node: Node; pos: number } | null {
+  const { selection } = state;
+  const isFigure = (node: Node) => node.type === nodes.figure || node.type === nodes.table_figure;
+  if (selection instanceof NodeSelection && isFigure(selection.node)) return { node: selection.node, pos: selection.from };
+  const { $from } = selection;
+  for (let depth = $from.depth; depth > 0; depth--) {
+    if (isFigure($from.node(depth))) return { node: $from.node(depth), pos: $from.before(depth) };
+  }
+  return null;
+}
+
+export const removeFigure: Command = (state, dispatch) => {
+  const found = currentFigure(state);
+  if (!found) return false;
+  const { pos, node } = found;
+  const others = state.doc.childCount > state.doc.children.filter(isFront).length + 1;
+  const tr = others ? state.tr.delete(pos, pos + node.nodeSize) : state.tr.replaceWith(pos, pos + node.nodeSize, nodes.paragraph!.create());
+  dispatch?.(tr.setSelection(Selection.near(tr.doc.resolve(pos))).scrollIntoView());
+  return true;
+};

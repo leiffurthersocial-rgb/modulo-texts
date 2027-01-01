@@ -55,11 +55,17 @@ export function parseDocument(value: unknown): ModuloDocument {
   };
 }
 
-/** The text of a node as a person would read it, with formulas as their source. */
+/** The text of a node as a person would read it: formulas as their source, footnotes left out. */
 export function plainText(node: Node): string {
-  return node.textBetween(0, node.content.size, ' ', (leaf) =>
-    leaf.type.name === 'math_inline' ? String(leaf.attrs.latex) : leaf.type.name === 'hard_break' ? ' ' : '',
-  );
+  let text = '';
+  node.descendants((child, _pos, parent) => {
+    if (child.isText) text += child.text;
+    else if (child.type.name === 'math_inline') text += String(child.attrs.latex);
+    else if (child.type.name === 'hard_break') text += ' ';
+    else if (child.isBlock && text && parent?.firstChild !== child) text += ' ';
+    return child.type.name !== 'footnote';
+  });
+  return text;
 }
 
 export function documentTitle(body: Node): string {

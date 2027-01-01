@@ -5,6 +5,7 @@ import { NodeSelection, type EditorState, type Plugin, type Transaction } from '
 import { termsFor, type Language } from '../numbering/terms';
 import { schema } from '../schema/schema';
 import { newId } from './ids';
+import { fromWords } from '../math/words';
 import { mathFieldKey } from './mathField';
 
 const { nodes, marks } = schema;
@@ -96,7 +97,7 @@ const codeRule = inline(/(^|[\s([{“‘„‚«‹–—])`([^\s`](?:[^`]*[^\s`
 const MONEY = /^\d[\d.,]*[kKmMbB]?[-+/,;:]+$/;
 
 const mathRule = inline(/(^|[^\\\w$])\$((?:[^\s$\\]|\\.)(?:(?:[^$\\]|\\.)*(?:[^\s$\\]|\\.))?)\$$/, (state, match, start, end) => {
-  const latex = asTyped(match[2]!);
+  const latex = fromWords(asTyped(match[2]!));
   const open = start + match[1]!.length;
   if (latex.includes(OBJECT) || MONEY.test(latex) || unfinishedSource(textBefore(state.doc.resolve(open))) === '`') return null;
   return state.tr.replaceWith(open, end, nodes.math_inline!.create({ latex }, null, marksAt(state, end)));

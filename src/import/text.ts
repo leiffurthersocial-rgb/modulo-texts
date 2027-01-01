@@ -769,7 +769,8 @@ function withoutNumbers(nodes: Node[]): Node[] {
   });
 }
 
-export function readText(source: string): ImportedText {
+/** "isPart" is for something pasted into a document, which has a title and a list of sources of its own. */
+export function readText(source: string, { isPart = false } = {}): ImportedText {
   const { values: header, names, body } = readHeader(findDocument(source), KNOWN);
   const problems: string[] = [];
   const settings = settingsFrom(header, (problem) => problems.push(problem));
@@ -782,7 +783,7 @@ export function readText(source: string): ImportedText {
   const isHeading = (node: Node | undefined, level: number) => node?.type.name === 'heading' && node.attrs.level === level;
 
   // Ordinary Markdown has its title in the only large heading. One with a name is a section.
-  if (!header.get('title') && isHeading(blocks[0], 1) && !blocks[0]!.attrs.id && !blocks.slice(1).some((node) => isHeading(node, 1))) {
+  if (!isPart && !header.get('title') && isHeading(blocks[0], 1) && !blocks[0]!.attrs.id && !blocks.slice(1).some((node) => isHeading(node, 1))) {
     front.push(schema.node('title', null, blocks[0]!.content));
     blocks = blocks.slice(1).map((node) => (node.type.name === 'heading' ? schema.node('heading', { ...node.attrs, level: Math.max(1, Number(node.attrs.level) - 1) }, node.content) : node));
   } else if (header.get('title')) front.push(schema.node('title', null, reader.line(header.get('title')!)));
@@ -803,7 +804,7 @@ export function readText(source: string): ImportedText {
     blocks = end < 0 ? [] : blocks.slice(end);
   }
 
-  if (reader.bibliography || reader.cites) {
+  if (!isPart && (reader.bibliography || reader.cites)) {
     // The list of sources is made by the document. A heading for it would stand there twice.
     const at = blocks.findLastIndex((node) => node.type.name === 'heading' && node.childCount > 0 && SOURCES.has(node.textContent.trim().toLowerCase().replace(/^[\d.]+\s+/, '')));
     if (at >= 0 && (at === blocks.length - 1 || blocks[at + 1]!.type.name === 'heading')) blocks = blocks.map((node, i) => (i === at ? schema.node('bibliography') : node));

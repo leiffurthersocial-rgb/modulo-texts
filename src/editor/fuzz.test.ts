@@ -1,3 +1,4 @@
+import { fromWords } from '../math/words';
 import { deleteSelection, joinBackward, liftEmptyBlock, } from 'prosemirror-commands';
 import { history, redo, undo, undoDepth } from 'prosemirror-history';
 import type { Node } from 'prosemirror-model';
@@ -273,7 +274,7 @@ function playRound(seed: number): void {
   const latex = `a${r.many(1, 6, () => r.pick(LATEX_PIECES)).join('')}b`;
   const empty = EditorState.create({ doc: schema.node('doc', null, [schema.node('paragraph')]), plugins: [typingRules(() => language)] });
   const typed = type(empty.apply(empty.tr.setSelection(TextSelection.create(empty.doc, 1))), `so $${latex}$`).doc;
-  if (blockText(typed.firstChild!) !== `so $${latex}$` || typed.firstChild!.lastChild!.type.name !== 'math_inline') {
+  if (blockText(typed.firstChild!) !== `so $${fromWords(latex)}$` || typed.firstChild!.lastChild!.type.name !== 'math_inline') {
     report('latex', `typed $${latex}$ (${language})\n  got ${blockText(typed.firstChild!)}`);
   }
 

@@ -17,7 +17,8 @@ import { mathField, mathFieldKey } from './mathField';
 import { currentBlock } from './plugins/current';
 import { citationsIn, numberingOf, numbers, numbersKey } from './plugins/numbers';
 import { copiedText } from './plugins/copy';
-import { cleanPastedHtml } from './plugins/paste';
+import { cleanPastedHtml, lostPictures } from './plugins/paste';
+import { pasteBetter } from './pasteText';
 import { changeSettings, settingsAfter } from './settingsStep';
 import { sourceList } from './plugins/sourceList';
 import { suggest } from './plugins/suggest';
@@ -127,17 +128,20 @@ export class ModuloEditor {
       // Copies from this editor already have the right shape.
       transformPastedHTML: (html) => (html.includes('data-pm-slice') ? html : cleanPastedHtml(html)),
       clipboardTextSerializer: (slice) => copiedText(slice, (node) => this.referenceTo(node)),
-      handlePaste: (view, event) => {
+      handlePaste: (view, event, slice) => {
         const { selection, tr, schema } = view.state;
         // Something pasted while a picture or the list of sources is selected goes below it, not in its place.
         if (selection instanceof NodeSelection && selection.node.isBlock && !selection.node.isTextblock) {
           tr.insert(selection.to, schema.nodes.paragraph!.create());
           view.dispatch(tr.setSelection(TextSelection.create(tr.doc, selection.to + 1)));
         }
-        if (/<img[^>]+src=.?https?:/i.test(event.clipboardData?.getData('text/html') ?? '')) onNotice('Pictures from web pages can’t be pasted together with text. Copy or save the picture itself and insert it as a figure.');
+        const html = event.clipboardData?.getData('text/html') ?? '';
+        const lost = lostPictures(html);
+        if (lost) onNotice(`${lost === 1 ? 'One picture' : `${lost} pictures`} could not come along with the text. Copy each picture on its own and paste it here, or save it and add it as a figure.`);
         const files = imageFiles(event.clipboardData);
         // Word and Excel add a picture of the text they copy. The text is what people want.
-        if (!files.length || event.clipboardData?.getData('text/plain')) return false;
+        const text = event.clipboardData?.getData('text/plain') ?? '';
+        if (!files.length || text) return pasteBetter(view, html, text, slice, onNotice);
         onImages(files, null);
         return true;
       },

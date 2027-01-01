@@ -5,6 +5,7 @@ import { closeMath, mathFieldKey, updateMath } from '../editor/mathField';
 import { applyCompletion, completions, insertLatex, nextGap } from '../math/complete';
 import { renderMath } from '../math/render';
 import { SYMBOLS } from '../math/symbols';
+import { fromWords } from '../math/words';
 import { useResize } from './useResize';
 
 interface Props {
@@ -25,7 +26,7 @@ export function MathPanel({ editor, state, frame }: Props) {
   return node && pos !== null ? <Field key={`${editor.fieldKey}`} editor={editor} pos={pos} latex={String(node.attrs.latex)} display={node.isBlock} numbered={node.attrs.numbered as boolean | undefined} frame={frame} /> : null;
 }
 
-function Field({ editor, pos, latex, display, numbered, frame }: {
+function Field({ editor, pos, latex: stored, display, numbered, frame }: {
   editor: ModuloEditor;
   pos: number;
   latex: string;
@@ -35,6 +36,11 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  // What is in the field stays as it was typed. The document gets it as LaTeX.
+  const [typed, setTyped] = useState(stored);
+  // A formula that came as LaTeX with signs which are read differently here, such as a star, stays LaTeX.
+  const [read] = useState(() => (fromWords(stored) === stored ? fromWords : (source: string) => source));
+  const latex = read(typed) === stored ? typed : stored;
   const [cursor, setCursor] = useState(latex.length);
   const [choice, setChoice] = useState(0);
   const [dismissed, setDismissed] = useState(false);
@@ -42,7 +48,7 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const resized = useResize(frame);
   const nextCursor = useRef<number | null>(null);
-  const problem = useMemo(() => (latex.trim() ? renderMath(latex, display).error : null), [latex, display]);
+  const problem = useMemo(() => (stored.trim() ? renderMath(stored, display).error : null), [stored, display]);
   const suggestions = dismissed ? null : completions(latex, cursor);
   // A command that is still being typed isn't a mistake.
   const error = suggestions ? null : problem;
@@ -96,7 +102,8 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
     setCursor(at);
     setChoice(0);
     setDismissed(false);
-    updateMath(value)(editor.state, editor.view.dispatch);
+    setTyped(value);
+    updateMath(read(value))(editor.state, editor.view.dispatch);
   };
   const replace = (result: { value: string; cursor: number }) => {
     nextCursor.current = result.cursor;
@@ -168,9 +175,9 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
         ref={field}
         value={latex}
         rows={1}
-        aria-label="LaTeX"
+        aria-label="Formula source"
         aria-invalid={error !== null}
-        placeholder="Type LaTeX, such as \frac{a}{b}"
+        placeholder="x^2, sqrt(a/b), or tap a symbol below"
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
@@ -199,7 +206,7 @@ function Field({ editor, pos, latex, display, numbered, frame }: {
       )}
       <span className="visually-hidden" role="status">{suggestions ? `Suggestion: ${suggestions.items[Math.min(choice, suggestions.items.length - 1)]!.name}` : ''}</span>
       <p className={error ? 'math-note is-error' : 'math-note'} role="status">
-        {error ?? (display ? 'Return to finish, Shift Return for a new line' : 'Return to finish')}
+        {error ?? `${nextGap(latex, cursor) === latex.length ? '' : 'Tab to the next gap. '}${display ? 'Return to finish, Shift Return for a new line' : 'Return to finish'}`}
       </p>
       <div className="symbols">
         <div className="symbol-groups">

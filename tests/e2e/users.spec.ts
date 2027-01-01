@@ -87,3 +87,18 @@ test('equations of several lines have one number', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.locator('.math-block .katex-tag')).toBeHidden();
 });
+
+test('a formula can be typed as in Word', async ({ page }) => {
+  await newPaper(page);
+  await page.keyboard.type('$$ ');
+  const field = page.getByRole('textbox', { name: 'Formula source' });
+  await page.keyboard.type('T = 2 pi sqrt(l/g)');
+  await expect(field).toHaveValue('T = 2 pi sqrt(l/g)');
+  await expect(page.locator('.math-block .sqrt')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('and $x^10$ ');
+  await page.locator('.math-block').click();
+  await expect(field).toHaveValue('T = 2 \\pi \\sqrt{l/g}');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.math-inline annotation')).toHaveText('x^{10}');
+});

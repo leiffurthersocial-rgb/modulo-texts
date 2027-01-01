@@ -63,3 +63,28 @@ test('lists from Word stay lists', () => {
   );
   expect(pasted(WORD).lastChild!.attrs.start).toBe(3);
 });
+
+const note = (i: number) => `<a style='mso-footnote-id:ftn${i}' href="#_ftn${i}" name="_ftnref${i}" title=""><span class=MsoFootnoteReference><span style='mso-special-character:footnote'><![if !supportFootnotes]><span class=MsoFootnoteReference>[${i}]</span><![endif]></span></span></a>`;
+test('what Word marks with its own styles', () => {
+  const d = pasted(`<html xmlns:o="urn:schemas-microsoft-com:office:office"><body>
+<p class=MsoTitle>My title</p><p class=MsoSubtitle>Under it</p>
+<p class=MsoTocHeading>Contents</p><p class=MsoToc1><a href="#_Toc1">1 One 3</a></p><p class=MsoToc2>1.1 Two 4</p>
+<h1>One</h1><p class=MsoNormal>Text${note(1)} and more${note(2)}.</p>
+<p class=MsoNormal><span><br clear=all style='page-break-before:always'></span></p>
+<p class=MsoQuote>So it goes.</p>
+<p class=MsoCaption>Tableau <span>1</span> : Les classes</p><table><tr><td><p class=MsoNormal>1</p></td></tr></table>
+<p class=MsoNormal><img width=5 src="file:///C:/a.png"></p><p class=MsoCaption>Figure <span style='mso-field-code:""'>2</span>. The <i>setup</i></p>
+<div style='mso-element:footnote-list'><br clear=all><hr align=left size=1 width="33%">
+<div style='mso-element:footnote' id=ftn1><p class=MsoFootnoteText><a href="#_ftnref1" name="_ftn1">[1]</a> First <i>note</i></p></div>
+<div style='mso-element:footnote' id=ftn2><p class=MsoFootnoteText><a href="#_ftnref2" name="_ftn2">[2]</a> Second</p></div></div></body></html>`);
+  expect(d.children.map(String)).toEqual([
+    'title("My title")', 'subtitle("Under it")', 'toc', 'heading("One")',
+    'paragraph("Text", footnote("First ", italic("note")), " and more", footnote("Second"), ".")', 'page_break',
+    'quote(paragraph("So it goes."))', 'table_figure(caption("Les classes"), table(table_row(table_cell(paragraph("1")))))',
+    'figure(caption("The ", italic("setup")))',
+  ]);
+});
+
+test('the sign of a footnote without its text stays', () => {
+  expect(pasted(`<p>Text${note(1)}.</p>`).textContent).toContain('[1]');
+});

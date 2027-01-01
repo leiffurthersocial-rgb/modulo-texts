@@ -19,7 +19,7 @@ export interface OpenedFile {
 type PictureReader = (file: Blob) => Promise<StoredAsset>;
 
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
-const NOT_MODULO = 'This is not a Modulo file. Files that end in .modulo, .md or .txt can be opened.';
+const NOT_MODULO = 'This is not a Modulo file. Files that end in .modulo, .md, .tex or .txt can be opened. For a Word document, select everything in Word, copy it, and paste it into a new document here.';
 
 /**
  * Opens every kind of file the app reads: its own, the text form written by hand or by an AI assistant, and a zip
@@ -137,8 +137,8 @@ export async function openText(text: string, readPicture: PictureReader, files: 
     return { saved: serializeDocument(parseDocument(inner)), assets: [], damaged: false, notes: [] };
   }
 
-  const { readText } = await import('./text');
-  const { document, pictures, notes } = readText(text);
+  const [{ readText }, { latexToText }] = await Promise.all([import('./text'), import('./latex')]);
+  const { document, pictures, notes } = readText(/\\documentclass|\\begin\{document\}/.test(text) ? latexToText(text) : text);
   const assets: StoredAsset[] = [];
   const found = new Map<string, string>();
   for (const [temporary, path] of pictures) {

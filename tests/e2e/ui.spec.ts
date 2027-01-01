@@ -8,7 +8,7 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(problems).toEqual([]));
 
-const field = (page: Page) => page.getByLabel('LaTeX');
+const field = (page: Page) => page.getByLabel('Formula source');
 const paste = (page: Page, html: string, plain = 'x') => page.evaluate(([html, plain]) => {
   const data = new DataTransfer();
   data.setData('text/html', html!);

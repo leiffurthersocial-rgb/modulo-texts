@@ -72,7 +72,7 @@ test('a formula is typed, opened again, changed and undone', async ({ page }) =>
   const formula = text(page).locator('.math-inline');
   await expect(formula.locator('.katex')).toBeVisible();
   await formula.click();
-  const field = page.getByRole('textbox', { name: 'LaTeX' });
+  const field = page.getByRole('textbox', { name: 'Formula source' });
   await expect(field).toBeFocused();
   await expect(field).toHaveValue('x^2');
   await page.keyboard.type('+1');
@@ -93,7 +93,7 @@ test('suggestions complete LaTeX commands and Tab moves through the gaps', async
   await page.keyboard.type('a');
   await page.keyboard.press('Tab');
   await page.keyboard.type('b');
-  await expect(page.getByRole('textbox', { name: 'LaTeX' })).toHaveValue('\\frac{a}{b}');
+  await expect(page.getByRole('textbox', { name: 'Formula source' })).toHaveValue('\\frac{a}{b}');
   await page.keyboard.press('Enter');
   await page.keyboard.type('After');
   await expect(text(page).locator('.math-block + p')).toHaveText('After');

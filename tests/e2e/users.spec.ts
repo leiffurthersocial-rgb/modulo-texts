@@ -44,7 +44,7 @@ test('undo after a new look brings the old look back, and leaves the text alone'
   await shortcut(page, 'Mod+k');
   await page.keyboard.type('settings');
   await page.keyboard.press('Enter');
-  await page.getByText('Report', { exact: true }).click();
+  await page.getByRole('radio', { name: 'Report' }).click();
   await expect(sheet).not.toHaveAttribute('data-template', before!);
   await page.keyboard.press('Escape');
   await text(page).locator('> p').last().click();

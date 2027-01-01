@@ -30,9 +30,9 @@ function mathView(display: boolean): NodeViewConstructor {
       dom.classList.toggle('is-wrong', error !== null);
       dom.title = error ?? '';
       if (error !== null) content.textContent = latex;
-      else content.innerHTML = latex.trim() ? html : display ? 'Equation' : 'math';
+      else content.innerHTML = latex.trim() ? html : display ? t('Equation') : t('math');
       dom.setAttribute('role', 'math');
-      dom.setAttribute('aria-label', latex || 'Empty formula');
+      dom.setAttribute('aria-label', latex || t('Empty formula'));
     };
     draw();
     dom.addEventListener('click', (event) => {

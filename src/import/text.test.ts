@@ -300,3 +300,13 @@ test('headings without a number', () => {
   const { document } = readText('# One\n\n# Thanks {.unnumbered}\n\n# Also {-}\n\n# Two {#sec-two .unnumbered}');
   expect(document.body.children.map((node) => [node.textContent, node.attrs.numbered, node.attrs.id])).toEqual([['One', true, null], ['Thanks', false, null], ['Also', false, null], ['Two', false, 'sec-two']]);
 });
+
+test('the rules tell the truth about names in a sentence, pages and headings without a number', () => {
+  const { document, notes } = readText('---\nmodulo: 1\nparagraphs: indent\n---\n\n\\citet{noether1918} showed it [@noether1918, p. 3].\n\n# Thanks {.unnumbered}\n\n```bibtex\n@book{noether1918, author={Noether, Emmy}, title={T}, year={1918}}\n```\n');
+  const text = JSON.stringify([document.body.toJSON(), document.settings]);
+  expect(text).toContain('"named":true');
+  expect(text).toMatch(/"page":"p?\.? ?3"/);
+  expect(text).toContain('"numbered":false');
+  expect(text).toContain('"paragraphs":"indent"');
+  expect(notes).toEqual([]);
+});

@@ -70,9 +70,12 @@ Only `modulo: 1` is required. Leave out what you don't need.
 | `paper` | `a4` (default) or `us-letter` |
 | `citationStyle` | `numeric` (default, [1]) or `author-year` |
 | `numberHeadings` | `true` (default) or `false` |
+| `paragraphs` | `gap` (default: some space between paragraphs) or `indent` (the first line moves in, as in a novel) |
 | `columns`, `lineNumbers`, `titlePage`, `justify` | `1` or `2`; the others `true` or `false`. The template sets them. Only if the writer asks for something else |
 | `font` | `libertinus`, `stix`, `source-serif`, `source-sans`. Only if the writer asks for one |
 | `fontSize`, `lineSpacing`, `margins` | 9 to 14; 1 to 2.5; `narrow`, `normal`, `wide`. Only if the writer asks |
+
+There are no other lines. A date or keywords have no place in the header; if the writer needs them, put them into the text.
 
 Don't repeat the title or the abstract below the header.
 
@@ -80,7 +83,7 @@ Don't repeat the title or the abstract below the header.
 
 | You want | You write |
 |----------|-----------|
-| Headings | `# Large`, `## Medium`, `### Small`. There are only these three |
+| Headings | `# Large`, `## Medium`, `### Small`. There are only these three. `# Thanks {.unnumbered}` has no number |
 | Paragraphs | An empty line between them |
 | Bold, italic, code | `**bold**`, `*italic*`, `` `code` `` |
 | Underline, small caps | `[words]{.underline}`, `[words]{.smallcaps}` |
@@ -123,7 +126,7 @@ Don't repeat the title or the abstract below the header.
 
 ## Sources
 
-Put all sources as BibTeX into one code block marked `bibtex` at the end of the document, and cite them by their key: `[@key]`, or `[@one; @two]` for several. The app numbers them and writes the list, so don't write one yourself. Keys have letters, digits, hyphens and colons, without spaces. To name a page, write `[@key, p. 3]`.
+Put all sources as BibTeX into one code block marked `bibtex` at the end of the document, and cite them by their key: `[@key]`, or `[@one; @two]` for several. The app numbers them and writes the list, so don't write one yourself. Keys have letters, digits, hyphens and colons, without spaces. To name a page, write `[@key, p. 3]`. To use the authors as part of the sentence, write `\citet{key}`: “\citet{noether1918} showed” prints as “Noether [1] showed”.
 
 ````text
 Every symmetry has a conserved quantity [@noether1918]. Others agree [@hill1951; @kosmann2011].
@@ -141,10 +144,19 @@ Every symmetry has a conserved quantity [@noether1918]. Others agree [@hill1951;
 
 (The example leaves out the other two entries. You must write every one you cite.) Only cite sources that you are sure exist, with details you are sure of. Without sources, leave the block out.
 
+## Changing a document that exists
+
+A `.modulo` file saved by the app is a zip file. Inside are `document.md`, which is the text by the rules above, `document.json`, which is the same document for the app, and `assets/` with the pictures.
+
+- Change only `document.md`, and leave the other files and their names as they are. Then zip everything again under the name `.modulo`. The app notices that the text was changed and uses it.
+- Keep the names in braces, such as `{#fig-setup}`, and the paths of the pictures. References and pictures depend on them.
+- If you only see the text of `document.md`, answer with the whole changed text as a plain `.modulo` file. The writer then adds the pictures again.
+
 ## Before you answer, check
 
 1. The header starts with `---` and `modulo: 1`, and ends with `---`.
 2. Every `@name` has a matching `{#name}`, or a BibTeX entry with that key.
-3. Every `$` and `$$` is closed.
+3. Every `$`, every `$$` and every BibTeX entry (`}`) is closed.
 4. No heading, caption or equation has a number that you typed.
-5. No HTML, no horizontal lines made of dashes, no empty headings.
+5. No HTML, no horizontal lines made of dashes, no empty headings, no `~~struck out~~` words, no task lists (`- [ ]`), no callouts (`> [!NOTE]`), no diagrams (`mermaid`).
+6. No emoji, and no Asian, Arabic or Hebrew letters. The PDF can't print them.

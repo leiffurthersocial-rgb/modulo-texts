@@ -5,12 +5,12 @@ import {
 } from '../../schema/settings';
 import { PageSample, Segments, SidePanel, Stepper, Switch, Tabs } from '../controls';
 import { Tutorials } from './Tutorials';
-import { APP_LANGUAGES, t, type AppLanguage } from '../../i18n';
+import { APP_LANGUAGES, formatNumber, t, type AppLanguage } from '../../i18n';
 
 const named = <K extends string>(record: Record<K, { name: string } | string>) =>
   (Object.entries(record) as [K, { name: string } | string][]).map(([key, value]): [K, string] => [key, t(typeof value === 'string' ? value : value.name)]);
 
-const SPACINGS = [[1.2, '1.2'], [1.35, '1.35'], [1.5, '1.5'], [2, '2']] as const;
+const SPACINGS = [1.2, 1.35, 1.5, 2];
 const ZOOMS = [0.9, 1, 1.1, 1.2, 1.35, 1.5, 1.75, 2];
 
 type Tab = 'look' | 'page' | 'writing' | 'tutorials';
@@ -56,9 +56,9 @@ export function Settings({ settings, writable = true, start, className = '', onC
             <p className="hint">{format ? `${t(FORMATS[format].about)}.` : t('Your own mix.')} {t('Change it whenever you like. Your text stays the same.')}</p>
             <Segments stacked label={t('Font')} value={settings.font} onChange={(font) => set({ font })}
               options={named(FONTS).map(([key, name]) => [key, <span key={key} style={{ fontFamily: `"${name}"` }}>{name}</span>])} />
-            <Stepper label={t('Text size')} value={settings.fontSize} steps={FONT_SIZES} show={(size) => `${size} pt`} onChange={(fontSize) => set({ fontSize })} />
+            <Stepper label={t('Text size')} value={settings.fontSize} steps={FONT_SIZES} show={(size) => `${formatNumber(size)} pt`} onChange={(fontSize) => set({ fontSize })} />
             <Segments stacked label={t('Line spacing')} value={settings.lineSpacing} onChange={(lineSpacing) => set({ lineSpacing })}
-              options={SPACINGS.some(([value]) => value === settings.lineSpacing) ? SPACINGS : [...SPACINGS, [settings.lineSpacing, String(settings.lineSpacing)]]} />
+              options={(SPACINGS.includes(settings.lineSpacing) ? SPACINGS : [...SPACINGS, settings.lineSpacing]).map((value) => [value, formatNumber(value)])} />
             <Segments label={t('New paragraphs')} value={settings.paragraphs} options={named(PARAGRAPHS)} onChange={(paragraphs) => set({ paragraphs })} />
             <Switch label={t('Straight right edge')} hint={t('In the PDF, with words divided at the end of lines')} checked={settings.justify} onChange={(justify) => set({ justify })} />
             <Switch label={t('Number the headings')} checked={settings.numberHeadings} onChange={(numberHeadings) => set({ numberHeadings })} />
@@ -92,7 +92,7 @@ export function Settings({ settings, writable = true, start, className = '', onC
             )}
             <h3>{t('On this device')}</h3>
             <Segments stacked label={t('Language of the app')} value={device.appLanguage} options={Object.entries(APP_LANGUAGES) as [AppLanguage, string][]} onChange={(appLanguage) => preferences.set({ appLanguage })} />
-            <Segments label={t('Appearance')} value={device.appearance} options={[['auto', t('Auto')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={(appearance) => preferences.set({ appearance })} />
+            <Segments stacked label={t('Appearance')} value={device.appearance} options={[['auto', t('Auto')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={(appearance) => preferences.set({ appearance })} />
             <Stepper label={t('Size on screen')} value={device.zoom} steps={ZOOMS} show={(zoom) => `${Math.round(zoom * 100)}%`} onChange={(zoom) => preferences.set({ zoom })} />
             <Switch label={t('Check spelling')} hint={t('By your browser, in the document’s language')} checked={device.spelling} onChange={(spelling) => preferences.set({ spelling })} />
             <Switch label={t('Improve quotes and dashes')} hint={t('Turns "straight" quotes into “curly” ones and -- into –')} checked={device.typography} onChange={(typography) => preferences.set({ typography })} />

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { STYLES } from '../editor/commands';
@@ -44,7 +44,6 @@ describe.each([['German', de], ['French', fr]])('%s', (_name, words) => {
     expect([...all].filter((text) => !Object.hasOwn(words, text))).toEqual([]);
     expect(Object.keys(words).filter((text) => !text.startsWith('search: ') && !all.has(text))).toEqual([]);
   });
-  test.skipIf(!process.env.LIST)('list', () => writeFileSync(process.env.LIST!, JSON.stringify([...all].filter((text) => !Object.hasOwn(words, text)), null, 1)));
   test('keeps the gaps, the signs and the bold words', () => {
     for (const [text, own] of Object.entries(words)) {
       if (!text.startsWith('search: ')) expect([text, gaps(own)]).toEqual([text, gaps(text)]);

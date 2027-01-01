@@ -14,6 +14,8 @@ What turned out differently from the plan:
 
 - **Page-break hints in the editor are left out.** The preview shows the real pages. Hints would have been right only when the document had just been typeset.
 - **Formulas in the PDF** come from our own converter, built on KaTeX's parser, instead of MiTeX. Screen and PDF now read a formula the same way, and ruled lines in `array` work.
+- **Languages:** the app and its documents can be in English, German or French. Both are chosen in the settings.
+- **Readable files:** a `.modulo` file also holds its text as `document.md`, which can be changed in any editor.
 - **Plain-text documents** were added: `.modulo` can also be Markdown with LaTeX, so that AI assistants can write it. The rules are in `public/modulo-rules.md`.
 
 ## What the requirements update changed

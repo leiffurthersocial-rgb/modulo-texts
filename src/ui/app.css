@@ -306,12 +306,16 @@ fieldset:disabled :is(.segments, .stepper, .switch input, .formats, select) { op
   .margin-mark { display: none; }
   .bar-lists { display: none; }
   .style-button { min-width: 6.5rem; }
+  /* Saving goes without saying. Only trouble is shown, so that the button of a table fits into the same row. */
+  .save-saved, .save-saving { position: absolute; clip-path: inset(50%); }
+}
+@media (max-width: 740px) {
+  .bar-tools { order: 3; flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; }
 }
 @media (max-width: 620px) {
   .bar { column-gap: 0.25rem; padding-inline: 0.25rem; }
   .bar-start { gap: 0; }
   .bar-tools .style-button { min-width: 5rem; }
-  .bar-tools { order: 3; flex: 1 0 100%; flex-wrap: wrap; justify-content: space-between; }
   .dialog.side { margin-right: auto; }
   .side-panel, .side-panel.is-left { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: min(34rem, calc(var(--visible-height, 100dvh) * 0.72)); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .library-formats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

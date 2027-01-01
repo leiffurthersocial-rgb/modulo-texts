@@ -451,4 +451,7 @@ export const fr: Record<string, string> = {
   'search: Earlier versions': 'historique restaurer',
   'search: Keyboard shortcuts': 'clavier aide',
   'search: All documents': 'liste retour fermer',
+  '{part} of {all} words': '{part} mots sur {all}',
+  'math': 'formule',
+  'Empty formula': 'Formule vide',
 };

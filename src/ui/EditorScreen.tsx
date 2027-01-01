@@ -185,7 +185,7 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
     saveSource: (format) => void saveSource(format),
     toToolbar: () => {
       if (document.activeElement?.closest('.bar')) editor?.focus();
-      else document.querySelector<HTMLElement>('.bar-tools button')?.focus();
+      else document.querySelector<HTMLElement>('.bar-tools .style-button')?.focus();
     },
     leave: onLeave,
   }), [editor, saveFile, saveSource, onLeave]);
@@ -362,7 +362,7 @@ function MarginMark({ editor, frame, host }: { editor: ModuloEditor; frame: Reac
   if (top === null || !style || style === 'caption') return null;
   return (
     <div className="margin-mark" style={{ top }}>
-      <Menu label={`Style: ${STYLES[style]}`} button={STYLES[style]}>
+      <Menu label={`${t('Style')}: ${t(STYLES[style])}`} button={t(STYLES[style])}>
         {(close) => <StyleItems editor={editor} state={state} host={host} close={close} />}
       </Menu>
     </div>

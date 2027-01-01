@@ -1,5 +1,5 @@
 import { Bold, ChevronDown, ChevronLeft, Ellipsis, Eye, EyeOff, Italic, List, ListOrdered, ListTree, Plus, Redo2, Share, Sigma, Undo2 } from 'lucide-react';
-import { useDeferredValue, useMemo } from 'react';
+import { useDeferredValue, useLayoutEffect, useMemo, useRef } from 'react';
 import type { EditorState } from 'prosemirror-state';
 import { isInTable } from 'prosemirror-tables';
 import { STYLES, activeStyle } from '../editor/commands';
@@ -10,7 +10,7 @@ import { countWords } from '../schema/words';
 import type { SaveState } from '../storage/autosave';
 import { ACTIONS, actionById, showKeys, type Action, type Host } from './actions';
 import { BarButton, Menu, MenuItem } from './parts';
-import { t } from '../i18n';
+import { counted, formatNumber, t } from '../i18n';
 
 interface Props {
   editor: ModuloEditor;
@@ -57,10 +57,9 @@ function WordCount({ state }: { state: EditorState }) {
   const { doc, selection } = useDeferredValue(state);
   const all = useMemo(() => countWords(doc), [doc]);
   const selected = selection.empty ? 0 : countWords(doc, selection.from, selection.to);
-  const number = (n: number) => n.toLocaleString('en');
   return (
     <span className="word-count" data-testid="words">
-      {selected ? `${number(selected)} of ${number(all)} words` : `${number(all)} ${all === 1 ? 'word' : 'words'}`}
+      {selected ? t('{part} of {all} words', { part: formatNumber(selected), all: formatNumber(all) }) : counted(all, '{n} word', '{n} words')}
     </span>
   );
 }
@@ -124,15 +123,23 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
 
   const figure = currentFigure(state);
 
+  // Panels start below the bar, which has more than one row in a narrow window.
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => document.documentElement.style.setProperty('--bar-height', `${bar.current?.offsetHeight ?? 0}px`));
+    observer.observe(bar.current!);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <header className="bar" role="toolbar" aria-label={t('Formatting')}>
+    <header ref={bar} className="bar" role="toolbar" aria-label={t('Formatting')}>
       <div className="bar-start">
         <BarButton label={t('All documents')} onPress={host.leave}>
           <ChevronLeft aria-hidden />
         </BarButton>
         <Outline editor={editor} />
         <span className={`save-state save-${save.kind}`} role={save.kind === 'failed' || save.kind === 'conflict' ? 'status' : undefined} title={save.kind === 'failed' ? save.message : undefined}>
-          {SAVE_TEXT[save.kind]}
+          {t(SAVE_TEXT[save.kind])}
         </span>
         <WordCount state={editor.state} />
       </div>

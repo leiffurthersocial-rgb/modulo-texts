@@ -42,7 +42,7 @@ test('after a conflict, what was typed is found again under Earlier versions', a
   await page.reload();
   await expect(page.locator('.banner')).toContainText('Earlier versions');
   await openVersions(page);
-  await page.locator('.versions button').first().click();
+  await page.getByRole('button', { name: 'Restore', exact: true }).first().click();
   await expect(text(page)).toContainText('Text in conflict and more');
 });
 
@@ -135,11 +135,11 @@ test('restoring an earlier version keeps the newest text as a version', async ({
   await page.keyboard.type('Nine minutes of work');
   await saved(page);
   await openVersions(page);
-  await page.locator('.versions button').first().click();
+  await page.getByRole('button', { name: 'Restore', exact: true }).first().click();
   await expect(text(page)).not.toContainText('Nine minutes');
   await saved(page);
   await page.reload();
   await openVersions(page);
-  await page.locator('.versions button').first().click();
+  await page.getByRole('button', { name: 'Restore', exact: true }).first().click();
   await expect(text(page)).toContainText('Nine minutes of work');
 });

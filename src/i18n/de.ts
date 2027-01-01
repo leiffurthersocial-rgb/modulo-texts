@@ -366,7 +366,7 @@ export const de: Record<string, string> = {
   'Report': 'Bericht',
   'Airy, with large headings': 'Luftig, mit großen Überschriften',
   'New report': 'Neuer Bericht',
-  'Thesis': 'Abschlussarbeit',
+  'Thesis': 'Abschluss\u00ADarbeit',
   'With a title page': 'Mit Titelseite',
   'New thesis': 'Neue Abschlussarbeit',
   'Structures': 'Aufbau',
@@ -451,4 +451,7 @@ export const de: Record<string, string> = {
   'search: Earlier versions': 'verlauf wiederherstellen',
   'search: Keyboard shortcuts': 'tastatur hilfe',
   'search: All documents': 'liste zurück schließen',
+  '{part} of {all} words': '{part} von {all} Wörtern',
+  'math': 'Formel',
+  'Empty formula': 'Leere Formel',
 };

@@ -11,6 +11,8 @@ import { renderMath } from '../math/render';
 import { referenceText, type Label } from '../numbering/numbering';
 import type { Language } from '../numbering/terms';
 import { ACTIONS, searchActions, usable, type Host } from './actions';
+import { fold, searchWords } from '../app/search';
+import { GREEK } from '../math/words';
 import { t } from '../i18n';
 
 /** What can be inserted comes first. Styles are usually typed or picked elsewhere. */
@@ -23,31 +25,45 @@ interface Entry {
   run: () => void;
 }
 
+/** How well something fits a search, smaller is better. Null if a word is nowhere in it. */
+function rank(wanted: readonly string[], name: string, all: string): number | null {
+  const [own, whole] = [fold(name), fold(all)];
+  if (!wanted.every((word) => whole.includes(word))) return null;
+  const begins = (text: string, word: string) => ` ${text}`.search(new RegExp(`[^\\p{L}\\p{N}]${word.replace(/[^\p{L}\p{N}]/gu, '\\$&')}`, 'u')) >= 0;
+  if (wanted.every((word) => begins(own, word))) return 0;
+  return wanted.every((word) => begins(whole, word)) ? 1 : 2;
+}
+/** An equation as one would search for it: with its letters, but not with "frac" or "left". */
+const searchable = (latex: string) => latex.replace(/\\([a-zA-Z]+)/g, (_all, name: string) => (GREEK.includes(name) ? ` ${name} ` : ' '));
+
 /** Everything in the document that can be referred to and fits a search. */
-export function referenceTargets(state: EditorState, query: string, language: Language): { label: Label; text: string }[] {
-  const wanted = query.toLowerCase().split(/\s+/).filter(Boolean);
+export function referenceTargets(state: EditorState, query: string, language: Language): { label: Label; text: string; rank: number }[] {
+  const wanted = searchWords(query);
   return numberingOf(state).ordered.flatMap((label) => {
     const text = label.id ? referenceText(label, 'full', language) : null;
     if (!text) return [];
-    const all = `${text} ${label.kind} ${label.text}`.toLowerCase();
-    return wanted.every((word) => all.includes(word)) ? [{ label, text }] : [];
+    const fits = rank(wanted, text, `${text} ${label.kind} ${label.parts.map((part) => (part.math ? searchable(part.text) : part.text)).join('')}`);
+    // A word is more likely meant for a source or a caption than for a letter in an equation.
+    return fits === null ? [] : [{ label, text, rank: fits + (fits > 0 && label.kind === 'equation' ? 2 : 0) }];
   });
 }
 
 /** The document's sources that fit a search. */
-export function findSources(bibliography: string, query: string, language: Language): { key: string; name: string; title: string }[] {
-  const wanted = query.toLowerCase().split(/\s+/).filter(Boolean);
+export function findSources(bibliography: string, query: string, language: Language): { key: string; name: string; title: string; rank: number }[] {
+  const wanted = searchWords(query);
   return [...sourcesOf(bibliography).entries.values()].flatMap((entry) => {
     const name = `${shortNames(entry, language)}${yearOf(entry) ? `, ${yearOf(entry)}` : ''}`;
     const title = plainLatex(entry.fields.title ?? '');
-    const all = `${name} ${title} ${entry.key} ${plainLatex(entry.fields.author ?? '')}`.toLowerCase();
-    return wanted.every((word) => all.includes(word)) ? [{ key: entry.key, name, title }] : [];
+    const fits = rank(wanted, name, `${name} ${title} ${entry.key} ${plainLatex(entry.fields.author ?? '')}`);
+    return fits === null ? [] : [{ key: entry.key, name, title, rank: fits }];
   });
 }
 
 const preview = ({ parts }: Label): React.ReactNode =>
   parts.map(({ text, math }, i) => {
-    const { html, error } = math ? renderMath(text, false) : { html: '', error: '' };
+    // These only stand on their own line. Inside one, they have other names.
+    const inLine = text.replace(/\\(begin|end)\{(align|gather|equation)\*?\}/g, (_all, end: string, name: string) => (name === 'equation' ? '' : `\\${end}{${name}ed}`));
+    const { html, error } = math ? renderMath(inLine, false) : { html: '', error: '' };
     return error === null ? <span key={i} dangerouslySetInnerHTML={{ __html: html }} /> : text;
   });
 
@@ -68,11 +84,11 @@ function List({ active, editor, state, host, language, bibliography }: { active:
 
   const entries = useMemo<Entry[]>(() => {
     if (trigger === '@') {
-      const fitting = [...referenceTargets(state, query, language).map(({ label, text }): Entry => ({
-        key: label.id, name: text, detail: preview(label), run: () => editor.run(replaceSuggestion(insertReference(label.id))),
-      })), ...findSources(bibliography, query, language).map(({ key, name, title }) => ({
-        key: `source ${key}`, name, detail: title, run: () => editor.run(replaceSuggestion(insertCitation(key))),
-      }))];
+      const fitting = [...referenceTargets(state, query, language).map(({ label, text, rank: at }): Entry & { at: number } => ({
+        at, key: label.id, name: text, detail: preview(label), run: () => editor.run(replaceSuggestion(insertReference(label.id))),
+      })), ...findSources(bibliography, query, language).map(({ key, name, title, rank: at }) => ({
+        at, key: `source ${key}`, name, detail: title, run: () => editor.run(replaceSuggestion(insertCitation(key))),
+      }))].sort((a, b) => a.at - b.at);
       // Something like "@ada" may just as well be meant as text. So this has to be chosen on purpose.
       if (fitting.length || query.length < 3) return fitting;
       return [{ key: 'add', name: t('Add “{name}” as a source', { name: query }), run: () => {
@@ -84,7 +100,7 @@ function List({ active, editor, state, host, language, bibliography }: { active:
     const local = view.state;
     const actions = usable(SLASH_ACTIONS, local.apply(local.tr.delete(from, active.to))).filter((action) => !inText || action.group !== 'Style');
     // "either /or" is not a search for "Formula".
-    const begins = (action: (typeof actions)[number]) => !inText || ` ${action.name} ${action.words ?? ''}`.toLowerCase().includes(` ${query.toLowerCase().trim()}`);
+    const begins = (action: (typeof actions)[number]) => !inText || fold(` ${action.name} ${action.words ?? ''}`).includes(` ${fold(query).trim()}`);
     return searchActions(actions, query).filter(begins).map((action) => ({
       key: action.id,
       name: action.name,

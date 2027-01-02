@@ -4,6 +4,7 @@ import type { PdfResult, Typesetter } from '../../app/typesetter';
 import type { ModuloEditor } from '../../editor/editor';
 import { currentFigure, linkRange, setDescription, setLink, toAddress } from '../../editor/insert';
 import { checkDocument } from '../../checks/checks';
+import { asCopy } from '../../app/copy';
 import { downloadFile, shareFile } from '../../export/deliver';
 import { documentTitle, parseDocument } from '../../schema/document';
 import { fileName } from '../../storage/files';
@@ -44,7 +45,7 @@ const typed = (): [string, string][] => [
   [t('1. and a space'), t('Numbered list')],
   [t('> and a space'), t('Quote')],
   [t('``` and a space'), t('Code block')],
-  ['**bold**  *italic*  `code`', t('Formatting')],
+  [t('**bold**  *italic*  `code`'), t('Formatting')],
   ['$x^2$', t('Formula in the text')],
   [t('$$ and a space'), t('Equation')],
   ['/', t('Insert menu')],
@@ -108,11 +109,11 @@ export function Versions({ store, session, editor, onOpen, onClose }: { store: S
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
-  const openCopy = async (key: number) => {
+  const openCopy = async (key: number, time: number) => {
     try {
       const version = await store.loadVersion(key);
       if (!version) throw new Error(t('This version is no longer stored.'));
-      onOpen((await store.create(version.saved)).id);
+      onOpen((await store.create(asCopy(version.saved, when(time)))).id);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
@@ -126,7 +127,7 @@ export function Versions({ store, session, editor, onOpen, onClose }: { store: S
         {versions?.map(({ key, at, words }) => (
           <li key={key}>
             <span>{when(at)}<small>{counted(words, '{n} word', '{n} words')}</small></span>
-            <button type="button" className="quiet" onClick={() => void openCopy(key)}>{t('Open a copy')}</button>
+            <button type="button" className="quiet" onClick={() => void openCopy(key, at)}>{t('Open a copy')}</button>
             <button type="button" disabled={!session.getState().writable} onClick={() => void restore(key)}>{t('Restore')}</button>
           </li>
         ))}

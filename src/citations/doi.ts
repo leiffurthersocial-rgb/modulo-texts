@@ -62,3 +62,10 @@ export function addSources(bibliography: string, added: string): { bibliography:
   const text = key === entry.key ? added : added.replace(`{${entry.key},`, `{${key},`);
   return { bibliography: [bibliography.trim(), text.trim()].filter(Boolean).join('\n\n'), keys: [key] };
 }
+
+/** The sources without one of them. Everything else in the file stays as it is. */
+export function removeSource(bibliography: string, key: string): string {
+  const place = parseBibtex(bibliography).places.get(key);
+  if (!place) return bibliography;
+  return [bibliography.slice(0, place[0]).trimEnd(), bibliography.slice(place[1]).trimStart()].filter(Boolean).join('\n\n');
+}

@@ -1,3 +1,4 @@
+import { fold, searchWords } from '../app/search';
 import { t } from '../i18n';
 import { toggleMark } from 'prosemirror-commands';
 import { NodeSelection, type Command, type EditorState } from 'prosemirror-state';
@@ -9,7 +10,7 @@ import { clearFormatting } from '../editor/keymap';
 import { insertMath } from '../editor/mathField';
 import { schema } from '../schema/schema';
 
-export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference' | 'describe' | 'sources' | 'check' | 'tutorials';
+export type Panel = 'palette' | 'shortcuts' | 'settings' | 'versions' | 'link' | 'export' | 'reference' | 'describe' | 'sources' | 'check' | 'tutorials' | 'find';
 
 /** Things an action can ask the screen around the editor to do. */
 export interface Host {
@@ -109,6 +110,7 @@ export const ACTIONS: Action[] = [
   { id: 'save', name: 'Save a copy as a file', group: 'Document', keys: 'Mod-s', words: 'modulo backup download', host: (host) => host.saveFile() },
   { id: 'latex', name: 'Save as LaTeX', group: 'Document', words: 'tex export journal overleaf source', host: (host) => host.saveSource('latex') },
   { id: 'markdown', name: 'Save as Markdown', group: 'Document', words: 'md export text obsidian', host: (host) => host.saveSource('markdown') },
+  { id: 'find', name: 'Find and replace', group: 'Document', keys: 'Mod-f', also: 'Mod-Alt-s', words: 'search exchange swap word', host: (host) => host.open('find') },
   { id: 'check', name: 'Check the document', group: 'Document', words: 'proofread problems mistakes errors missing references submit hand in', host: (host) => host.open('check') },
   { id: 'tutorials', name: 'Tutorials', group: 'Document', words: 'help guide learn how manual explain', host: (host) => host.open('tutorials') },
   { id: 'settings', name: 'Settings', group: 'Document', words: 'document font size margins paper language template format spacing columns dark light spelling', host: (host) => host.open('settings') },
@@ -117,7 +119,7 @@ export const ACTIONS: Action[] = [
   { id: 'redo', name: 'Redo', group: 'Document', keys: 'Mod-Shift-z', command: redo },
   { id: 'palette', name: 'Find an action', group: 'Document', keys: 'Mod-k', words: 'command palette search', host: (host) => host.open('palette') },
   { id: 'toolbar', name: 'Go to the toolbar', group: 'Document', keys: 'F6', words: 'buttons menu focus', host: (host) => host.toToolbar() },
-  { id: 'shortcuts', name: 'Keyboard shortcuts', group: 'Document', keys: 'Mod-/', also: 'Mod-Alt-k', words: 'cheat sheet help', host: (host) => host.open('shortcuts') },
+  { id: 'shortcuts', name: 'Keyboard shortcuts', group: 'Document', keys: 'Mod-Alt-k', also: 'Mod-/', words: 'cheat sheet help', host: (host) => host.open('shortcuts') },
   { id: 'library', name: 'All documents', group: 'Document', words: 'library close back', host: (host) => host.leave() },
 ];
 
@@ -143,7 +145,8 @@ const isApple = typeof navigator !== 'undefined' && /Mac|iPad|iPhone/.test(navig
 export function showKeys(keys: string): string {
   const names: Record<string, string> = isApple
     ? { Mod: '⌘', Shift: '⇧', Alt: '⌥' }
-    : { Mod: 'Ctrl', Shift: 'Shift', Alt: 'Alt' };
+    : { Mod: t('Ctrl'), Shift: t('Shift'), Alt: 'Alt' };
+  names.Enter = t('Enter');
   names.ArrowUp = '↑';
   names.ArrowDown = '↓';
   const parts = keys.split(/-(?=.)/).map((key) => names[key] ?? (key.length === 1 ? key.toUpperCase() : key));
@@ -152,14 +155,15 @@ export function showKeys(keys: string): string {
 
 /** Actions that fit a search, best first. An empty search gives all of them in order. */
 export function searchActions(actions: Action[], query: string): Action[] {
-  const wanted = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const wanted = searchWords(query);
   const score = ({ name, words = '' }: Action) => {
-    const own = name.toLowerCase();
+    const own = fold(name);
+    const others = fold(words).split(' ');
     let total = 0;
     for (const word of wanted) {
       if (own.startsWith(word)) total += 0;
       else if (own.includes(` ${word}`)) total += 1;
-      else if (words.split(' ').some((other) => other.startsWith(word))) total += 2;
+      else if (others.some((other) => other.startsWith(word))) total += 2;
       else if (own.includes(word)) total += 3;
       else return Infinity;
     }

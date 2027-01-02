@@ -142,7 +142,7 @@ function format(entry: Entry, style: CitationStyle, language: Language, suffix: 
   // A journal is found without the company behind it, which DOI services always name.
   const publisher = (type === 'article' && container ? '' : text('publisher')) || text('school') || text('institution') || text('organization') || text('howpublished').replace(/^https?:\S+$/i, '');
   const town = text('address') || text('location');
-  if (publisher) place.push([{ text: town && !publisher.includes(town) ? `${town}: ${publisher}` : publisher }]);
+  if (publisher) place.push([{ text: town && !publisher.includes(town) ? `${town}${language === 'fr' ? '\u00a0' : ''}: ${publisher}` : publisher }]);
   const pages = text('pages').replace(/\s*[-–—]+\s*/g, '–');
   if (pages) place.push([{ text: numeric || !f.volume ? `${/[–,]/.test(pages) ? words.pages : words.page}\u00a0${pages}` : pages }]);
   const link = address(f);

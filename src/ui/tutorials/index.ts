@@ -1,4 +1,4 @@
-import type { AppLanguage } from '../../i18n';
+import { frenchSpaces, type AppLanguage } from '../../i18n';
 import { de } from './de';
 import { en } from './en';
 import { fr } from './fr';
@@ -9,4 +9,4 @@ import { fr } from './fr';
  */
 export type Topic = [title: string, text: string];
 
-export const TUTORIALS: Record<AppLanguage, Topic[]> = { en, de, fr };
+export const TUTORIALS: Record<AppLanguage, Topic[]> = { en, de, fr: fr.map(([title, text]) => [frenchSpaces(title), frenchSpaces(text)]) };

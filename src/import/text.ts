@@ -806,7 +806,7 @@ export function readText(source: string, { isPart = false } = {}): ImportedText 
   const isHeading = (node: Node | undefined, level: number) => node?.type.name === 'heading' && node.attrs.level === level;
 
   // Ordinary Markdown has its title in the only large heading. One with a name is a section.
-  if (!isPart && !header.get('title') && isHeading(blocks[0], 1) && !blocks[0]!.attrs.id && !blocks.slice(1).some((node) => isHeading(node, 1))) {
+  if (!isPart && !header.has('title') && isHeading(blocks[0], 1) && !blocks[0]!.attrs.id && !blocks.slice(1).some((node) => isHeading(node, 1))) {
     front.push(schema.node('title', null, blocks[0]!.content));
     blocks = blocks.slice(1).map((node) => (node.type.name === 'heading' ? schema.node('heading', { ...node.attrs, level: Math.max(1, Number(node.attrs.level) - 1) }, node.content) : node));
   } else if (header.get('title')) {

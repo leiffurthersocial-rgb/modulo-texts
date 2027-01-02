@@ -1,7 +1,7 @@
 import { GapCursor } from 'prosemirror-gapcursor';
 import { EditorState, NodeSelection, TextSelection } from 'prosemirror-state';
 import { expect, test } from 'vitest';
-import { doc, equation, footnote, h, math, n, p, ref, table } from '../schema/build';
+import { cite, doc, equation, footnote, h, math, n, p, ref, table } from '../schema/build';
 import { setStyle, toggleList } from './commands';
 import { exitCaption, headerRow, insertBlock, insertFootnote, insertReference, insertTable, onOwnLine, removeColumn, removeFigure, removeRow, safeBackspace, setLink, toAddress, typeOnSelectedNode } from './insert';
 import { insertMath, mathField } from './mathField';
@@ -119,4 +119,14 @@ test('with the cursor between two blocks, an action first makes a line there', (
   const d = doc(equation('a', 'x'), equation('b', 'y'), p('end'));
   const s = EditorState.create({ doc: d, selection: new GapCursor(d.resolve(1)) });
   expect(run(s, onOwnLine(setStyle('heading1'))).doc.children.map((c) => c.type.name)).toEqual(['math_block', 'heading', 'math_block', 'paragraph']);
+});
+
+test('typing on a selected citation goes on behind it, letter after letter', () => {
+  let state = EditorState.create({ doc: doc(p('a', cite('k'), 'z')) });
+  state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 2)));
+  for (const letter of 'S. 4') {
+    if (state.selection instanceof NodeSelection) state = run(state, typeOnSelectedNode(letter));
+    else state = state.apply(state.tr.insertText(letter));
+  }
+  expect(state.doc.textContent).toBe('aS. 4z');
 });

@@ -8,6 +8,8 @@ export interface Entry {
 
 export interface Bibliography {
   entries: Map<string, Entry>;
+  /** Where each entry stands in the file. */
+  places: Map<string, [from: number, to: number]>;
   /** What could not be read, in words for people. */
   problems: string[];
 }
@@ -17,6 +19,7 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 /** Reads a BibTeX file. One damaged entry is reported and skipped, the others are kept. */
 export function parseBibtex(source: string): Bibliography {
   const entries = new Map<string, Entry>();
+  const places: Bibliography['places'] = new Map();
   const problems: string[] = [];
   const strings = new Map(MONTHS.map((month) => [month, month]));
   let at = 0;
@@ -113,7 +116,10 @@ export function parseBibtex(source: string): Bibliography {
       }
       at++;
       if (entries.has(key)) problems.push(t('“{key}” appears twice. The first one is used.', { key }));
-      else entries.set(key, { key, type, fields });
+      else {
+        entries.set(key, { key, type, fields });
+        places.set(key, [start, at]);
+      }
     } catch (error) {
       const line = source.slice(0, start).split('\n').length;
       problems.push(key ? t('“{key}” in line {line} can’t be read.', { key, line }) : t('The entry in line {line} can’t be read.', { line }));
@@ -130,7 +136,7 @@ export function parseBibtex(source: string): Bibliography {
     entry.fields = { ...shared, ...(title ? { booktitle: title } : {}), ...entry.fields };
   }
   if (!entries.size && !problems.length && source.trim()) problems.push(t('No sources found. Paste the contents of a .bib file.'));
-  return { entries, problems };
+  return { entries, places, problems };
 }
 
 const ACCENTS: Record<string, string> = {

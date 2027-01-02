@@ -125,7 +125,7 @@ test('a DOI becomes a source that can be cited', async ({ page }) => {
   await page.keyboard.type('sources and');
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Sources and citations' });
-  await dialog.getByLabel('Add an article by its DOI').fill('https://doi.org/10.1038/nature14539');
+  await dialog.getByLabel('Add by DOI, or paste BibTeX').fill('https://doi.org/10.1038/nature14539');
   await page.keyboard.press('Enter');
   await expect(dialog.getByText('Added: LeCun')).toBeVisible();
   await dialog.locator('.source-list button').first().click();

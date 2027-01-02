@@ -108,6 +108,7 @@ test('a citation gets a page and its author, and can be exchanged', async ({ pag
   await shortcut(page, 'Mod+k');
   await page.keyboard.type('sources and');
   await page.keyboard.press('Enter');
+  await page.getByText('Edit everything as BibTeX').click();
   await page.getByLabel('BibTeX', { exact: true }).fill('@book{newton, author={Newton, Isaac}, title={Opticks}, year={1704}}\n@book{hooke, author={Hooke, Robert}, title={Micrographia}, year={1665}}');
   await page.getByRole('button', { name: /Opticks/ }).click();
   const cite = text(page).locator('[data-cite]');
@@ -176,7 +177,7 @@ test('a document is duplicated, and opens where the cursor was', async ({ page }
   await expect(page.getByText('This is a copy.')).toBeVisible();
   await expect(text(page)).toContainText('Second line. And on.');
   await page.getByRole('button', { name: 'All documents' }).click();
-  await expect(page.locator('.document-title')).toHaveText(['On pendulums', 'On pendulums']);
+  await expect(page.locator('.document-title')).toHaveText(['On pendulums (copy)', 'On pendulums']);
 });
 
 test('one heading goes without a number', async ({ page }) => {

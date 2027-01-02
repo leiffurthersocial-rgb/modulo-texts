@@ -36,6 +36,8 @@ describe('formulas typed as in Word', () => {
     ['E_int + V_(exp)', 'E_{\\text{int}} + V_{\\text{exp}}'],
     ['E_{int}', 'E_{int}'],
     ['x_alpha', 'x_\\alpha'],
+    ['a approx b', 'a \\approx b'],
+    ['a times b', 'a \\times b'],
     ['x^{10}', 'x^{10}'],
   ])('%s', (typed, latex) => {
     expect(fromWords(typed)).toBe(latex);

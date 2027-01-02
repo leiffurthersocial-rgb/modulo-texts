@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { parseBibtex } from './bibtex';
-import { addSources, findDois, lookUpDoi } from './doi';
+import { addSources, findDois, lookUpDoi, removeSource } from './doi';
 
 const CROSSREF = ' @article{LeCun_2015, title={Deep &amp; <i>fast</i> learning}, volume={521}, ISSN={1476-4687}, url={http://dx.doi.org/10.1038/nature14539}, DOI={10.1038/nature14539}, number={7553}, journal={Nature}, publisher={Springer}, author={LeCun, Yann and Bengio, Yoshua}, year={2015}, month=may, pages={436–444} }\n';
 const answer = (status: number, text = '') => (() => Promise.resolve(new Response(text, { status }))) as typeof fetch;
@@ -37,4 +37,10 @@ test('sources are added once, and different ones keep different names', () => {
   const two = addSources(one.bibliography, entry('A_2015', '10.1/b'));
   expect(two.keys).toEqual(['A_2015b']);
   expect([...parseBibtex(two.bibliography).entries.keys()]).toEqual(['A_2015', 'A_2015b']);
+});
+
+test('one source is removed, and nothing else with it', () => {
+  const file = '% mine\n@book{a, title={A}}\n\n@book{b, title={B {x}}}\n\n@book{c, title={C}}';
+  expect(removeSource(file, 'b')).toBe('% mine\n@book{a, title={A}}\n\n@book{c, title={C}}');
+  expect(removeSource(file, 'zzz')).toBe(file);
 });

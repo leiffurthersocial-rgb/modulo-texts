@@ -62,7 +62,11 @@ export function pasteBetter(view: EditorView, html: string, text: string, slice:
   if (!kind || ($from.depth !== 1 && kind === 'table')) return false;
   if (kind === 'table') {
     if (!isInText) return false;
-    view.dispatch(closeHistory(view.state.tr.replaceSelectionWith(tableFromLines(text))).scrollIntoView());
+    const tr = view.state.tr.replaceSelectionWith(tableFromLines(text));
+    // On in the line below the table, which may have to be made first.
+    const below = tr.mapping.map($from.after());
+    if (tr.doc.resolve(below).nodeAfter?.type !== nodes.paragraph) tr.insert(below, nodes.paragraph!.create());
+    view.dispatch(closeHistory(tr.setSelection(TextSelection.create(tr.doc, below + 1))).scrollIntoView());
     return true;
   }
 
@@ -76,7 +80,8 @@ export function pasteBetter(view: EditorView, html: string, text: string, slice:
     const [{ readText }, { latexToText }] = await Promise.all([import('../import/text'), import('../import/latex')]);
     // Whoever has gone on writing keeps the lines.
     if (view.isDestroyed || view.state.doc !== pasted) return;
-    const source = kind === 'latex' ? latexToText(text) : text;
+    const lost: string[] = [];
+    const source = kind === 'latex' ? latexToText(text, (note) => lost.push(note)) : text;
     const { document: { body, bibliography }, notes } = readText(source, { isPart: !wasBlank });
     const blocks = body.children.filter((node) => !(node.type === nodes.figure && !node.attrs.asset) || node.textContent).map((node) => (node.type === nodes.figure ? node.type.create({ ...node.attrs, asset: '' }, node.content) : node));
     const tr = (wasBlank && wholeDocument(view.state.tr.delete(0, pasted.content.size), blocks)) || placed(view.state.tr, start, end, blocks);
@@ -84,7 +89,7 @@ export function pasteBetter(view: EditorView, html: string, text: string, slice:
     view.dispatch(closeHistory(tr).scrollIntoView());
     if (bibliography.trim()) onSources(bibliography);
     // That pictures have to be added by hand can be seen on the page.
-    onNotice([t('{kind} was turned into text and formulas. Undo brings back what you pasted.', { kind: kind === 'latex' ? 'LaTeX' : 'Markdown' }), ...notes].join(' '));
+    onNotice([t('{kind} was turned into text and formulas. Undo brings back what you pasted.', { kind: kind === 'latex' ? 'LaTeX' : 'Markdown' }), ...lost, ...notes].join(' '));
   })();
   return true;
 }

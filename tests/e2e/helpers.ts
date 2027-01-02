@@ -36,3 +36,8 @@ export async function insert(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Insert', exact: true }).click();
   await page.locator('.menu-item > span', { hasText: new RegExp(`^${name}$`) }).click();
 }
+
+export async function openMenu(page: Page, menu: string, name: string): Promise<void> {
+  await page.getByRole('button', { name: menu, exact: true }).click();
+  await page.locator('.menu-item > span', { hasText: new RegExp(`^${name}$`) }).click();
+}

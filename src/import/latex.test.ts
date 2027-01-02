@@ -137,3 +137,38 @@ Text
 \end{document}`);
   expect(body.children.slice(0, 2).map((node) => `${node.type.name}: ${node.textContent}`)).toEqual(['title: Clocks', 'abstract: English one.Deutsch zwei.']);
 });
+
+describe('French and German sources', () => {
+  const PREAMBLE = '\\documentclass{article}\n\\usepackage[french]{babel}\n\\begin{document}\n';
+  const open = (latex: string) => {
+    const notes: string[] = [];
+    const result = readText(latexToText(latex, (note) => notes.push(note)));
+    return { ...result, notes: [...notes, ...result.notes] };
+  };
+  test('the language, and sections without a title', () => {
+    const { document } = open(`${PREAMBLE}\\section{Méthode}\nIl fait \\og beau\\fg{} et \`\`chaud''.\n\\end{document}`);
+    expect(document.settings.language).toBe('fr');
+    expect(document.body.children.map(String)).toEqual(['heading("Méthode")', 'paragraph("Il fait «\u00a0beau\u00a0» et «\u00a0chaud\u00a0».")']);
+    expect(open(PREAMBLE.replace('french', 'english,ngerman')).document.settings.language).toBe('de-DE');
+  });
+  test('numbers with units', () => {
+    const { document: { body }, notes } = open(String.raw`\documentclass{article}\begin{document}
+À \SI{28}{\celsius}, \num{1.5e-3}, \ang{45} et \qty{3}{\micro\mole\per\litre\per\second}; \SI{5}{m/s}, \SIrange{2}{4}{\kilo\metre\squared}, $v = \SI{3}{\metre\per\second}$.
+\end{document}`);
+    expect(body.textContent).toBe('À 28\u202f°C, 1.5\u202f×\u202f10−3, 45° et 3\u202fµmol\u202fL−1\u202fs−1; 5\u202fm/s, 2–4\u202fkm2, .');
+    expect(body.firstChild!.children.filter((node) => node.marks.some((mark) => mark.type.name === 'superscript')).map((node) => node.text)).toEqual(['−3', '−1', '−1', '2']);
+    expect(body.firstChild!.children.find((node) => node.type.name === 'math_inline')!.attrs.latex).toBe('v = 3\\,\\mathrm{m\\,s^{-1}}');
+    expect(notes).toEqual([]);
+  });
+  test('what stays as it was is said', () => {
+    const { document: { body }, notes } = open(String.raw`\documentclass{article}\begin{document}
+\input{methods}
+The \foo{bar} and \baz.
+\begin{figure}\begin{tikzpicture}\draw (0,0);\end{tikzpicture}\caption{A drawing}\end{figure}
+\end{document}`);
+    expect(body.children.map((node) => node.type.name)).toEqual(['paragraph', 'figure']);
+    expect(body.lastChild!.textContent).toBe('A drawing');
+    expect(notes.join(' ')).toMatch(/methods/);
+    expect(notes.join(' ')).toMatch(/\\foo, \\baz/);
+  });
+});

@@ -1,7 +1,8 @@
 /** Names that are read as a command when they are typed without a backslash. Short ones such as "mu" could be a product. */
-const GREEK = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'zeta', 'eta', 'theta', 'vartheta', 'iota', 'kappa', 'lambda', 'pi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'varphi', 'chi', 'psi', 'omega', 'Gamma', 'Delta', 'Theta', 'Lambda', 'Sigma', 'Upsilon', 'Phi', 'Psi', 'Omega'];
+export const GREEK: readonly string[] = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'varepsilon', 'zeta', 'eta', 'theta', 'vartheta', 'iota', 'kappa', 'lambda', 'pi', 'rho', 'sigma', 'tau', 'upsilon', 'phi', 'varphi', 'chi', 'psi', 'omega', 'Gamma', 'Delta', 'Theta', 'Lambda', 'Sigma', 'Upsilon', 'Phi', 'Psi', 'Omega'];
 const FUNCTIONS = ['sin', 'cos', 'tan', 'cot', 'sinh', 'cosh', 'tanh', 'arcsin', 'arccos', 'arctan', 'log', 'ln', 'exp', 'lim', 'max', 'min', 'sup', 'inf', 'det', 'sum', 'prod', 'int'];
-const NAMES = new Map([...GREEK, ...FUNCTIONS, 'infty', 'partial', 'nabla'].map((name) => [name, `\\${name}`]).concat([['infinity', '\\infty']]) as [string, string][]);
+const SIGN_NAMES = ['approx', 'times', 'cdot', 'equiv', 'propto', 'neq', 'leq', 'geq', 'forall', 'exists'];
+const NAMES = new Map([...GREEK, ...FUNCTIONS, ...SIGN_NAMES, 'infty', 'partial', 'nabla'].map((name) => [name, `\\${name}`]).concat([['infinity', '\\infty']]) as [string, string][]);
 /** "vec(F)" and the like. The round brackets go away. */
 const AROUND = new Set(['sqrt', 'vec', 'hat', 'bar', 'dot', 'ddot', 'tilde']);
 const SIGNS: [string, string][] = [['<=', '\\le'], ['>=', '\\ge'], ['->', '\\to'], ['+-', '\\pm']];

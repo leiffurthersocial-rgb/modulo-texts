@@ -5,9 +5,9 @@ export const de: Topic[] = [
 Du schreibst den Text und sagst, was jeder Teil ist: eine Überschrift, eine Formel, eine Abbildung. Um das Aussehen kümmert sich Modulo Texts. Schrift, Abstände, Seitenumbrüche und alle Nummern entstehen von selbst.
 
 1. Wähle in deinen Dokumenten ein Format, zum Beispiel [[Paper]].
-1. Schreib den Titel, drücke Return und schreib weiter. Jede neue Zeile sagt dir, was dort hingehört.
+1. Schreib den Titel, drücke Enter und schreib weiter. Jede neue Zeile sagt dir, was dort hingehört.
 1. Öffne die [[Preview]], um die fertigen Seiten zu sehen.
-1. Drücke **PDF**, um das Dokument zu teilen oder zu laden.
+1. Drücke **PDF**, um das Dokument zu teilen oder herunterzuladen.
 
 Mit drei Tasten erreichst du fast alles. \`/\` fügt etwas ein, \`@\` verweist auf etwas, und {{palette}} findet jede Aktion nach ihrem Namen.`],
   ['Überschriften und andere Stile', `
@@ -22,7 +22,7 @@ Um den Stil später zu ändern, setze den Cursor in die Zeile und wähle einen a
 
 Nummern bekommen die Überschriften, wenn du das in den [[Settings]] unter [[Look]] einschaltest. Für eine ohne Nummer, etwa die Danksagung, wähle im Menü **Aa** [[Heading without a number]].`],
   ['Absätze und Einzüge', `
-Return beginnt einen neuen Absatz. Mit {{Shift-Enter}} bekommst du eine neue Zeile im selben Absatz.
+Enter beginnt einen neuen Absatz. Mit {{Shift-Enter}} bekommst du eine neue Zeile im selben Absatz.
 
 Tab am Anfang eines Absatzes rückt die erste Zeile ein, wie in einem Roman. Noch einmal Tab oder die Rücktaste nimmt den Einzug zurück. Für alle Absätze auf einmal gibt es in den [[Settings]] unter [[Look]] die Wahl [[New paragraphs]]: [[Gap]] lässt etwas Platz dazwischen, [[Indent]] rückt die ersten Zeilen ein.`],
   ['Fett, kursiv und Links', `
@@ -30,9 +30,9 @@ Wähle ein paar Wörter aus. Darunter erscheint eine kleine Leiste mit fett, kur
 
 Unterstrichen, Kapitälchen, hoch- und tiefgestellt findest du im Menü **Aa**. Dort ist auch [[Clear formatting]], das alles wieder entfernt.`],
   ['Codeblöcke, und wie du wieder herauskommst', `
-Beginne eine Zeile mit \`\`\` \`\`\` \`\`\` und der Leertaste. Return macht eine neue Zeile im Block. Um darunter weiterzuschreiben, hast du drei Möglichkeiten:
+Beginne eine Zeile mit \`\`\` \`\`\` \`\`\` und der Leertaste. Enter macht eine neue Zeile im Block. Um darunter weiterzuschreiben, hast du drei Möglichkeiten:
 
-- Drücke am Ende des Codes dreimal Return.
+- Drücke am Ende des Codes dreimal Enter.
 - Drücke {{Mod-Enter}}.
 - Tippe auf [[Continue below]] an der Ecke des Blocks.
 
@@ -48,7 +48,7 @@ Das Ergebnis siehst du schon beim Tippen. Schreib es einfach, etwa \`sqrt(a/b)\`
 : \`\\sum_{i=1}^{n}\` | Summe mit Grenzen
 : \`\\alpha\` \`\\to\` | Griechische Buchstaben und Pfeile
 
-Return schließt die Formel ab. Klicke sie an, um sie wieder zu ändern.`],
+Enter schließt die Formel ab. Klicke sie an, um sie wieder zu ändern.`],
   ['Abbildungen und Tabellen', `
 Zieh ein Bild herein, füge es ein oder wähle [[Insert]] und dann [[Figure]]. Schreib die Beschriftung direkt darunter, ohne „Abbildung 1“: Die Nummer kommt von selbst.
 
@@ -56,7 +56,7 @@ Tippe auf das Bild, um die Größe zu ändern, es zu ersetzen oder es für Mensc
 
 In einer Tabelle springt Tab zur nächsten Zelle und fügt am Ende eine Zeile hinzu. Das Menü [[Table]] fügt Zellen hinzu, löscht und verbindet sie und richtet Zahlen rechts aus. Du kannst auch Zellen aus Excel oder Numbers einfügen.`],
   ['Auf Abbildungen, Gleichungen und Abschnitte verweisen', `
-Tippe nie selbst „Abbildung 2“. Tippe \`@\` und einen Teil der Beschriftung, dann Return. Der Verweis behält die richtige Nummer, egal was du verschiebst, einfügst oder löschst. Im PDF ist er ein Link.
+Tippe nie selbst „Abbildung 2“. Tippe \`@\` und einen Teil der Beschriftung, dann Enter. Der Verweis behält die richtige Nummer, egal was du verschiebst, einfügst oder löschst. Im PDF ist er ein Link.
 
 Tippe auf einen Verweis, um zu seinem Ziel zu springen, nur die Nummer zu zeigen oder ein anderes Ziel zu wählen.`],
   ['Fußnoten', `
@@ -74,15 +74,15 @@ In den [[Settings]] unter [[Look]] macht ein Tippen aus demselben Text einen zwe
 
 Darunter änderst du Schrift, Größe und Abstände. Papier, Ränder und Spalten sind unter [[Page]]. Öffne daneben die Vorschau, um die fertigen Seiten zu sehen.`],
   ['Sprachen', `
-In den [[Settings]] unter [[Writing]] gibt es zwei Sprachen. Die **des Dokuments** bestimmt Wörter wie „Abbildung“, die Anführungszeichen und die Silbentrennung. Die **der App** ist die der Menüs. Beide dürfen verschieden sein. Du kannst also ein englisches Paper mit deutschen Menüs schreiben.`],
+In den [[Settings]] unter [[Writing]] gibt es zwei Sprachen. Die **des Dokuments** bestimmt Wörter wie „Abbildung“, die Anführungszeichen und die Silbentrennung. Die **der App** ist die der Menüs. Beide dürfen verschieden sein. Du kannst also einen englischen Artikel mit deutschen Menüs schreiben.`],
   ['Vor der Abgabe', `
 Wähle [[Check the document]] im Menü [[More]]. Gefunden werden Verweise ins Leere, Quellen, die du nie zitierst, Abbildungen, die du nie erwähnst, fehlende Beschriftungen, doppelte Wörter und vergessene TODOs. Tippe auf einen Punkt, um hinzuspringen. Die Liste wird kürzer, während du aufräumst.`],
   ['Speichern, Dateien und frühere Versionen', `
 Alles wird beim Tippen auf diesem Gerät gespeichert. Es gibt kein Konto, und niemand sonst sieht deinen Text.
 
-Das heißt auch, dass es anderswo keine Kopie gibt. Drücke {{save}}, um eine **.modulo**-Datei zu sichern, zum Beispiel in iCloud Drive, und öffne sie auf einem anderen Gerät mit [[Open a file]]. Darin liegt neben deinen Bildern ein einfacher Text, den du auch ohne Modulo Texts noch lesen könntest. LaTeX und Markdown findest du im Menü [[More]].
+Das heißt auch, dass es anderswo keine Kopie gibt. Drücke {{save}}, um eine **.modulo**-Datei zu speichern, zum Beispiel in iCloud Drive, und öffne sie auf einem anderen Gerät mit [[Open a file]]. Darin liegt neben deinen Bildern ein einfacher Text, den du auch ohne Modulo Texts noch lesen könntest. LaTeX und Markdown findest du im Menü [[More]].
 
-[[Earlier versions]] holt einen früheren Stand zurück oder öffnet ihn als Kopie. Beim Schreiben wird etwa alle zehn Minuten eine Version aufbewahrt. Um etwas auszuprobieren, kannst du ein Dokument in der Liste [[Duplicate]].
+[[Earlier versions]] holt einen früheren Stand zurück oder öffnet ihn als Kopie. Beim Schreiben wird etwa alle zehn Minuten eine Version gespeichert. Um etwas auszuprobieren, kannst du in der Liste der Dokumente auf [[Duplicate]] tippen.
 
 **Auf dem iPad** tippst du auf „Teilen“ und **Zum Home-Bildschirm**. Safari löscht die Daten einer Website vielleicht nach einer Woche ohne Besuch, die einer App auf dem Home-Bildschirm nicht. Die App ist am Anfang leer. Bring deine Dokumente deshalb als Dateien mit.`],
   ['Arbeiten ohne Maus', `
@@ -93,6 +93,7 @@ Das heißt auch, dass es anderswo keine Kopie gibt. Drücke {{save}}, um eine **
 : {{export}} | [[Export PDF]]
 : {{heading1}} | [[Heading 1]]
 : {{body}} | [[Body]]
+: {{find}} | [[Find and replace]]
 : {{undo}} | [[Undo]]
 : {{toolbar}} | [[Go to the toolbar]]
 

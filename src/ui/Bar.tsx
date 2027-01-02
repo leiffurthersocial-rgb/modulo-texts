@@ -6,7 +6,7 @@ import { STYLES, activeStyle } from '../editor/commands';
 import type { ModuloEditor } from '../editor/editor';
 import { currentFigure } from '../editor/insert';
 import { numberingOf } from '../editor/plugins/numbers';
-import { countWords } from '../schema/words';
+import { countSelected, countWords } from '../schema/words';
 import type { SaveState } from '../storage/autosave';
 import { ACTIONS, actionById, showKeys, type Action, type Host } from './actions';
 import { BarButton, Menu, MenuItem } from './parts';
@@ -56,10 +56,10 @@ const SAVE_TEXT: Record<SaveState['kind'], string> = {
 function WordCount({ state }: { state: EditorState }) {
   const { doc, selection } = useDeferredValue(state);
   const all = useMemo(() => countWords(doc), [doc]);
-  const selected = selection.empty ? 0 : countWords(doc, selection.from, selection.to);
+  const selected = countSelected(selection);
   return (
     <span className="word-count" data-testid="words">
-      {selected ? t('{part} of {all} words', { part: formatNumber(selected), all: formatNumber(all) }) : counted(all, '{n} word', '{n} words')}
+      {selected ? counted(selected, '{n} word of {all}', '{n} words of {all}', { all: formatNumber(all) }) : counted(all, '{n} word', '{n} words')}
     </span>
   );
 }
@@ -85,7 +85,7 @@ function Outline({ editor }: { editor: ModuloEditor }) {
   );
 }
 
-const MORE = [['settings', 'check', 'versions'], ['save', 'latex', 'markdown'], ['undo', 'redo'], ['palette', 'shortcuts', 'tutorials']];
+const MORE = [['settings', 'find', 'check', 'versions'], ['save', 'latex', 'markdown'], ['undo', 'redo'], ['palette', 'shortcuts', 'tutorials']];
 
 export function Bar({ editor, state, host, save, previewOpen }: Props) {
   const style = activeStyle(state);
@@ -109,7 +109,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
         <MenuItem
           key={id}
           hint={action.keys && showKeys(action.keys)}
-          checked={action.group === 'Figure' && action.isActive ? action.isActive(state) : undefined}
+          checked={(action.group === 'Figure' || id === 'heading-number') && action.isActive ? action.isActive(state) : undefined}
           disabled={action.command && !editor.can(action.command)}
           onPress={() => {
             close();
@@ -169,7 +169,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
           {toggle('numbers', <ListOrdered aria-hidden />)}
         </span>
         <Menu label={t('More formatting')} button={<span className="format-sign">Aa</span>}>
-          {(close) => items(['underline', 'superscript', 'subscript', 'smallcaps', 'inline-code', 'link', 'clear'], close)}
+          {(close) => items(['underline', 'superscript', 'subscript', 'smallcaps', 'inline-code', 'link', 'heading-number', 'clear'], close)}
         </Menu>
         <Menu label={t('Insert')} className="insert-button" button={<><Plus aria-hidden /> <span>{t('Insert')}</span></>}>
           {(close) => items(ACTIONS.filter((a) => a.group === 'Insert').map((a) => a.id), close)}

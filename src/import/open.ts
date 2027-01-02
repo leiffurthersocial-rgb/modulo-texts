@@ -200,7 +200,9 @@ export async function openText(text: string, readPicture: PictureReader, files: 
   }
 
   const [{ readText }, { latexToText }] = await Promise.all([import('./text'), import('./latex')]);
-  const { document, pictures, notes } = readText(/\\documentclass|\\begin\{document\}/.test(text) ? latexToText(text) : text);
+  const lost: string[] = [];
+  const { document, pictures, notes: others } = readText(/\\documentclass|\\begin\{document\}/.test(text) ? latexToText(text, (note) => lost.push(note)) : text);
+  const notes = [...lost, ...others];
   const assets: StoredAsset[] = [];
   const found = new Map<string, string>();
   for (const [temporary, path] of pictures) {

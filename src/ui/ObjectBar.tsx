@@ -51,7 +51,10 @@ function Bar({ editor, frame, host, bibliography, selection }: Props & { selecti
     const box = frame.current.getBoundingClientRect();
     const own = (node.type.name === 'figure' ? dom.querySelector('.figure-image') ?? dom : dom).getBoundingClientRect();
     const width = bar.current.offsetWidth;
-    setPlace({ left: Math.max(4, Math.min(own.left + own.width / 2 - width / 2 - box.left, box.width - width - 4)), top: own.bottom - box.top + 8 });
+    const height = bar.current.offsetHeight;
+    // Below a picture is its caption. So its bar lies on the picture, or above one that is too low for that.
+    const top = node.type.name !== 'figure' ? own.bottom + 8 : own.height > height * 2 ? own.bottom - height - 8 : own.top - height - 8;
+    setPlace({ left: Math.max(4, Math.min(own.left + own.width / 2 - width / 2 - box.left, box.width - width - 4)), top: top - box.top });
   }, [view, from, node, frame, resized]);
 
   const button = (id: string, name?: string) => {

@@ -207,6 +207,7 @@ test('sources can be added, cited with @ and by a click, and are still there aft
   await newPaper(page);
   await page.keyboard.type('Shown by /sources');
   await page.keyboard.press('Enter');
+  await page.getByText('Edit everything as BibTeX').click();
   const field = page.getByLabel('BibTeX', { exact: true });
   await field.fill('@article{noether, author = {Noether, Emmy}, title = {Invariante Variationsprobleme}, year = {1918}}\n@book{knuth, author = {Knuth, Donald}, title = {The Book}, year = {1984}}');
   await page.getByRole('button', { name: /^Knuth, 1984/ }).click();

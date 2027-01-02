@@ -194,8 +194,10 @@ export const typeOnSelectedNode = (text: string): Command => (state, dispatch) =
       dispatch(tr.setNodeAttribute(from, 'latex', String(node.attrs.latex) + text).setSelection(NodeSelection.create(tr.doc, from)).setMeta('addToHistory', false))));
   }
   const tr = state.tr;
-  if (node.isInline) tr.insertText(text, to);
-  else {
+  if (node.isInline) {
+    tr.insertText(text, to);
+    tr.setSelection(TextSelection.create(tr.doc, to + text.length));
+  } else {
     tr.insert(to, nodes.paragraph!.create(null, schema.text(text)));
     tr.setSelection(TextSelection.create(tr.doc, to + 1 + text.length));
   }

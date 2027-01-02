@@ -27,6 +27,7 @@ import { Bar, StyleItems, runAction } from './Bar';
 import { MathPanel } from './MathPanel';
 import { ObjectBar } from './ObjectBar';
 import { DescribeDialog, ExportDialog, LinkDialog, Palette, Shortcuts, Versions } from './panels/Panels';
+import { FindBar } from './FindBar';
 import { Menu } from './parts';
 import { pageStyle } from './pageStyle';
 import { LeaveCode, SelectionBar } from './SelectionBar';
@@ -36,12 +37,13 @@ import { t } from '../i18n';
 import { withSources } from '../citations/doi';
 
 /** On a touch device, files go through the share sheet, which also offers Files. */
-async function deliver(file: File): Promise<void> {
+async function deliver(file: File): Promise<string | null> {
   if (navigator.maxTouchPoints > 0) {
     const { status } = await shareFile(file);
-    if (status === 'shared' || status === 'cancelled') return;
+    if (status === 'shared' || status === 'cancelled') return null;
   }
   downloadFile(file);
+  return t('“{name}” is in your downloads.', { name: file.name });
 }
 
 interface Props {
@@ -151,17 +153,23 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
     document.title = `${documentTitle(current.body) || t('Untitled')} – Modulo Texts`;
   }, [current.body]);
 
+  const [done, setDone] = useState<string | null>(null);
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => setDone(null), 5000);
+    return () => clearTimeout(timer);
+  }, [done]);
   const saveFile = useCallback(async () => {
     const { document: now } = session.getState();
     const assets = [...(await store.assets(usedAssets(now.body))).values()];
     const bytes = writeDocumentFile(serializeDocument(now), assets);
-    await deliver(new File([bytes], fileName(documentTitle(now.body), 'modulo'), { type: 'application/octet-stream' }));
+    setDone(await deliver(new File([bytes], fileName(documentTitle(now.body), 'modulo'), { type: 'application/octet-stream' })));
   }, [session, store]);
 
   const saveSource = useCallback(async (format: 'latex' | 'markdown') => {
     const { document: now } = session.getState();
     const file = await sourceFile(now, format, await store.assets(usedAssets(now.body)));
-    await deliver(file.file);
+    setDone(await deliver(file.file));
     setMessage(file.notes.length ? file.notes.join(' ') : null);
   }, [session, store]);
 
@@ -286,6 +294,7 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
           </div>
         )}
       </div>
+      <div className="toast" role="status">{done && <p>{done}</p>}</div>
       <main className="desk">
         <div className="sheet-frame" ref={frame} style={pageStyle(layout, zoom)}>
           <div className="sheet" ref={place} data-template={current.settings.template} onClick={(event) => event.target === place.current && editor?.continueBelow(event.clientY)} />
@@ -303,6 +312,7 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
       {editor && panel === 'palette' && <Palette editor={editor} onClose={closePanel} onRun={(action) => { closePanel(); runAction(action, editor, host); }} />}
       {panel === 'shortcuts' && <Shortcuts onClose={closePanel} />}
       {(panel === 'settings' || panel === 'tutorials') && <Settings key={panel} start={panel === 'tutorials' ? 'tutorials' : 'look'} className={beside} settings={current.settings} writable={writable} onChange={(settings) => editor?.changeSettings(settings)} onClose={closePanel} />}
+      {editor && panel === 'find' && <FindBar editor={editor} writable={writable} className={beside} onClose={closePanel} />}
       {editor && panel === 'check' && <Check document={current} editor={editor} className={beside} onClose={closePanel} />}
       {editor && panel === 'versions' && <Versions store={store} session={session} editor={editor} onOpen={onOpen} onClose={closePanel} />}
       {editor && panel === 'describe' && <DescribeDialog editor={editor} onClose={closePanel} />}
@@ -363,7 +373,7 @@ function MarginMark({ editor, frame, host }: { editor: ModuloEditor; frame: Reac
 
   if (top === null || !style || style === 'caption') return null;
   return (
-    <div className="margin-mark" style={{ top }}>
+    <div className={`margin-mark ${style === 'abstract' ? 'is-abstract' : ''}`} style={{ top }}>
       <Menu label={`${t('Style')}: ${t(STYLES[style])}`} button={t(STYLES[style])}>
         {(close) => <StyleItems editor={editor} state={state} host={host} close={close} />}
       </Menu>

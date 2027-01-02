@@ -123,12 +123,17 @@ const leaveFrontMatter: Command = (state, dispatch) => {
   if (!$from.depth || !isFront($from.node(1))) return true;
   const moved: Node[] = [];
   const kept: Node[] = [];
+  /** What stood below the moved lines in the abstract. It ends where they were. */
+  const below: Node[] = [];
   state.doc.forEach((child, offset) => {
     const selected = (from: number, size: number) => from < $to.pos + ($to.pos === $from.pos ? 1 : 0) && from + size > $from.pos;
     if (!isFront(child) || !selected(offset, child.nodeSize)) return void kept.push(child);
     if (child.type !== nodes.abstract) return void moved.push(nodes.paragraph!.create(null, child.content));
     const rest: Node[] = [];
-    child.forEach((para, inner) => (selected(offset + 1 + inner, para.nodeSize) ? moved : rest).push(para));
+    child.forEach((para, inner) => {
+      const isMoved = selected(offset + 1 + inner, para.nodeSize);
+      (isMoved ? moved : rest.length && moved.length ? below : rest).push(para);
+    });
     if (rest.length) kept.push(child.copy(Fragment.from(rest)));
   });
   if (dispatch) {
@@ -139,7 +144,7 @@ const leaveFrontMatter: Command = (state, dispatch) => {
     const wasBehind = $to.depth > 0 && !isFront($to.node(1)) ? doc.content.size - $to.pos : null;
     // Copies, so that the moved lines can be found again even if the same paragraph object appears twice.
     const targets = moved.map((node) => node.copy(node.content));
-    replaceChildren(tr, [...kept.slice(0, at), ...targets, ...kept.slice(at)]);
+    replaceChildren(tr, [...kept.slice(0, at), ...targets, ...below, ...kept.slice(at)]);
     let start = 0;
     let end = 0;
     tr.doc.forEach((node, offset) => {

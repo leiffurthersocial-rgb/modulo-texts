@@ -162,3 +162,8 @@ test('LaTeX refers to a section without a number by the name it has there', () =
   const label = /\\label\{([^}]+)\}/.exec(source)![1]!;
   expect(source).toContain(`\\hyperref[${label}]`);
 });
+
+test('a source that is missing doesn’t break the group it is cited in', () => {
+  const body = doc(p('x ', n('citation', { key: 'knuth' }), n('citation', { key: 'gone' }), '.'), n('bibliography', null));
+  expect(toLatex({ body, settings: DEFAULT_SETTINGS, bibliography: BIB }, new Map()).source).toContain('x \\cite{knuth,gone}.');
+});

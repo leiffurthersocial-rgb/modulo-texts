@@ -93,6 +93,7 @@ That also means there is no copy elsewhere. Press {{save}} to save a **.modulo**
 : {{export}} | [[Export PDF]]
 : {{heading1}} | [[Heading 1]]
 : {{body}} | [[Body]]
+: {{find}} | [[Find and replace]]
 : {{undo}} | [[Undo]]
 : {{toolbar}} | [[Go to the toolbar]]
 

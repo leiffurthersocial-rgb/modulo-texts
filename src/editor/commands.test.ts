@@ -175,3 +175,9 @@ test('Tab indents the selected lines of code, and Shift+Tab takes that back', ()
   const at = stateAt(doc(n('code_block', null, 'ab')), 'a');
   expect(run(at, editorKeys.Tab!).doc.textContent).toBe('a    b');
 });
+
+test('a line in the middle of an abstract ends it there', () => {
+  const start = stateAt(doc(n('abstract', null, p('one'), p('Introduction'), p('two')), p('x')), 'Introduction');
+  expect(run(start, setStyle('heading1')).doc.toString()).toBe('doc(abstract(paragraph("one")), heading("Introduction"), paragraph("two"), paragraph("x"))');
+  expect(run(start, setStyle('body')).doc.toString()).toBe('doc(abstract(paragraph("one")), paragraph("Introduction"), paragraph("two"), paragraph("x"))');
+});

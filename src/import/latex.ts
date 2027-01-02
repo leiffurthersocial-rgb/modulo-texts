@@ -1,4 +1,7 @@
 import { plainLatex } from '../citations/bibtex';
+import { t } from '../i18n';
+import { termsFor, type Language } from '../numbering/terms';
+import { units } from './units';
 
 const COMMANDS = /\\(?:(?:sub)*section|chapter|paragraph|begin|cite[pt]?|textbf|textit|emph|eqref|ref|footnote|item|documentclass|usepackage)\*?\s*[{[]/;
 const FORMULA = /(?<![\\$\w])\$(?![\s$\d])[^$\n]*[\\^_{=][^$\n]*(?<!\s)\$(?!\d)|\$\$[^$]+\$\$|\\\[[^]+?\\\]|\\\([^]+?\\\)/;
@@ -50,8 +53,23 @@ const ENVIRONMENT = (name: string) => new RegExp(`\\\\begin\\{(${name})\\*?\\}(?
 const line = (text: string) => text.replace(/\s*\n\s*/g, ' ').trim();
 const labelled = (label: string | null) => (label ? ` {#${label}}` : '');
 
+/** What babel or polyglossia is set to. The last language babel is given is the main one. */
+function languageOf(source: string): Language | null {
+  const given = [/\\usepackage\s*\[([^\]]*)\]\s*\{babel\}/, /\\set(?:default|main)language(?:\[[^\]]*\])?\{([^}]*)\}/, /\\documentclass\s*\[([^\]]*)\]/].flatMap((each) => each.exec(source)?.[1] ?? []);
+  for (const options of given) {
+    const main = /main\s*=\s*(\w+)/.exec(options)?.[1];
+    const names = main ? [main] : options.split(',').map((name) => name.trim()).reverse();
+    for (const name of names) {
+      if (/^(?:french|francais|frenchb|acadian|canadien)$/.test(name)) return 'fr';
+      if (/^n?(?:german|austrian|swissgerman)$/.test(name)) return 'de-DE';
+      if (/^(?:english|british|american|USenglish|UKenglish)$/.test(name)) return 'en-GB';
+    }
+  }
+  return null;
+}
+
 /** The text form that src/import/text.ts reads, from the LaTeX people have in old papers and on Overleaf. */
-export function latexToText(source: string): string {
+export function latexToText(source: string, onNote: (note: string) => void = () => {}): string {
   // Formulas and code are put aside, so that nothing below changes them.
   const kept: string[] = [];
   const keep = (text: string) => `\uE000${kept.push(text) - 1}\uE001`;
@@ -63,6 +81,10 @@ export function latexToText(source: string): string {
   text = each(text, 'url', (url) => keep(`<${address(url)}>`)).replace(/\\href\{([^{}]*)\}\s*(?=\{)/g, (_all, url: string) => `\uE002${keep(`](<${address(url)}>)`)}`);
   // Remarks, with the line they are alone on.
   text = text.replace(/^[ \t]*%.*\n/gm, '').replace(/(?<!\\)%.*$/gm, '');
+
+  const language = languageOf(text);
+  const [open, close] = termsFor(language ?? 'en-GB').quotes;
+  const signs = (input: string) => plainSigns(input).replace(/“/g, open).replace(/”/g, close);
 
   const body = /\\begin\{document\}([^]*?)(?:\\end\{document\}|$)/.exec(text)?.[1];
   const head: string[] = [];
@@ -77,10 +99,15 @@ export function latexToText(source: string): string {
   if (body !== undefined) whole = take(take(body, 'title').rest, 'author').rest;
   text = take(whole, 'date').rest;
 
+  text = text.replace(/\\(?:input|include|subfile)\s*\{([^{}]+)\}/g, (_all, name: string) => {
+    onNote(t('The text from “{name}” is missing. It is a file of its own: open that one too, and copy it in.', { name }));
+    return '';
+  });
   text = text.replace(ENVIRONMENT('equation|align|alignat|gather|multline|eqnarray|displaymath|math'), (all, name: string, inside: string) =>
-    name === 'displaymath' ? `\n\n${keep(`$$\n${inside.trim()}\n$$`)}\n\n` : name === 'math' ? keep(`$${line(inside)}$`) : `\n\n${keep(all.trim())}\n\n`);
-  text = text.replace(/\$\$([^$]+)\$\$|\\\[([^]+?)\\\]/g, (_all, a?: string, b?: string) => `\n\n${keep(`$$\n${(a ?? b)!.trim()}\n$$`)}\n\n`);
-  text = text.replace(/(?<!\\)\$((?:\\[^]|[^\\$])+)\$|\\\(([^]+?)\\\)/g, (_all, a?: string, b?: string) => keep(`$${line((a ?? b)!)}$`));
+    name === 'displaymath' ? `\n\n${keep(`$$\n${units(inside, true).trim()}\n$$`)}\n\n` : name === 'math' ? keep(`$${line(units(inside, true))}$`) : `\n\n${keep(units(all, true).trim())}\n\n`);
+  text = text.replace(/\$\$([^$]+)\$\$|\\\[([^]+?)\\\]/g, (_all, a?: string, b?: string) => `\n\n${keep(`$$\n${units((a ?? b)!, true).trim()}\n$$`)}\n\n`);
+  text = text.replace(/(?<!\\)\$((?:\\[^]|[^\\$])+)\$|\\\(([^]+?)\\\)/g, (_all, a?: string, b?: string) => keep(`$${line(units((a ?? b)!, true))}$`));
+  text = units(text, false, keep);
 
   // Text commands. What has others inside is done from the inside out by repeating it.
   const words = (input: string): string => {
@@ -122,6 +149,10 @@ export function latexToText(source: string): string {
     const picture = /\\includegraphics\*?(?:\[[^\]]*\])?\{([^{}]+)\}/.exec(inside)?.[1];
     if (picture) return `\n\n![${caption}](<${picture}>)${keep(labelled(named.value))}\n\n`;
     const table = /\\begin\{tabular[x*]?\}/.test(inside);
+    if (!table) {
+      onNote(t('The figure “{caption}” has no picture that can be taken over. Tap its frame to add one.', { caption: caption.replace(/<[^>]*>/g, '') || t('without a caption') }));
+      return `\n\n![${caption}](placeholder)${keep(labelled(named.value))}\n\n`;
+    }
     return table ? `\n\nTable: ${caption}${keep(labelled(named.value))}\n\n${captioned.rest.replace(/\\label\{[^{}]*\}/g, '')}\n\n` : all;
   });
   text = text.replace(/\\includegraphics\*?(?:\[[^\]]*\])?\{([^{}]+)\}/g, '\n\n![](<$1>)\n\n');
@@ -151,23 +182,31 @@ export function latexToText(source: string): string {
   text = lists(text);
   text = text.replace(/\\(?:maketitle|centering|noindent|smallskip|medskip|bigskip|raggedright|appendix|par|hfill|vfill|protect)\b\s?/g, '').replace(/\\(?:bibliographystyle|bibliography|pagestyle|thispagestyle|vspace|hspace|setlength)\*?(?:\{[^{}]*\})+/g, '')
     .replace(/\\(?:newpage|clearpage|cleardoublepage|pagebreak)\b/g, '\n\n\\newpage\n\n').replace(/\\tableofcontents\b/g, '\n\n[toc]\n\n').replace(/\\(?:begin|end)\{(?:center|flushleft|flushright|document)\}/g, '\n\n');
+  text = text.replace(/\\begin\{tikzpicture\}[^]*?\\end\{tikzpicture\}/g, '\n\n![](placeholder)\n\n');
   text = signs(text);
+  const unknown = [...new Set([...text.matchAll(/\\\\([a-zA-Z]{2,})/g)].map(([, name]) => `\\${name}`))];
+  if (unknown.length) onNote(t('These LaTeX commands aren’t known here and stand in the text just as they were: {names}.', { names: unknown.slice(0, 12).join(', ') }));
 
   const thankless = (value: string) => value.replace(/\\thanks\{(?:[^{}]|\{[^{}]*\})*\}/g, '');
   const people = (value: string) => line(signs(words(thankless(value).replace(/\s*\\and\s*/g, ', ')))).replace(/<br>.*$/, '');
   if (title) head.unshift(`title: ${line(signs(words(thankless(title))))}`, ...(authors ? [`authors: ${people(authors)}`] : []));
+  // Without one, the first section must not be taken for it.
+  else if (/\\(?:chapter|section)\b/.test(source)) head.unshift('title:');
+  if (language) head.push(`language: ${language}`);
   const restore = (input: string): string => input.replace(/\uE000(\d+)\uE001/g, (_all, n: string) => restore(kept[Number(n)]!));
   const result = restore(text.replace(/\n{3,}/g, '\n\n').trim());
   return head.length ? `---\nmodulo: 1\n${restore(head.join('\n'))}\n---\n\n${result}` : result;
 }
 
 /** Signs and accents. Commands that aren't known stay as they were written. */
-function signs(text: string): string {
+function plainSigns(text: string): string {
   return text
     .replace(/\\["'`^~=.](?:\{\\?[a-zA-Z]\}|\\?[a-zA-Z])|\\[cvuHkrb]\{[a-zA-Z]\}|\{?\\(?:ss|ae|oe|aa|o|l|AE|OE|AA|O|L)(?:\{\}|\}|\s|(?![a-zA-Z]))/g, (accent) => plainLatex(accent))
     .replace(/\\\\(?:\[[^\]]*\])?\s*/g, '<br>')
     .replace(/(^|[^\\])~/g, '$1\u00a0')
+    .replace(/\\(?:og|guillemotleft)(?![a-zA-Z])(?:\{\})?\s*/g, '«\u00a0').replace(/\s*\\(?:fg|guillemotright)(?![a-zA-Z])(?:\{\})?/g, '\u00a0»')
     .replace(/``/g, '“').replace(/''/g, '”')
+    .replace(/\\text(?:degree|celsius)(?![a-zA-Z])(?:\{\})?/g, (name) => (name.includes('celsius') ? '°C' : '°'))
     .replace(/(?<![-|])---(?![-|])/g, '—').replace(/(?<![-|])--(?![-|])/g, '–')
     .replace(/\\(?:ldots|dots|textellipsis)\b(?:\{\})?/g, '…')
     .replace(/\\(LaTeX|TeX)\b(?:\{\}|\\(?= ))?/g, '$1')

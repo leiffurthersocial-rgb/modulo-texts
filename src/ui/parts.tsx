@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '../i18n';
 
 interface ButtonProps {
   children: ReactNode;
@@ -157,9 +158,7 @@ export function Dialog({ title, className = '', onClose, children }: DialogProps
       <div className="dialog-body">
         <header>
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="quiet" onClick={onClose}>
-            Close
-          </button>
+          <button type="button" className="quiet" onClick={onClose}>{t('Close')}</button>
         </header>
         {children}
       </div>

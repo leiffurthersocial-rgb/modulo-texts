@@ -5,7 +5,7 @@ export const fr: Topic[] = [
 Vous écrivez le texte et indiquez ce qu’est chaque partie : un titre, une formule, une figure. Modulo Texts s’occupe de l’apparence. Polices, espacements, sauts de page et numéros se font tout seuls.
 
 1. Dans vos documents, choisissez un format, par exemple [[Paper]].
-1. Écrivez le titre, appuyez sur Retour et continuez. Chaque nouvelle ligne indique ce qui y va.
+1. Écrivez le titre, appuyez sur Entrée et continuez. Chaque nouvelle ligne indique ce qui y va.
 1. Ouvrez l’[[Preview]] pour voir les pages finies.
 1. Appuyez sur **PDF** pour partager ou télécharger le document.
 
@@ -22,7 +22,7 @@ Pour changer de style plus tard, placez le curseur dans la ligne et choisissez-e
 
 Les titres sont numérotés si vous l’activez dans les [[Settings]], sous [[Look]]. Pour un titre sans numéro, comme les remerciements, choisissez [[Heading without a number]] dans le menu **Aa**.`],
   ['Paragraphes et retraits', `
-Retour commence un nouveau paragraphe. {{Shift-Enter}} donne une nouvelle ligne dans le même paragraphe.
+Entrée commence un nouveau paragraphe. {{Shift-Enter}} donne une nouvelle ligne dans le même paragraphe.
 
 Tab au début d’un paragraphe met sa première ligne en retrait, comme dans un roman. Tab à nouveau ou la touche Effacer l’annule. Pour tous les paragraphes à la fois, utilisez [[New paragraphs]] dans les [[Settings]], sous [[Look]] : [[Gap]] laisse un peu de place entre eux, [[Indent]] décale les premières lignes.`],
   ['Gras, italique et liens', `
@@ -30,11 +30,11 @@ Sélectionnez quelques mots. Une petite barre apparaît dessous avec gras, itali
 
 Souligné, petites capitales, exposant et indice sont dans le menu **Aa**. [[Clear formatting]] s’y trouve aussi et enlève tout.`],
   ['Les blocs de code, et comment en sortir', `
-Commencez une ligne par \`\`\` \`\`\` \`\`\` et une espace. Retour crée une nouvelle ligne dans le bloc. Pour continuer dessous, au choix :
+Commencez une ligne par \`\`\` \`\`\` \`\`\` et une espace. Entrée crée une nouvelle ligne dans le bloc. Pour continuer dessous, au choix :
 
-- appuyez trois fois sur Retour à la fin du code ;
+- appuyez trois fois sur Entrée à la fin du code ;
 - appuyez sur {{Mod-Enter}} ;
-- touchez [[Continue below]] au coin du bloc.
+- appuyez sur [[Continue below]] au coin du bloc.
 
 Pour convertir en texte une partie seulement du bloc, sélectionnez ces lignes et choisissez [[Body]]. Le reste demeure du code. Sans sélection, seule la ligne du curseur change.`],
   ['Formules', `
@@ -48,23 +48,23 @@ Vous voyez le résultat pendant la saisie. Écrivez simplement, comme \`sqrt(a/b
 : \`\\sum_{i=1}^{n}\` | Somme avec limites
 : \`\\alpha\` \`\\to\` | Lettres grecques et flèches
 
-Retour termine la formule. Cliquez dessus pour la modifier à nouveau.`],
+Entrée termine la formule. Cliquez dessus pour la modifier à nouveau.`],
   ['Figures et tableaux', `
 Déposez ou collez une image, ou choisissez [[Insert]] puis [[Figure]]. Écrivez la légende juste en dessous, sans « Figure 1 » : le numéro est ajouté pour vous.
 
-Touchez l’image pour changer sa taille, la remplacer ou la décrire aux personnes qui ne la voient pas.
+Appuyez sur l’image pour changer sa taille, la remplacer ou la décrire aux personnes qui ne la voient pas.
 
 Dans un tableau, Tab passe à la cellule suivante et ajoute une ligne à la fin. Le menu [[Table]] ajoute, supprime et fusionne des cellules et aligne les nombres à droite. Vous pouvez aussi coller des cellules d’Excel ou de Numbers.`],
   ['Renvoyer aux figures, équations et sections', `
-Ne tapez jamais « Figure 2 » vous-même. Tapez \`@\` et une partie de la légende, puis Retour. Le renvoi garde le bon numéro, quoi que vous déplaciez, ajoutiez ou supprimiez, et c’est un lien dans le PDF.
+Ne tapez jamais « Figure 2 » vous-même. Tapez \`@\` et une partie de la légende, puis Entrée. Le renvoi garde le bon numéro, quoi que vous déplaciez, ajoutiez ou supprimiez, et c’est un lien dans le PDF.
 
-Touchez un renvoi pour aller à sa cible, n’afficher que le numéro ou choisir une autre cible.`],
+Appuyez sur un renvoi pour aller à sa cible, n’afficher que le numéro ou choisir une autre cible.`],
   ['Notes de bas de page', `
 Appuyez sur {{footnote}} ou tapez \`/note\`. Écrivez dans la petite fenêtre et appuyez sur Échap quand vous avez fini. Dans le PDF, la note se trouve en bas de sa page.`],
   ['Sources et citations', `
 Ouvrez [[Insert]], puis [[Sources and citations]]. Collez le DOI d’un article, ou une adresse qui le contient, et les détails sont remplis. Il faut Internet pour cela, et seul le DOI est envoyé, à Crossref. Vous pouvez aussi coller du BibTeX de Zotero ou de Google Scholar, ou saisir une source vous-même.
 
-Pour citer, tapez \`@\` et le nom de l’auteur. Touchez une citation pour ajouter une page ou intégrer le nom à la phrase. Insérez la [[List of sources]] où vous voulez. Elle ne contient que ce que vous citez, dans le bon ordre. Numéros ou auteur et année : choisissez dans les [[Settings]], sous [[Writing]].`],
+Pour citer, tapez \`@\` et le nom de l’auteur. Appuyez sur une citation pour ajouter une page ou intégrer le nom à la phrase. Insérez la [[List of sources]] où vous voulez. Elle ne contient que ce que vous citez, dans le bon ordre. Numéros ou auteur et année : choisissez dans les [[Settings]], sous [[Writing]].`],
   ['Apporter un texte d’ailleurs', `
 **Depuis Word, Pages ou un site web :** sélectionnez tout, copiez et collez ici. Titres, listes, tableaux et formules restent ce qu’ils sont. Les images ne suivent pas : copiez-les une par une.
 
@@ -76,7 +76,7 @@ Plus bas, vous pouvez changer la police, la taille et les espacements. Papier, m
   ['Langues', `
 Les [[Settings]] contiennent deux langues, sous [[Writing]]. Celle **du document** détermine les mots comme « Figure », les guillemets et la coupure des mots. Celle **de l’app** est celle des menus. Elles peuvent différer : vous pouvez écrire un article anglais avec des menus français.`],
   ['Avant de rendre le document', `
-Choisissez [[Check the document]] dans le menu [[More]]. Sont trouvés : les renvois qui ne mènent nulle part, les sources jamais citées, les figures jamais mentionnées, les légendes manquantes, les mots doublés et les TODO oubliés. Touchez un point pour y aller. La liste raccourcit à mesure que vous corrigez.`],
+Choisissez [[Check the document]] dans le menu [[More]]. Sont trouvés : les renvois qui ne mènent nulle part, les sources jamais citées, les figures jamais mentionnées, les légendes manquantes, les mots doublés et les TODO oubliés. Appuyez sur un point pour y aller. La liste raccourcit à mesure que vous corrigez.`],
   ['Enregistrement, fichiers et versions précédentes', `
 Tout est enregistré sur cet appareil pendant que vous écrivez. Il n’y a pas de compte, et personne d’autre ne voit votre texte.
 
@@ -84,7 +84,7 @@ Cela signifie aussi qu’il n’en existe pas de copie ailleurs. Appuyez sur {{s
 
 [[Earlier versions]] rétablit un état antérieur ou l’ouvre comme copie. Une version est conservée environ toutes les dix minutes pendant que vous écrivez. Pour faire un essai, choisissez [[Duplicate]] dans la liste des documents.
 
-**Sur un iPad,** touchez Partager puis **Sur l’écran d’accueil**. Safari peut supprimer les données d’un site après une semaine sans visite, mais pas celles d’une app sur l’écran d’accueil. L’app est vide au départ : apportez vos documents sous forme de fichiers.`],
+**Sur un iPad,** appuyez sur Partager puis **Sur l’écran d’accueil**. Safari peut supprimer les données d’un site après une semaine sans visite, mais pas celles d’une app sur l’écran d’accueil. L’app est vide au départ : apportez vos documents sous forme de fichiers.`],
   ['Travailler sans souris', `
 {{shortcuts}} montre tous les raccourcis. Ceux-ci méritent d’être retenus :
 
@@ -93,6 +93,7 @@ Cela signifie aussi qu’il n’en existe pas de copie ailleurs. Appuyez sur {{s
 : {{export}} | [[Export PDF]]
 : {{heading1}} | [[Heading 1]]
 : {{body}} | [[Body]]
+: {{find}} | [[Find and replace]]
 : {{undo}} | [[Undo]]
 : {{toolbar}} | [[Go to the toolbar]]
 

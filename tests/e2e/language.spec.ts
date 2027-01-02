@@ -5,7 +5,7 @@ test.use({ locale: 'de-CH' });
 test('the app speaks the language of the device, and another one when asked', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  await page.getByRole('button', { name: 'Neues Paper' }).click();
+  await page.getByRole('button', { name: 'Neuer Artikel' }).click();
   const sheet = page.locator('.ProseMirror');
   await expect(sheet.locator('h1, .title, [data-placeholder]').first()).toBeVisible();
   await page.keyboard.type('Grüße');
@@ -36,7 +36,7 @@ test('the app speaks the language of the device, and another one when asked', as
 
 test('hints on the page change with the language', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Neues Paper' }).click();
+  await page.getByRole('button', { name: 'Neuer Artikel' }).click();
   const hints = () => page.locator('.ProseMirror [data-placeholder]').evaluateAll((all) => all.map((each) => (each as HTMLElement).dataset.placeholder));
   await expect.poll(hints).toContain('Titel');
   await page.keyboard.press('ControlOrMeta+k');

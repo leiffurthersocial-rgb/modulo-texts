@@ -5,7 +5,7 @@ import {
 } from '../../schema/settings';
 import { PageSample, Segments, SidePanel, Stepper, Switch, Tabs } from '../controls';
 import { Tutorials } from './Tutorials';
-import { APP_LANGUAGES, formatNumber, t, type AppLanguage } from '../../i18n';
+import { formatPercent, APP_LANGUAGES, formatNumber, t, type AppLanguage } from '../../i18n';
 
 const named = <K extends string>(record: Record<K, { name: string } | string>) =>
   (Object.entries(record) as [K, { name: string } | string][]).map(([key, value]): [K, string] => [key, t(typeof value === 'string' ? value : value.name)]);
@@ -93,7 +93,7 @@ export function Settings({ settings, writable = true, start, className = '', onC
             <h3>{t('On this device')}</h3>
             <Segments stacked label={t('Language of the app')} value={device.appLanguage} options={Object.entries(APP_LANGUAGES) as [AppLanguage, string][]} onChange={(appLanguage) => preferences.set({ appLanguage })} />
             <Segments stacked label={t('Appearance')} value={device.appearance} options={[['auto', t('Auto')], ['light', t('Light')], ['dark', t('Dark')]]} onChange={(appearance) => preferences.set({ appearance })} />
-            <Stepper label={t('Size on screen')} value={device.zoom} steps={ZOOMS} show={(zoom) => `${Math.round(zoom * 100)}%`} onChange={(zoom) => preferences.set({ zoom })} />
+            <Stepper label={t('Size on screen')} value={device.zoom} steps={ZOOMS} show={(zoom) => formatPercent(zoom)} onChange={(zoom) => preferences.set({ zoom })} />
             <Switch label={t('Check spelling')} hint={t('By your browser, in the document’s language')} checked={device.spelling} onChange={(spelling) => preferences.set({ spelling })} />
             <Switch label={t('Improve quotes and dashes')} hint={t('Turns "straight" quotes into “curly” ones and -- into –')} checked={device.typography} onChange={(typography) => preferences.set({ typography })} />
           </>

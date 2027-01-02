@@ -1,9 +1,11 @@
 import { expect, test } from 'vitest';
 import { cite, doc, equation, figure, footnote, h, math, n, p, ref, table } from '../schema/build';
+import type { Language } from '../numbering/terms';
+import { sampleBody } from '../schema/sample';
 import { DEFAULT_SETTINGS } from '../schema/settings';
 import { checkDocument } from './checks';
 
-const check = (body: ReturnType<typeof doc>, bibliography = '', language: 'en-GB' | 'de-DE' = 'en-GB') =>
+const check = (body: ReturnType<typeof doc>, bibliography = '', language: Language = 'en-GB') =>
   checkDocument({ body, settings: { ...DEFAULT_SETTINGS, language }, bibliography });
 const title = n('title', null, 'T');
 const kinds = (...args: Parameters<typeof check>) => check(...args).map(({ kind }) => kind);
@@ -51,4 +53,14 @@ test('numbers typed by hand are found in the document’s language', () => {
 test('places are exact, also after formulas and in footnotes', () => {
   const body = doc(title, p('a', math('x'), 'b TODO', footnote('c TODO')));
   expect(check(body).map(({ from, to }) => body.textBetween(from!, to!))).toEqual(['TODO', 'TODO']);
+});
+
+test('LaTeX that nothing read, and where a lost reference stands', () => {
+  const body = doc(n('title', null, 'T'), p('It was \\SI{28}{\\celsius} warm, as ', ref('gone'), ' shows'));
+  const issues = checkDocument({ body, settings: DEFAULT_SETTINGS, bibliography: '' });
+  expect(issues.map(({ text }) => text)).toEqual([expect.stringContaining('“\\SI{28}{\\celsius}”'), expect.stringContaining('warm, as … shows”')]);
+});
+
+test('the example has nothing to check, in any language', () => {
+  for (const language of ['en-GB', 'de-DE', 'fr'] as const) expect(check(sampleBody(language), '', language)).toEqual([]);
 });

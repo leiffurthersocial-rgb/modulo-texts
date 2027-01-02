@@ -10,6 +10,7 @@ import { tableEditing } from 'prosemirror-tables';
 import { EditorView } from 'prosemirror-view';
 import { referenceText } from '../numbering/numbering';
 import type { DocumentSettings } from '../schema/settings';
+import { find, finder, findKey } from './find';
 import { fillIds, uniqueIds } from './ids';
 import { typingRules } from './inputRules';
 import { onOwnLine, typeOnSelectedNode } from './insert';
@@ -19,6 +20,7 @@ import { currentBlock } from './plugins/current';
 import { citationsIn, numberingOf, numbers, numbersKey } from './plugins/numbers';
 import { copiedText } from './plugins/copy';
 import { cleanPastedHtml, lostPictures } from './plugins/paste';
+import { pasteBlocks } from './pasteBlocks';
 import { pasteBetter } from './pasteText';
 import { changeSettings, settingsAfter, SettingsStep } from './settingsStep';
 import { sourceList } from './plugins/sourceList';
@@ -82,6 +84,7 @@ export class ModuloEditor {
         dropCursor({ color: 'var(--accent)', width: 2 }),
         gapCursor(),
         tableEditing(),
+        finder(),
       ],
     });
     const filled = fillIds(state);
@@ -144,7 +147,12 @@ export class ModuloEditor {
         const files = imageFiles(event.clipboardData);
         // Word and Excel add a picture of the text they copy. The text is what people want.
         const text = event.clipboardData?.getData('text/plain') ?? '';
-        if (!files.length || text) return pasteBetter(view, html, text, slice, { onNotice, onSources });
+        if (!files.length || text) {
+          if (pasteBetter(view, html, text, slice, { onNotice, onSources })) return true;
+          const pasted = pasteBlocks(view.state, slice);
+          if (pasted) view.dispatch(closeHistory(pasted).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
+          return pasted !== null;
+        }
         onImages(files, null);
         return true;
       },
@@ -201,7 +209,6 @@ export class ModuloEditor {
     };
   }
 
-  /** Replaces the whole text, for example with an earlier version. Can be undone. */
   /** Brings back an earlier version. Undo takes back its settings together with its text. */
   restore(body: Node, settings: DocumentSettings): void {
     const { tr, doc } = this.view.state;
@@ -283,15 +290,45 @@ export class ModuloEditor {
   goTo(from: number, to = from): void {
     const { doc, tr } = this.view.state;
     const $from = doc.resolve(Math.min(from, doc.content.size));
-    let note = $from.depth;
-    while (note > 0 && $from.node(note).type.name !== 'footnote') note--;
-    const selection = note > 0 ? NodeSelection.create(doc, $from.before(note))
+    const note = this.noteAround($from.pos);
+    const selection = note !== null ? NodeSelection.create(doc, note)
       : $from.nodeAfter?.isAtom && !$from.nodeAfter.isText && to > from ? NodeSelection.create(doc, from)
       : TextSelection.between($from, doc.resolve(Math.min(to, doc.content.size)));
     this.view.dispatch(tr.setSelection(selection));
     this.view.focus();
-    const { node } = this.view.domAtPos(selection.from);
-    (node instanceof HTMLElement ? node : node.parentElement)?.scrollIntoView({ block: 'center' });
+    this.scrollTo(selection.from, selection instanceof NodeSelection);
+  }
+
+  /** The place of the footnote that something stands in. */
+  private noteAround(pos: number): number | null {
+    const $pos = this.view.state.doc.resolve(pos);
+    for (let depth = $pos.depth; depth > 0; depth--) if ($pos.node(depth).type.name === 'footnote') return $pos.before(depth);
+    return null;
+  }
+
+  private scrollTo(pos: number, isNode: boolean): void {
+    // A selected equation is a block of the page. Asked for its place, the editor would name the whole page.
+    const node = isNode ? this.view.nodeDOM(pos) : this.view.domAtPos(pos).node;
+    (node instanceof HTMLElement ? node : node?.parentElement)?.scrollIntoView({ block: 'center' });
+  }
+
+  /** Runs a command of the search and shows the match. The cursor stays in the search field. */
+  search(command: Command): void {
+    command(this.view.state, this.view.dispatch);
+    const { matches, at } = findKey.getState(this.view.state)!;
+    const match = matches[at];
+    if (!match) return;
+    const note = this.noteAround(match.from);
+    this.scrollTo(note ?? match.from, note !== null);
+  }
+
+  /** Takes the marks away and puts the cursor where the search was. */
+  endSearch(): void {
+    if (this.view.isDestroyed) return;
+    const { matches, at } = findKey.getState(this.view.state)!;
+    find('', false)(this.view.state, this.view.dispatch);
+    const match = matches[at];
+    if (match) this.goTo(match.from, match.to);
   }
 
   /** A click below the text goes on writing there, also when the document ends with a code box or a table. */

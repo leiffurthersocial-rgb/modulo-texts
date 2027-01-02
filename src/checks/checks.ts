@@ -9,7 +9,7 @@ import { computeNumbering, referenceText } from '../numbering/numbering';
 import { termsFor } from '../numbering/terms';
 import { plainText, type ModuloDocument } from '../schema/document';
 
-type Mistake = 'no-title' | 'missing-reference' | 'missing-source' | 'no-source-list' | 'no-picture' | 'no-caption' | 'empty-heading' | 'formula' | 'retracted';
+type Mistake = 'latex' | 'no-title' | 'missing-reference' | 'missing-source' | 'no-source-list' | 'no-picture' | 'no-caption' | 'empty-heading' | 'formula' | 'retracted';
 type Doubt = 'not-mentioned' | 'not-cited' | 'skipped-level' | 'unfinished' | 'doubled-word' | 'typed-number';
 
 export interface Issue {
@@ -56,6 +56,14 @@ export function checkDocument(document: ModuloDocument): Issue[] {
     .map((name) => name.replace('.', '\\.')).join('|');
   const typed = new RegExp(`(?<![\\p{L}\\p{N}])(?:${names})[ \\u00a0]\\(?\\d+(?:\\.\\d+)*\\)?`, 'gu');
 
+  /** The words on both sides of something, to recognise the place. */
+  const around = (from: number, to: number) => {
+    const $from = body.resolve(from);
+    const [start, end] = [Math.max($from.start(), from - 30), Math.min($from.end(), to + 30)];
+    const [before, after] = [body.textBetween(start, from, ' ', ' '), body.textBetween(to, end, ' ', ' ')];
+    return `${start > $from.start() ? before.replace(/^\S*\s(?=.*\S)/, '') : before}…${end < $from.end() ? after.replace(/\s\S*$/, '') : after}`.trim();
+  };
+
   let level = 0;
   body.descendants((node, pos) => {
     const end = pos + node.nodeSize;
@@ -76,7 +84,7 @@ export function checkDocument(document: ModuloDocument): Issue[] {
         break;
       }
       case 'cross_ref':
-        if (!numbering.labels.has(String(node.attrs.target))) add('missing-reference', t('A cross-reference points to something that was deleted.'), pos, end);
+        if (!numbering.labels.has(String(node.attrs.target))) add('missing-reference', t('A cross-reference in “{words}” points to something that was deleted.', { words: around(pos, end) }), pos, end);
         break;
       case 'citation':
         if (citations.missing.has(String(node.attrs.key))) add('missing-source', t('The source “{key}” is cited but isn’t in the list of sources.', { key: String(node.attrs.key) }), pos, end);
@@ -106,6 +114,7 @@ export function checkDocument(document: ModuloDocument): Issue[] {
       for (const match of text.matchAll(pattern)) found(match[0], match[1], start + match.index, start + match.index + match[0].length);
     };
     each(DOUBLED, (match, word, from, to) => TWICE.has(word!) || add('doubled-word', t('“{words}” has the same word twice.', { words: match }), from, to));
+    each(/\\[a-zA-Z]{2,}\*?(?:\[[^\]]*\])?(?:\{[^{}]*\})*/g, (match, _word, from, to) => add('latex', t('“{words}” is LaTeX that the app doesn’t know. It is printed just like that.', { words: short(match) }), from, to));
     each(UNFINISHED, (match, _word, from, to) => add('unfinished', t('“{words}” is still in the text.', { words: match }), from, to));
     each(typed, (match, _word, from, to) => add('typed-number', t('“{words}” is typed by hand and won’t follow when numbers change. Type @ instead.', { words: match }), from, to));
   }

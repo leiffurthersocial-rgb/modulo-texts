@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { setAppLanguage } from '../i18n';
 import { editorKeys } from '../editor/keymap';
 import { ACTIONS, actionById, isShortcut, keysOf, searchActions } from './actions';
 
@@ -44,4 +45,17 @@ test('what iPadOS or a German keyboard keeps for itself has a second shortcut', 
   // Clearing formatting is in the menu and the palette.
   for (const action of ACTIONS) if (action.id !== 'clear' && keysOf(action).length) expect([action.id, keysOf(action).some((keys) => !unsafe.test(keys))]).toEqual([action.id, true]);
   expect(keysOf(actionById('equation'))).toContain('Mod-Alt-4');
+});
+
+test('a search doesn’t need accents, and ß is the same as ss', () => {
+  const first = (query: string) => searchActions(ACTIONS, query).map(({ id }) => id);
+  setAppLanguage('fr');
+  expect(first('resume')).toContain('abstract');
+  expect(first('matieres')).toContain('toc');
+  expect(first('legende')).toContain('figure');
+  expect(first('interligne')).toContain('settings');
+  expect(first('supprimer le tableau')).toContain('table-delete');
+  setAppLanguage('de');
+  for (const query of ['fuss', 'fus', 'fuß', 'FUSSNOTE']) expect(first(query)).toContain('footnote');
+  setAppLanguage('en');
 });

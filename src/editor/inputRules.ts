@@ -1,9 +1,10 @@
 import { closeHistory } from 'prosemirror-history';
 import { InputRule, inputRules, textblockTypeInputRule, wrappingInputRule } from 'prosemirror-inputrules';
 import type { Mark, ResolvedPos } from 'prosemirror-model';
-import { NodeSelection, type EditorState, type Plugin, type Transaction } from 'prosemirror-state';
+import { NodeSelection, TextSelection, type EditorState, type Plugin, type Transaction } from 'prosemirror-state';
 import { termsFor, type Language } from '../numbering/terms';
 import { schema } from '../schema/schema';
+import { setStyle } from './commands';
 import { newId } from './ids';
 import { fromWords } from '../math/words';
 import { mathFieldKey } from './mathField';
@@ -66,7 +67,7 @@ const marksAt = (state: EditorState, pos: number): readonly Mark[] => state.stor
 
 // Bold and italic. The marked text can't start or end with a space, nor with punctuation that faces away from
 // it, so "(*) p < 0.05, (**)" stays as it is.
-const BEFORE = '(^|[\\s([{“‘„‚«‹–—])';
+const BEFORE = '(^|[\\s([{“‘’„‚«‹–—])';
 const inside = (char: string) => `([^\\s${char})\\]},.;:](?:[^${char}]*[^\\s${char}([{,])?)`;
 
 function markRule(delimiter: string, mark: 'bold' | 'italic'): InputRule {
@@ -84,7 +85,7 @@ function markRule(delimiter: string, mark: 'bold' | 'italic'): InputRule {
   });
 }
 
-const codeRule = inline(/(^|[\s([{“‘„‚«‹–—])`([^\s`](?:[^`]*[^\s`])?)`$/, (state, match, start, end) => {
+const codeRule = inline(/(^|[\s([{“‘’„‚«‹–—])`([^\s`](?:[^`]*[^\s`])?)`$/, (state, match, start, end) => {
   if (match[2]!.includes(OBJECT)) return null;
   const open = start + match[1]!.length;
   const around = state.doc.resolve(open + 1).marks();
@@ -138,6 +139,9 @@ function onlyInBody(rule: InputRule, allowed: (state: EditorState, start: number
 
 const isPlainText = (state: EditorState, start: number) => state.doc.resolve(start).parent.children.every((node) => node.isText);
 
+/** "l’", "qu’" and the like, after which a French word begins. */
+const ELISION = /(?:^|[^\p{L}])(?:[cdjlmnst]|(?:jus|lors|puis|quoi)?qu)’$/iu;
+
 function quoteRules(language: () => Language): InputRule[] {
   const opens = (text: string) => text === '' || /[\s([{“‘„‚«‹–—/\-]$/.test(text);
   const quote = (char: '"' | "'", choose: (before: string) => string) =>
@@ -151,7 +155,7 @@ function quoteRules(language: () => Language): InputRule[] {
       { inCodeMark: false },
     );
   return [
-    quote('"', (before) => termsFor(language()).quotes[opens(before) ? 0 : 1]),
+    quote('"', (before) => termsFor(language()).quotes[opens(before) || (language() === 'fr' && ELISION.test(before)) ? 0 : 1]),
     quote("'", (before) => {
       const [open, close] = termsFor(language()).single;
       if (opens(before)) return open;
@@ -167,11 +171,29 @@ const dashRule = (pattern: RegExp, dash: string) =>
     return state.tr.insertText(dash + (match[2] ?? ''), start + match[1]!.length, end);
   });
 
+/** Signs that don't stand at the start of a line: "46 %" everywhere, and the French "oui ; non". */
+const stays = (language: () => Language) =>
+  inline(/(\S) ([%;:!?»])$/, (state, match, start, end) => {
+    if ((match[2] === '%' ? !/\d/.test(match[1]!) : language() !== 'fr') || unfinishedSource(textBefore(state.doc.resolve(end)))) return null;
+    return state.tr.insertText(`\u00a0${match[2]!}`, start + match[1]!.length, end);
+  });
+
 /** A rule that can be switched off. */
 function onlyIf(wanted: () => boolean, rule: InputRule): InputRule {
   const { handler, match: pattern } = rule as unknown as { handler: Handler; match: RegExp };
   return new InputRule(pattern, (state, match, start, end) => (wanted() ? handler(state, match, start, end) : null), { inCodeMark: false });
 }
+
+/** A heading can't be in an abstract. So "# " there ends it and starts the first section. */
+const afterAbstract = new InputRule(/^(#{1,3})\s$/, exact((state, match, start, end) => {
+  const $start = state.doc.resolve(start);
+  if ($start.depth !== 2 || $start.node(1).type !== nodes.abstract || $start.parentOffset !== 0) return null;
+  let result: Transaction | null = null;
+  const typed = state.tr.delete(start, end);
+  setStyle(`heading${match[1]!.length as 1 | 2 | 3}`)(state.apply(typed), (tr) => (result = tr));
+  for (const step of (result as Transaction | null)?.steps ?? []) typed.step(step);
+  return result && typed.setSelection(TextSelection.create(typed.doc, (result as Transaction).selection.from));
+}));
 
 /** What can go over a long passage. */
 const LONG = [markRule('**', 'bold'), markRule('*', 'italic'), markRule('_', 'italic')];
@@ -179,6 +201,7 @@ const LONG = [markRule('**', 'bold'), markRule('*', 'italic'), markRule('_', 'it
 export function typingRules(language: () => Language, improve: () => boolean = () => true): Plugin {
   const rules = [
     onlyInBody(textblockTypeInputRule(/^(#{1,3})\s$/, nodes.heading!, (match) => ({ level: match[1]!.length, id: newId() }))),
+    afterAbstract,
     onlyInBody(textblockTypeInputRule(/^```([\w+#-]*)\s$/, nodes.code_block!, (match) => ({ language: match[1] })), isPlainText),
     onlyInBody(wrappingInputRule(/^>\s$/, nodes.quote!)),
     onlyInBody(wrappingInputRule(/^[-*]\s$/, nodes.bullet_list!)),
@@ -202,6 +225,7 @@ export function typingRules(language: () => Language, improve: () => boolean = (
       dashRule(/(\s)---(\s)$/, '—'),
       dashRule(/(\s)--(\s)$/, '–'),
       ...quoteRules(language),
+      stays(language),
     ].map((rule) => onlyIf(improve, rule)),
   ];
   const plugin = inputRules({ rules: rules.map(asOwnStep) });

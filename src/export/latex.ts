@@ -114,7 +114,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
   const numeric = settings.citationStyle === 'numeric';
   const listed = body.children.find((node) => node.type.name === 'bibliography');
   const cited = new Set(citations.sources.map(({ key }) => key));
-  const isCited = (node: Node) => node.type.name === 'citation' && numeric && listed !== undefined && cited.has(String(node.attrs.key));
+  const isCited = (node: Node) => node.type.name === 'citation' && numeric && listed !== undefined && cited.size > 0;
   const terms = termsFor(settings.language);
   const layout = layoutFor(settings);
   const { labels, ordered } = computeNumbering(body, settings);
@@ -160,7 +160,7 @@ export function toLatex(document: ModuloDocument, assets: ReadonlyMap<string, Ex
         return '\\protect\\footnotemark{}';
       }
       case 'citation':
-        // \cite only works with a list of sources.
+        // \cite only works with a list of sources. One that is missing there is printed as a question mark.
         return isCited(node) ? cite([node]) : escape(citations.byNode.get(node)!);
       case 'cross_ref': {
         const label = labels.get(String(node.attrs.target));

@@ -59,3 +59,28 @@ describe('typing shortcuts', () => {
     expect(run(type(empty(), 'a **b**'), undoInputRule).doc.textContent).toBe('a **b**');
   });
 });
+
+describe('in other languages', () => {
+  const inLanguage = (language: 'fr' | 'de-DE') => {
+    const d = doc(p());
+    return EditorState.create({ doc: d, plugins: [typingRules(() => language), mathField()], selection: TextSelection.create(d, 1) });
+  };
+  test.each([
+    ['l\'"autre" mot', 'l’«\u00a0autre\u00a0» mot'],
+    ['qu\'"il" dit', 'qu’«\u00a0il\u00a0» dit'],
+    ['oui ; non ? 46 % : fin', 'oui\u00a0; non\u00a0? 46\u00a0%\u00a0: fin'],
+    ['a :) b', 'a\u00a0:) b'],
+  ])('French: %s', (typed, text) => expect(type(inLanguage('fr'), typed).doc.textContent).toBe(text));
+  test('German: a percent sign stays with its number', () => expect(type(inLanguage('de-DE'), '46 % ; x').doc.textContent).toBe('46\u00a0% ; x'));
+  test('emphasis after an apostrophe', () => {
+    expect(type(inLanguage('fr'), 'd\'*Arabidopsis* et l\'**mot**').doc.eq(doc(p('d’', t('Arabidopsis', 'italic'), ' et l’', t('mot', 'bold'))))).toBe(true);
+  });
+});
+
+test('"# " in an abstract starts the first section', () => {
+  const at = (d: ReturnType<typeof doc>, pos: number) => EditorState.create({ doc: d, plugins: [typingRules(() => 'en-GB'), mathField()], selection: TextSelection.create(d, pos) });
+  const second = at(doc(n('abstract', null, p('One.'), p()), p('x')), 8);
+  expect(type(second, '# In').doc.toString()).toBe('doc(abstract(paragraph("One.")), heading("In"), paragraph("x"))');
+  const only = at(doc(n('abstract', null, p()), p('x')), 2);
+  expect(type(only, '# In').doc.toString()).toBe('doc(heading("In"), paragraph("x"))');
+});

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { updates } from '../app/offline';
 import { emptyDocument, serializeDocument } from '../schema/document';
+import { asCopy } from '../app/copy';
 import { sampleBody } from '../schema/sample';
 import { preferences } from '../app/preferences';
 import { closestLanguage, DEFAULT_SETTINGS, FORMATS, type Format } from '../schema/settings';
@@ -67,7 +68,8 @@ export function Library({ store, notice, onOpen }: Props) {
     onOpen(info.id, { isNew: true });
   });
   const openExample = attempt(async () => {
-    const info = await store.create(serializeDocument({ body: sampleBody(), settings: DEFAULT_SETTINGS, bibliography: '' }));
+    const sampleLanguage = closestLanguage(preferences.get().appLanguage)!;
+    const info = await store.create(serializeDocument({ body: sampleBody(sampleLanguage), settings: { ...DEFAULT_SETTINGS, language: sampleLanguage }, bibliography: '' }));
     onOpen(info.id);
   });
   const add = async ({ saved, assets }: OpenedFile): Promise<string> => {
@@ -92,7 +94,7 @@ export function Library({ store, notice, onOpen }: Props) {
   const duplicate = (info: DocumentInfo) => attempt(async () => {
     const original = await store.load(info.id);
     if (!original) throw new Error(t('This document is no longer stored.'));
-    onOpen((await store.create(original.saved)).id, { notice: t('This is a copy. Change its title, so that you can tell them apart.') });
+    onOpen((await store.create(asCopy(original.saved, t('copy')))).id, { notice: t('This is a copy. The original stays as it was.') });
   });
   const remove = (info: DocumentInfo) => attempt(async () => {
     await store.remove(info.id);

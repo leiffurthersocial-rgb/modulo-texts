@@ -1,4 +1,5 @@
 import type { Node } from 'prosemirror-model';
+import type { Selection } from 'prosemirror-state';
 
 const WORD = /[\p{L}\p{N}]+(?:[’'.,\-‐][\p{L}\p{N}]+)*/gu;
 const count = (text: string) => text.match(WORD)?.length ?? 0;
@@ -24,3 +25,7 @@ export function countWords(body: Node, from = 0, to = body.content.size): number
   });
   return words;
 }
+
+/** The words that are selected. A selection of table cells has several parts. */
+export const countSelected = (selection: Selection): number =>
+  selection.empty ? 0 : selection.ranges.reduce((sum, { $from, $to }) => sum + countWords($from.doc, $from.pos, $to.pos), 0);

@@ -1,13 +1,14 @@
+import { Trash2 } from 'lucide-react';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import type { DocumentSession } from '../../app/session';
 import { sourcesOf } from '../../citations/citations';
 import { entryFrom, type HandSource, type SourceKind } from '../../citations/byHand';
-import { addSources, findDois, lookUpDoi } from '../../citations/doi';
+import { addSources, findDois, lookUpDoi, removeSource, withSources } from '../../citations/doi';
 import type { ModuloEditor } from '../../editor/editor';
 import { insertCitation } from '../../editor/insert';
 import { CITATION_STYLES, type DocumentSettings } from '../../schema/settings';
 import { Segments } from '../controls';
-import { Dialog } from '../parts';
+import { BarButton, Dialog } from '../parts';
 import { findSources } from '../SuggestMenu';
 import { t } from '../../i18n';
 
@@ -27,7 +28,7 @@ function ByHand({ title, onAdd }: { title: string; onAdd: (entry: string) => voi
       setSource({ ...EMPTY, kind: source.kind });
     }}>
       <Segments label={t('Kind')} value={source.kind} options={KINDS.map(([kind, name]) => [kind, t(name)])} onChange={(kind) => setSource({ ...source, kind })} />
-      {field('authors', 'Authors', 'Jane Orr, Max Muster')}
+      {field('authors', 'Authors', t('Jane Orr, Max Muster'))}
       {field('title', 'Title')}
       <div className="by-hand-row">
         {field('where', KINDS.find(([kind]) => kind === source.kind)![2], source.kind === 'website' ? 'https://' : '')}
@@ -60,7 +61,20 @@ export function Sources({ editor, session, wantedTitle = null, onClose }: { edit
       setError(t('This file can’t be read.'));
     }
   };
+  /** Takes BibTeX as it comes from a website. False if it isn't any. */
+  const addBibtex = (text: string): boolean => {
+    if (!/@\w+\s*[{(]/.test(text)) return false;
+    const before = new Set(found.map(({ key }) => key));
+    const next = withSources(session.getState().document.bibliography, text);
+    const names = findSources(next, '', settings.language).filter(({ key }) => !before.has(key)).map(({ name, title }) => name || title);
+    session.setBibliography(next);
+    setError(null);
+    setAdded(names.length ? t('Added: {names}.', { names: names.join('; ') }) : t('These sources were already there.'));
+    setWanted('');
+    return true;
+  };
   const addDois = async () => {
+    if (addBibtex(wanted)) return;
     const dois = findDois(wanted);
     setError(null);
     setAdded(null);
@@ -80,7 +94,7 @@ export function Sources({ editor, session, wantedTitle = null, onClose }: { edit
       }
     }
     setBusy(false);
-    if (names.length) setAdded(`${t('Added')}: ${names.join('; ')}.`);
+    if (names.length) setAdded(t('Added: {names}.', { names: names.join('; ') }));
     if (failed.length) setError([...new Set(failed)].join(' '));
     else setWanted('');
   };
@@ -96,8 +110,10 @@ export function Sources({ editor, session, wantedTitle = null, onClose }: { edit
         void addDois();
       }}>
         <label className="field stacked">
-          <span>{t('Add an article by its DOI')}</span>
-          <input type="text" inputMode="url" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} placeholder={t('10.1038/nature14539, or an address that contains it')} value={wanted} disabled={!writable} onChange={(event) => setWanted(event.target.value)} />
+          <span>{t('Add by DOI, or paste BibTeX')}</span>
+          <input type="text" inputMode="url" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} placeholder={t('10.1038/nature14539, or an address that contains it')} value={wanted} disabled={!writable} onChange={(event) => setWanted(event.target.value)}
+            // A field of one line would throw the line breaks away, and with them the spaces between words.
+            onPaste={(event) => addBibtex(event.clipboardData.getData('text/plain')) && event.preventDefault()} />
         </label>
         <button type="submit" className="primary" disabled={!writable || busy || !wanted.trim()}>{busy ? t('Looking it up') : t('Add')}</button>
       </form>
@@ -107,7 +123,7 @@ export function Sources({ editor, session, wantedTitle = null, onClose }: { edit
           const result = addSources(session.getState().document.bibliography, entry);
           session.setBibliography(result.bibliography);
           setError(null);
-          setAdded(`${t('Added')}: ${findSources(result.bibliography, '', settings.language).filter(({ key }) => result.keys.includes(key)).map(({ name, title }) => name || title).join('; ')}.`);
+          setAdded(t('Added: {names}.', { names: findSources(result.bibliography, '', settings.language).filter(({ key }) => result.keys.includes(key)).map(({ name, title }) => name || title).join('; ') }));
         }} />
       </details>
       <div role="status">{added && <p className="notice">{added}</p>}</div>
@@ -117,17 +133,23 @@ export function Sources({ editor, session, wantedTitle = null, onClose }: { edit
           <p className="hint">{t('Choose a source to cite it at the cursor. While writing, type @ and a name.')}</p>
           <ul className="source-list">
             {found.map(({ key, name, title }) => (
-              <li key={key}><button type="button" disabled={!writable} onClick={() => cite(key)}><b>{name}</b> <span>{title}</span></button></li>
+              <li key={key}><button type="button" disabled={!writable} onClick={() => cite(key)}><b>{name}</b> <span>{title}</span></button>
+                <BarButton label={t('Remove {name} from the sources', { name: name || title })} disabled={!writable} onPress={() => {
+                  session.setBibliography(removeSource(session.getState().document.bibliography, key));
+                  setAdded(null);
+                }}><Trash2 aria-hidden size={18} /></BarButton></li>
             ))}
           </ul>
         </>
-      ) : <p>{t('You can also paste BibTeX here, or add a .bib file. Google Scholar, Zotero and most journals offer it under “Cite” or “Export”.')}</p>}
-      <label htmlFor="bibtex">BibTeX</label>
-      <textarea id="bibtex" rows={9} spellCheck={false} autoCapitalize="off" autoCorrect="off" readOnly={!writable} value={bibliography} onChange={(event) => session.setBibliography(event.target.value)} />
+      ) : <p>{t('You can also add a .bib file. Google Scholar, Zotero and most journals offer BibTeX under “Cite” or “Export”.')}</p>}
+      <details open={problems.length > 0 || undefined}>
+      <summary>{t('Edit everything as BibTeX')}</summary>
+      <textarea aria-label="BibTeX" id="bibtex" rows={9} spellCheck={false} autoCapitalize="off" autoCorrect="off" readOnly={!writable} value={bibliography} onChange={(event) => session.setBibliography(event.target.value)} />
+      </details>
       <div role="status">{problems.map((problem) => <p key={problem} className="notice is-error">{problem}</p>)}</div>
       <div className="dialog-actions">
         <label className="field">
-          <span>{t('Style')}</span>
+          <span>{t('Citation style')}</span>
           <select value={settings.citationStyle} disabled={!writable} onChange={(event) => editor.changeSettings({ ...settings, citationStyle: event.target.value as DocumentSettings['citationStyle'] })}>
             {Object.entries(CITATION_STYLES).map(([key, name]) => <option key={key} value={key}>{t(name)}</option>)}
           </select>

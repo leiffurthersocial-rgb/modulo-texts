@@ -5,7 +5,9 @@ import { fr } from './fr';
 export const APP_LANGUAGES = { en: 'English', de: 'Deutsch', fr: 'Français' } as const;
 export type AppLanguage = keyof typeof APP_LANGUAGES;
 
-const WORDS: Record<AppLanguage, Record<string, string>> = { en: {}, de, fr };
+/** French puts a space that doesn't break before some signs, and inside its quotation marks. */
+export const frenchSpaces = (text: string): string => text.replace(/(?<=\S) (?=[:;!?»%])/g, '\u00a0').replace(/« /g, '«\u00a0');
+const WORDS: Record<AppLanguage, Record<string, string>> = { en: {}, de, fr: Object.fromEntries(Object.entries(fr).map(([text, own]) => [text, frenchSpaces(own)])) };
 const LOCALES: Record<AppLanguage, string> = { en: 'en-GB', de: 'de', fr: 'fr' };
 
 let current: AppLanguage = 'en';
@@ -29,4 +31,5 @@ export const counted = (n: number, one: string, many: string, values: Record<str
   t(n === 1 ? one : many, { ...values, n: formatNumber(n) });
 
 export const formatNumber = (n: number): string => n.toLocaleString(LOCALES[current]);
+export const formatPercent = (share: number): string => share.toLocaleString(LOCALES[current], { style: 'percent' });
 export const formatDate = (time: number | Date, options: Intl.DateTimeFormatOptions): string => new Date(time).toLocaleString(LOCALES[current], options);

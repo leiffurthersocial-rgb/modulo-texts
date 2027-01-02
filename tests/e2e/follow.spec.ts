@@ -4,7 +4,11 @@ import { newPaper, shortcut, text } from './helpers';
 test('the preview follows the cursor, and a tap on a page leads to that place in the text', async ({ page }) => {
   await newPaper(page, 'A long text');
   const names = ['amber', 'birch', 'cedar', 'daisy', 'elder', 'fern', 'ginkgo', 'hazel', 'ivy', 'juniper', 'kelp', 'lotus', 'maple', 'nettle', 'olive', 'poppy', 'quince', 'rose', 'sage', 'thyme'];
-  await page.keyboard.insertText(names.map((name) => `The chapter on ${name} tells where ${name} grows and who gathers it. ${'Nothing else is said about the plant here. '.repeat(9)}`).join('\n'));
+  for (const [i, name] of names.entries()) {
+    if (i) await page.keyboard.press('Enter');
+    await page.keyboard.insertText(`The chapter on ${name} tells where ${name} grows and who gathers it. ${'Nothing else is said about the plant here. '.repeat(9)}`);
+  }
+  await expect(text(page).locator('> p')).toHaveCount(names.length);
   await expect(text(page)).toContainText('thyme');
   await shortcut(page, 'Mod+p');
   const status = page.getByTestId('preview-status');

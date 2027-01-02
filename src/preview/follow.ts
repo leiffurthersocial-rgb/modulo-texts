@@ -13,7 +13,16 @@ const BREAK = '\n';
 const LETTER = /\p{L}/u;
 
 /** In small and without ligatures or special letters. Formulas use letters of their own, which are left out. */
-const plain = (char: string): string[] => [...char.normalize('NFKC').toLowerCase()].filter((each) => LETTER.test(each));
+const NONE: string[] = [];
+const known = new Map<string, string[]>();
+function plain(char: string): string[] {
+  let letters = known.get(char);
+  if (!letters) {
+    const all = [...char.normalize('NFKC').toLowerCase()].filter((each) => LETTER.test(each));
+    known.set(char, (letters = all.length ? all : NONE));
+  }
+  return letters;
+}
 
 export interface DocumentLetters extends Letters {
   /** Where each letter stands in the document. */

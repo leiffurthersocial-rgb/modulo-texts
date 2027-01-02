@@ -266,7 +266,7 @@ fieldset:disabled :is(.segments, .stepper, .switch input, .formats, select) { op
 .selection-bar .style-button { min-width: 6.5rem; }
 .object-bar { max-width: calc(100% - 8px); flex-wrap: wrap; }
 /* One line, also on a narrow screen: it can be pushed aside there, and never covers much of the text. */
-.table-bar { max-width: calc(100% - 8px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.table-bar { position: fixed; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .table-bar > div { display: flex; flex: none; align-items: center; }
 .table-bar > div + div { margin-left: 2px; padding-left: 2px; border-left: 1px solid var(--line); }
 .table-bar > div > span { padding: 0 0.3rem 0 0.6rem; color: var(--quiet); font-size: 0.9rem; }

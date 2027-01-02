@@ -46,6 +46,15 @@ test('the button for another row stays under the finger, and the cursor goes alo
   expect(Math.abs(after!.x - before!.x)).toBeLessThan(20);
 });
 
+test('the line right above the table can still be tapped', async ({ page }) => {
+  await tableWith(page, 'A');
+  const line = text(page).locator('p', { hasText: 'Before the table.' });
+  const [box, own] = [await bar(page).boundingBox(), await line.boundingBox()];
+  expect(box!.y + box!.height).toBeLessThanOrEqual(own!.y);
+  await line.click();
+  await expect(bar(page)).toHaveCount(0);
+});
+
 test('two cells become one and two again', async ({ page }) => {
   await tableWith(page, 'A', 'B');
   await page.keyboard.press('Shift+Tab');

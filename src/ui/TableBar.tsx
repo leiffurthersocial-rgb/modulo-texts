@@ -2,7 +2,6 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowLeft, ArrowRight, A
 import { isInTable } from 'prosemirror-tables';
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { ModuloEditor } from '../editor/editor';
-import { currentFigure } from '../editor/insert';
 import { t } from '../i18n';
 import { actionById, type Host } from './actions';
 import { runAction } from './Bar';
@@ -24,43 +23,41 @@ const Add = ({ side }: { side: 'above' | 'below' | 'left' | 'right' }) => (
 );
 
 /**
- * What is done with rows and columns, one tap each. It lies above the table, which starts at the same place however
- * many rows come: so the button for another row stays under the finger.
+ * What is done with rows and columns, one tap each. It lies below the toolbar and not at the table: there it would
+ * cover the line above or below, and move away under the finger as rows come and go.
  */
 export function TableBar(props: Props) {
   const { editor } = props;
-  if (!isInTable(editor.state) || editor.writing !== editor.view) return null;
-  const figure = currentFigure(editor.state);
-  return figure && <Tools key={figure.pos} {...props} pos={figure.pos} />;
+  return isInTable(editor.state) && editor.writing === editor.view ? <Tools {...props} /> : null;
 }
 
-function Tools({ editor, frame, host, pos }: Props & { pos: number }) {
+const GAP = 6;
+
+function Tools({ editor, frame, host }: Props) {
   const { state } = editor;
   const bar = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const [place, setPlace] = useState<{ left: number; top: number; maxWidth: number } | null>(null);
   const resized = useResize(frame);
 
   useLayoutEffect(() => {
     const desk = frame.current?.parentElement;
     if (!desk) return;
     const measure = () => {
-      const dom = editor.view.isDestroyed ? null : editor.view.nodeDOM(pos);
-      if (!(dom instanceof HTMLElement) || !frame.current || !bar.current) return;
-      const box = frame.current.getBoundingClientRect();
+      if (editor.view.isDestroyed || !bar.current) return;
       const visible = desk.getBoundingClientRect();
-      const own = dom.getBoundingClientRect();
       const { offsetWidth: width, offsetHeight: height } = bar.current;
       const cursor = editor.view.coordsAtPos(editor.view.state.selection.head);
-      // The start of a long table may be out of sight. Then the bar stays at the top, unless the cursor is there.
-      let top = Math.max(own.top - height - 6, visible.top + 6);
-      if (top > own.top - height && cursor.top < top + height && cursor.bottom > top) top = cursor.bottom + 14;
-      const left = Math.round(Math.max(4, Math.min(own.left + own.width / 2 - width / 2 - box.left, box.width - width - 4)));
-      setPlace((before) => (before?.left === left && before.top === top - box.top ? before : { left, top: top - box.top }));
+      // It makes way for the line being written.
+      const isInTheWay = cursor.top < visible.top + GAP + height && cursor.bottom > visible.top;
+      const top = isInTheWay ? cursor.bottom + 14 : visible.top + GAP;
+      const left = Math.round(visible.left + Math.max(GAP, (desk.clientWidth - width) / 2));
+      const maxWidth = desk.clientWidth - 2 * GAP;
+      setPlace((before) => (before?.left === left && before.top === top && before.maxWidth === maxWidth ? before : { left, top, maxWidth }));
     };
     measure();
     desk.addEventListener('scroll', measure, { passive: true });
     return () => desk.removeEventListener('scroll', measure);
-  }, [editor, state, pos, frame, resized]);
+  }, [editor, state, frame, resized]);
 
   const button = (id: string, icon: ReactNode) => {
     const action = actionById(id);

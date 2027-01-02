@@ -374,7 +374,7 @@ function MarginMark({ editor, frame, host }: { editor: ModuloEditor; frame: Reac
     return () => cancelAnimationFrame(next);
   }, [editor, state, start, frame, resized]);
 
-  // In a table, the bar above it says what can be done.
+  // In a table, the bar for tables says what can be done.
   if (top === null || !style || style === 'caption' || isInTable(state)) return null;
   return (
     <div className={`margin-mark ${style === 'abstract' ? 'is-abstract' : ''}`} style={{ top }}>

@@ -54,7 +54,7 @@ Déposez ou collez une image, ou choisissez [[Insert]] puis [[Figure]]. Écrivez
 
 Appuyez sur l’image pour changer sa taille, la remplacer ou la décrire aux personnes qui ne la voient pas.
 
-Dans un tableau, Tab passe à la cellule suivante et ajoute une ligne à la fin. La barre au-dessus du tableau ajoute, déplace et supprime d’un geste la ligne ou la colonne où se trouve le curseur. Ses boutons d’alignement changent toute la colonne, comme il convient aux nombres, ou seulement les cellules sélectionnées. {{Mod-Enter}} ajoute une ligne au-dessous. D’autres façons de fusionner et la ligne d’en-tête sont dans le menu [[Table]]. Vous pouvez aussi coller des cellules d’Excel ou de Numbers.`],
+Dans un tableau, Tab passe à la cellule suivante et ajoute une ligne à la fin. La barre qui apparaît alors en haut ajoute, déplace et supprime d’un geste la ligne ou la colonne où se trouve le curseur. Ses boutons d’alignement changent toute la colonne, comme il convient aux nombres, ou seulement les cellules sélectionnées. {{Mod-Enter}} ajoute une ligne au-dessous. D’autres façons de fusionner et la ligne d’en-tête sont dans le menu [[Table]]. Vous pouvez aussi coller des cellules d’Excel ou de Numbers.`],
   ['Renvoyer aux figures, équations et sections', `
 Ne tapez jamais « Figure 2 » vous-même. Tapez \`@\` et une partie de la légende, puis Entrée. Le renvoi garde le bon numéro, quoi que vous déplaciez, ajoutiez ou supprimiez, et c’est un lien dans le PDF.
 

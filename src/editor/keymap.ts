@@ -7,7 +7,7 @@ import { addRowAfter, goToNextCell, isInTable } from 'prosemirror-tables';
 import type { EditorView } from 'prosemirror-view';
 import { schema } from '../schema/schema';
 import { backspaceInEmptyCode, backspaceOverIndent, downLeavesCode, endOfText, enterInFrontMatter, enterLeavesCode, enterOverSelection, indentFirstLine, intoEmptyLine, leaveCode, outdentFirstLine, protectFromCode, setStyle, toggleList } from './commands';
-import { exitCaption, insertFootnote, safeBackspace } from './insert';
+import { addLine, exitCaption, insertFootnote, safeBackspace } from './insert';
 import { insertMath, openMath } from './mathField';
 
 const { nodes, marks } = schema;
@@ -132,7 +132,7 @@ export const editorKeys: Record<string, Command> = {
   'Mod-z': always(chainCommands(undoInputRule, undo)),
   'Mod-Shift-z': always(redo),
   'Mod-y': always(redo),
-  'Mod-Enter': chainCommands(leaveCode, lineBreak),
+  'Mod-Enter': chainCommands(leaveCode, ownStep(addLine('row', 'after')), lineBreak),
   ArrowDown: chainCommands(downLeavesCode, intoEmptyLine(1)),
   ArrowUp: intoEmptyLine(-1),
   // The browser's own way stops at a list of sources, which is no text.

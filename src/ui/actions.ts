@@ -2,10 +2,11 @@ import { fold, searchWords } from '../app/search';
 import { t } from '../i18n';
 import { toggleMark } from 'prosemirror-commands';
 import { NodeSelection, type Command, type EditorState } from 'prosemirror-state';
-import { isInTable, mergeCells, setCellAttr, splitCell } from 'prosemirror-tables';
+import { isInTable, mergeCells, splitCell } from 'prosemirror-tables';
 import { redo, undo } from 'prosemirror-history';
 import { STYLES, activeList, activeStyle, isIndented, setStyle, toggleIndent, toggleList, type Style } from '../editor/commands';
 import { toggleHeadingNumber, addLine, currentFigure, headerRow, insertBlock, insertFootnote, insertTable, linkRange, onOwnLine, removeColumn, removeFigure, removeRow, setFigureWidth, toggleNumbered } from '../editor/insert';
+import { alignCells, isAligned, mergeWith, moveLine } from '../editor/tables';
 import { clearFormatting } from '../editor/keymap';
 import { insertMath } from '../editor/mathField';
 import { schema } from '../schema/schema';
@@ -89,12 +90,18 @@ export const ACTIONS: Action[] = [
   { id: 'row-add', name: 'Add row below', group: 'Table', words: 'insert', command: addLine('row', 'after') },
   { id: 'column-left', name: 'Add column to the left', group: 'Table', words: 'insert', command: addLine('column', 'before') },
   { id: 'column-add', name: 'Add column to the right', group: 'Table', words: 'insert', command: addLine('column', 'after') },
+  { id: 'row-up', name: 'Move row up', group: 'Table', words: 'order sort', command: moveLine('row', -1) },
+  { id: 'row-down', name: 'Move row down', group: 'Table', words: 'order sort', command: moveLine('row', 1) },
+  { id: 'column-back', name: 'Move column to the left', group: 'Table', words: 'order', command: moveLine('column', -1) },
+  { id: 'column-forward', name: 'Move column to the right', group: 'Table', words: 'order', command: moveLine('column', 1) },
   { id: 'row-delete', name: 'Delete row', group: 'Table', command: removeRow },
   { id: 'column-delete', name: 'Delete column', group: 'Table', command: removeColumn },
   { id: 'header-row', name: 'Header row', group: 'Table', words: 'heading', command: headerRow },
   { id: 'merge', name: 'Merge cells', group: 'Table', words: 'join combine', command: mergeCells },
+  { id: 'merge-right', name: 'Merge with the cell on the right', group: 'Table', words: 'join combine', command: mergeWith('right') },
+  { id: 'merge-below', name: 'Merge with the cell below', group: 'Table', words: 'join combine', command: mergeWith('below') },
   { id: 'split', name: 'Split cell', group: 'Table', command: splitCell },
-  ...(['left', 'center', 'right'] as const).map((align): Action => ({ id: `align-${align}`, name: align === 'center' ? 'Center cell' : `Align cell ${align}`, group: 'Table', command: setCellAttr('align', align) })),
+  ...(['left', 'center', 'right'] as const).map((align): Action => ({ id: `align-${align}`, name: `Align ${align}`, group: 'Table', words: 'column numbers cell', command: alignCells(align), isActive: isAligned(align) })),
   { id: 'table-delete', name: 'Delete table', group: 'Table', words: 'remove', command: removeFigure },
 
   ...([['small', 'Small figure', 40], ['medium', 'Medium figure', 70], ['full', 'Full width figure', 100]] as const).map(([id, name, width]): Action => ({

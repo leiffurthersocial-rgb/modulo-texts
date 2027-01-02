@@ -54,7 +54,7 @@ Drop or paste a picture, or choose [[Insert]] and then [[Figure]]. Write the cap
 
 Tap the picture to change its size, replace it, or describe it for people who can’t see it.
 
-In a table, Tab goes to the next cell and adds a row at the end. The [[Table]] menu adds, removes and merges cells and aligns numbers to the right. You can also paste cells from Excel or Numbers.`],
+In a table, Tab goes to the next cell and adds a row at the end. The bar above the table adds, moves and deletes the row or column with the cursor, one tap each. Its align buttons change the whole column, which is what you want for numbers, or only the cells you selected. {{Mod-Enter}} adds a row below. More ways to merge, and the header row, are in the [[Table]] menu. You can also paste cells from Excel or Numbers.`],
   ['Referring to figures, equations and sections', `
 Never type “Figure 2” yourself. Type \`@\` and a part of the caption, then press Return. The reference keeps the right number, whatever you move, add or delete, and it is a link in the PDF.
 

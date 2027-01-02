@@ -265,6 +265,14 @@ fieldset:disabled :is(.segments, .stepper, .switch input, .formats, select) { op
 .selection-bar { position: absolute; z-index: 14; display: flex; align-items: center; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--ink); box-shadow: 0 8px 24px rgb(20 35 25 / 0.2); }
 .selection-bar .style-button { min-width: 6.5rem; }
 .object-bar { max-width: calc(100% - 8px); flex-wrap: wrap; }
+/* One line, also on a narrow screen: it can be pushed aside there, and never covers much of the text. */
+.table-bar { max-width: calc(100% - 8px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.table-bar > div { display: flex; flex: none; align-items: center; }
+.table-bar > div + div { margin-left: 2px; padding-left: 2px; border-left: 1px solid var(--line); }
+.table-bar > div > span { padding: 0 0.3rem 0 0.6rem; color: var(--quiet); font-size: 0.9rem; }
+.add-line.is-below { transform: rotate(180deg); }
+.add-line.is-left { transform: rotate(-90deg); }
+.add-line.is-right { transform: rotate(90deg); }
 .banner ul { margin: 0.2rem 0 0; padding-left: 1.2rem; max-height: 9rem; overflow: auto; }
 .bar-field { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.3rem 0 0.7rem; }
 .bar-field input { width: 6rem; min-height: 38px; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 6px; color: inherit; background: light-dark(#fff, #161a16); font: inherit; font-size: 16px; }

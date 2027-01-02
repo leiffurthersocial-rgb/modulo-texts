@@ -225,7 +225,8 @@ export class ModuloEditor {
   run(command: Command): boolean {
     const view = this.viewFor(command);
     if (!this.view.editable) return false;
-    const done = onOwnLine(command)(view.state, view.dispatch, view);
+    // Every tap is undone on its own, however fast one follows the other.
+    const done = onOwnLine(command)(view.state, (tr) => view.dispatch(tr.docChanged ? closeHistory(tr) : tr), view);
     if (mathFieldKey.getState(this.view.state)!.pos === null) this.focus();
     return done;
   }

@@ -54,7 +54,7 @@ Zieh ein Bild herein, füge es ein oder wähle [[Insert]] und dann [[Figure]]. S
 
 Tippe auf das Bild, um die Größe zu ändern, es zu ersetzen oder es für Menschen zu beschreiben, die es nicht sehen können.
 
-In einer Tabelle springt Tab zur nächsten Zelle und fügt am Ende eine Zeile hinzu. Das Menü [[Table]] fügt Zellen hinzu, löscht und verbindet sie und richtet Zahlen rechts aus. Du kannst auch Zellen aus Excel oder Numbers einfügen.`],
+In einer Tabelle geht Tab zur nächsten Zelle und fügt am Ende eine Zeile hinzu. Die Leiste über der Tabelle fügt Zeilen und Spalten hinzu und verschiebt oder löscht die mit dem Cursor, jeweils mit einem Tippen. Ihre Knöpfe zum Ausrichten ändern die ganze Spalte, wie man es für Zahlen braucht, oder nur die ausgewählten Zellen. {{Mod-Enter}} fügt darunter eine Zeile hinzu. Weitere Arten zu verbinden und die Kopfzeile stehen im Menü [[Table]]. Du kannst auch Zellen aus Excel oder Numbers einfügen.`],
   ['Auf Abbildungen, Gleichungen und Abschnitte verweisen', `
 Tippe nie selbst „Abbildung 2“. Tippe \`@\` und einen Teil der Beschriftung, dann Enter. Der Verweis behält die richtige Nummer, egal was du verschiebst, einfügst oder löschst. Im PDF ist er ein Link.
 

@@ -2,6 +2,7 @@ import { Check } from './panels/Check';
 import { Settings } from './panels/Settings';
 import { Sources } from './panels/Sources';
 import { Selection } from 'prosemirror-state';
+import { isInTable } from 'prosemirror-tables';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { ImageCache, importImage } from '../app/images';
@@ -31,6 +32,7 @@ import { FindBar } from './FindBar';
 import { Menu } from './parts';
 import { pageStyle } from './pageStyle';
 import { LeaveCode, SelectionBar } from './SelectionBar';
+import { TableBar } from './TableBar';
 import { SuggestMenu } from './SuggestMenu';
 import { useResize } from './useResize';
 import { t } from '../i18n';
@@ -341,6 +343,7 @@ function OnPage({ editor, frame, host, session }: { editor: ModuloEditor; frame:
     <>
       {!mathOpen && <MarginMark editor={editor} frame={frame} host={host} />}
       {!mathOpen && <SelectionBar editor={editor} frame={frame} host={host} />}
+      {!mathOpen && <TableBar editor={editor} frame={frame} host={host} />}
       {!mathOpen && <ObjectBar editor={editor} frame={frame} host={host} bibliography={bibliography} />}
       {!mathOpen && <LeaveCode editor={editor} frame={frame} />}
       <MathPanel editor={editor} state={state} frame={frame} />
@@ -371,7 +374,8 @@ function MarginMark({ editor, frame, host }: { editor: ModuloEditor; frame: Reac
     return () => cancelAnimationFrame(next);
   }, [editor, state, start, frame, resized]);
 
-  if (top === null || !style || style === 'caption') return null;
+  // In a table, the bar above it says what can be done.
+  if (top === null || !style || style === 'caption' || isInTable(state)) return null;
   return (
     <div className={`margin-mark ${style === 'abstract' ? 'is-abstract' : ''}`} style={{ top }}>
       <Menu label={`${t('Style')}: ${t(STYLES[style])}`} button={t(STYLES[style])}>

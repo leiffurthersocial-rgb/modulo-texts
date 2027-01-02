@@ -49,7 +49,7 @@ On Windows and Linux, use Ctrl for ⌘ and Alt for ⌥. ⌘⌥K shows this list 
 | ⌘⇧7, ⌘⇧8 | Numbered, bulleted list | ⌘S | Save a copy as a file |
 | ⌘Z, ⌘⇧Z | Undo, redo | ⌘K, ⌘/ | Find an action, shortcuts (also ⌘⌥K) |
 | ⌘F | Find and replace (also ⌘⌥S, as Safari on an iPad keeps ⌘F) | F6 | Go to the toolbar |
-| Tab, ⇧Tab | Indent the first line, and back. In lists: a level in or out | ⌘Return | Go on below a code box |
+| Tab, ⇧Tab | Indent the first line, and back. In lists: a level in or out | ⌘Return | Go on below a code box. In tables: a new row |
 
 While typing:
 

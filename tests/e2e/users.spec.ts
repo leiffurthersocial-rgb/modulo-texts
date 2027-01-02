@@ -19,10 +19,7 @@ test('the arrow keys stop at an abstract that is still empty', async ({ page }) 
 test('a row added to a table is the one that is written in and deleted', async ({ page }) => {
   await newPaper(page);
   await insert(page, 'Table');
-  const table = async (name: string) => {
-    await page.getByRole('button', { name: 'Table', exact: true }).click();
-    await page.locator('.menu-item > span', { hasText: new RegExp(`^${name}$`) }).click();
-  };
+  const table = (name: string) => page.getByRole('toolbar', { name: 'Table tools' }).getByRole('button', { name, exact: true }).click();
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');

@@ -179,7 +179,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
       <div className="bar-end">
         {isInTable(state) && (
           <Menu label={t('Table')} className="context-button" button={<><span>{t('Table')}</span><ChevronDown aria-hidden size={16} /></>}>
-            {(close) => items(ACTIONS.filter((a) => a.group === 'Table').map((a) => a.id), close)}
+            {(close) => items(['header-row', 'merge', 'merge-right', 'merge-below', 'split', 'table-delete'], close)}
           </Menu>
         )}
         {figure?.node.type.name === 'figure' && (

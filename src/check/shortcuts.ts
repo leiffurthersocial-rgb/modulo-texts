@@ -1,3 +1,5 @@
+import { ACTIONS } from '../ui/actions';
+
 type KeyPress = Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>;
 
 const SYMBOLS: Record<string, string> = {
@@ -22,3 +24,13 @@ export function shortcutName(event: KeyPress): string | null {
     key,
   ].filter(Boolean).join('+');
 }
+
+const SPOKEN: Record<string, string> = { Mod: 'Cmd', Alt: 'Option' };
+
+/** Every shortcut the app shows. F6 is no shortcut with Cmd, and not every keyboard has the key for clearing the formatting. */
+export const TESTED: string[] = [
+  'Cmd+Enter',
+  ...ACTIONS.flatMap(({ id, keys }) => (keys && id !== 'toolbar' && id !== 'clear'
+    ? [keys.split('-').map((part) => SPOKEN[part] ?? (part.length === 1 ? part.toUpperCase() : part)).join('+')]
+    : [])),
+];

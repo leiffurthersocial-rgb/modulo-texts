@@ -41,10 +41,12 @@ test('with Option held, the key counts and not the special character it types', 
 });
 
 test('what iPadOS or a German keyboard keeps for itself has a second shortcut', () => {
-  const unsafe = /^Mod-(Shift-m|[^a-z0-9]|Shift-[^a-z0-9])$/;
+  // Cmd+Option+F never arrived on a real iPad either.
+  const unsafe = /^Mod-(Shift-m|Alt-f|[^a-z0-9]|Shift-[^a-z0-9])$/;
   // Clearing formatting is in the menu and the palette.
   for (const action of ACTIONS) if (action.id !== 'clear' && keysOf(action).length) expect([action.id, keysOf(action).some((keys) => !unsafe.test(keys))]).toEqual([action.id, true]);
   expect(keysOf(actionById('equation'))).toContain('Mod-Alt-4');
+  expect(keysOf(actionById('footnote'))[0]).toBe('Mod-Alt-5');
 });
 
 test('a search doesn’t need accents, and ß is the same as ss', () => {

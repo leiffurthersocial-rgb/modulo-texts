@@ -1,12 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { Report } from './CheckPage';
-import { shortcutName } from './shortcuts';
-
-const WANTED = [
-  'Cmd+Z', 'Cmd+Shift+Z', 'Cmd+K', 'Cmd+/', 'Cmd+Option+K', 'Cmd+B', 'Cmd+I', 'Cmd+U', 'Cmd+E', 'Cmd+S', 'Cmd+P',
-  'Cmd+Option+1', 'Cmd+Option+4', 'Cmd+Option+F', 'Cmd+Option+ArrowUp', 'Cmd+Option+ArrowDown', 'Cmd+Shift+7',
-  'Cmd+Shift+8', 'Cmd+Shift+E', 'Cmd+Shift+H', 'Cmd+Shift+K', 'Cmd+Enter',
-];
+import { shortcutName, TESTED } from './shortcuts';
 
 export function ShortcutCheck({ report }: { report: Report }) {
   const [arrived, setArrived] = useState<string[]>([]);
@@ -17,7 +11,7 @@ export function ShortcutCheck({ report }: { report: Report }) {
     function onKeyDown(event: KeyboardEvent) {
       const name = shortcutName(event);
       if (!name) return;
-      if (!WANTED.includes(name)) return setOthers((before) => (before.includes(name) ? before : [...before, name]));
+      if (!TESTED.includes(name)) return setOthers((before) => (before.includes(name) ? before : [...before, name]));
       event.preventDefault();
       setArrived((before) => (before.includes(name) ? before : [...before, name]));
     }
@@ -26,7 +20,7 @@ export function ShortcutCheck({ report }: { report: Report }) {
   }, []);
 
   useEffect(() => {
-    const missing = WANTED.filter((name) => !arrived.includes(name));
+    const missing = TESTED.filter((name) => !arrived.includes(name));
     report('Shortcuts that arrived', arrived.join(', ') || 'none yet');
     report('Shortcuts not seen', missing.join(', ') || 'none');
     if (others.length) report('Other shortcuts that arrived', others.join(', '));
@@ -40,7 +34,7 @@ export function ShortcutCheck({ report }: { report: Report }) {
         as opening a search box, tell me which one.
       </p>
       <ul className="keys">
-        {WANTED.map((name) => (
+        {TESTED.map((name) => (
           <li key={name} data-testid={`shortcut-${name}`} data-arrived={arrived.includes(name)}>
             {name.replaceAll('+', ' ')}
             {arrived.includes(name) && <span aria-label="arrived"> ✓</span>}

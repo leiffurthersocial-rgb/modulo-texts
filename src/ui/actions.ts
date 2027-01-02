@@ -66,7 +66,7 @@ export const ACTIONS: Action[] = [
   { id: 'formula', name: 'Formula in the text', group: 'Insert', slash: true, keys: 'Mod-e', words: 'inline math latex', command: insertMath('inline') },
   { id: 'figure', name: 'Figure', group: 'Insert', slash: true, words: 'image picture photo', host: (host) => host.pickImage() },
   { id: 'table', name: 'Table', group: 'Insert', slash: true, words: 'grid rows columns', command: insertTable(3, 3) },
-  { id: 'footnote', name: 'Footnote', group: 'Insert', slash: true, keys: 'Mod-Alt-f', words: 'note', command: insertFootnote },
+  { id: 'footnote', name: 'Footnote', group: 'Insert', slash: true, keys: 'Mod-Alt-5', also: 'Mod-Alt-f', words: 'note', command: insertFootnote },
   { id: 'reference', name: 'Cross-reference', group: 'Insert', slash: true, words: 'see equation figure table section link @', host: (host) => host.open('reference') },
   { id: 'sources', name: 'Sources and citations', group: 'Insert', slash: true, words: 'bibtex cite citation literature zotero bibliography references', host: (host) => host.open('sources') },
   { id: 'bibliography', name: 'List of sources', group: 'Insert', slash: true, words: 'bibliography references literature', command: insertBlock('bibliography') },

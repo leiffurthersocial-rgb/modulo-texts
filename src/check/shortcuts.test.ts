@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { shortcutName } from './shortcuts';
+import { ACTIONS } from '../ui/actions';
+import { shortcutName, TESTED } from './shortcuts';
 
 const key = (code: string, held: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) => ({
   code, key: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...held,
@@ -28,4 +29,11 @@ test('ignores plain typing and lone modifiers', () => {
   expect(shortcutName(key('KeyA'))).toBeNull();
   expect(shortcutName(key('KeyA', { shiftKey: true }))).toBeNull();
   expect(shortcutName(key('MetaLeft', { metaKey: true }))).toBeNull();
+});
+
+test('the check page asks for every shortcut the app shows', () => {
+  for (const name of ['Cmd+Z', 'Cmd+Shift+Z', 'Cmd+Enter', 'Cmd+K', 'Cmd+Option+S', 'Cmd+Option+5', 'Cmd+Option+ArrowUp', 'Cmd+Shift+7']) expect(TESTED).toContain(name);
+  // Cmd+Enter is the one without a name in the app. F6 has no modifier, and Cmd+\\ can't be pressed on every keyboard. Its action is in the menu too.
+  expect(TESTED.length).toBe(ACTIONS.filter(({ id, keys }) => keys && id !== 'toolbar' && id !== 'clear').length + 1);
+  expect(new Set(TESTED).size).toBe(TESTED.length);
 });

@@ -42,7 +42,7 @@ On Windows and Linux, use Ctrl for ⌘ and Alt for ⌥. ⌘⌥K shows this list 
 |---|---|---|---|
 | ⌘B, ⌘I, ⌘U | Bold, italic, underline | ⌘E | Formula in the text |
 | ⌘⌥↑, ⌘⌥↓ | Superscript, subscript (also ⌘. and ⌘;) | ⌘⌥4 | Equation (also ⌘⇧M) |
-| ⌘⇧H | Small caps | ⌘⌥F | Footnote |
+| ⌘⇧H | Small caps | ⌘⌥5 | Footnote (also ⌘⌥F) |
 | ⌘⇧C | Code in the text | ⌘⇧K | Link |
 | ⌘\ | Clear formatting | ⌘P | Page preview |
 | ⌘⌥0 to ⌘⌥3 | Body, heading 1 to 3 | ⌘⇧E | Export PDF |

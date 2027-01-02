@@ -44,7 +44,7 @@ test('tells you when an earlier run was cut off', async ({ page }) => {
 test('ticks off shortcuts as they arrive', async ({ page }) => {
   await page.keyboard.press('Meta+KeyK');
   await expect(page.getByTestId('shortcut-Cmd+K')).toHaveAttribute('data-arrived', 'true');
-  await expect(page.getByTestId('shortcut-Cmd+/')).toHaveAttribute('data-arrived', 'false');
+  await expect(page.getByTestId('shortcut-Cmd+B')).toHaveAttribute('data-arrived', 'false');
   await page.keyboard.press('Meta+KeyJ');
   await expect(page.locator('textarea').last()).toHaveValue(/Other shortcuts that arrived: Cmd\+J/);
 });

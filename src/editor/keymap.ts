@@ -126,6 +126,8 @@ export const editorKeys: Record<string, Command> = {
   'Mod-e': always(insertMath('inline')),
   'Mod-Alt-4': always(insertMath('display')),
   'Mod-Shift-m': always(insertMath('display')),
+  // Cmd+Option+F, as in Word, doesn't arrive on iPadOS.
+  'Mod-Alt-5': ownStep(insertFootnote),
   'Mod-Alt-f': ownStep(insertFootnote),
   'Mod-z': always(chainCommands(undoInputRule, undo)),
   'Mod-Shift-z': always(redo),

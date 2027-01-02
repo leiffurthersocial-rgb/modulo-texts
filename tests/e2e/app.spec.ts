@@ -151,7 +151,7 @@ test('a table is filled in with Tab', async ({ page }) => {
 test('a footnote is written in its own panel', async ({ page }) => {
   await newPaper(page);
   await page.keyboard.type('Small angles only');
-  await shortcut(page, 'Mod+Alt+f');
+  await shortcut(page, 'Mod+Alt+5');
   const panel = page.getByRole('textbox', { name: 'Footnote' });
   await expect(panel).toBeFocused();
   await page.keyboard.type('Below 15 degrees');

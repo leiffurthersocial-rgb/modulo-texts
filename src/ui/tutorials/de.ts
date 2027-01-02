@@ -6,7 +6,7 @@ Du schreibst den Text und sagst, was jeder Teil ist: eine Überschrift, eine For
 
 1. Wähle in deinen Dokumenten ein Format, zum Beispiel [[Paper]].
 1. Schreib den Titel, drücke Enter und schreib weiter. Jede neue Zeile sagt dir, was dort hingehört.
-1. Öffne die [[Preview]], um die fertigen Seiten zu sehen.
+1. Öffne die [[Preview]], um die fertigen Seiten zu sehen. Sie folgen deinem Cursor, und ein Tipp auf eine Seite bringt dich im Text dorthin.
 1. Drücke **PDF**, um das Dokument zu teilen oder herunterzuladen.
 
 Mit drei Tasten erreichst du fast alles. \`/\` fügt etwas ein, \`@\` verweist auf etwas, und {{palette}} findet jede Aktion nach ihrem Namen.`],
@@ -83,6 +83,8 @@ Alles wird beim Tippen auf diesem Gerät gespeichert. Es gibt kein Konto, und ni
 Das heißt auch, dass es anderswo keine Kopie gibt. Drücke {{save}}, um eine **.modulo**-Datei zu speichern, zum Beispiel in iCloud Drive, und öffne sie auf einem anderen Gerät mit [[Open a file]]. Darin liegt neben deinen Bildern ein einfacher Text, den du auch ohne Modulo Texts noch lesen könntest. LaTeX und Markdown findest du im Menü [[More]].
 
 [[Earlier versions]] holt einen früheren Stand zurück oder öffnet ihn als Kopie. Beim Schreiben wird etwa alle zehn Minuten eine Version gespeichert. Um etwas auszuprobieren, kannst du in der Liste der Dokumente auf [[Duplicate]] tippen.
+
+**Auf dem Laptop** kannst du Modulo Texts als App installieren. In Chrome und Edge geht das mit dem Knopf auf der Startseite oder in der Adresszeile, in Safari mit **Ablage** und **Zum Dock hinzufügen**. Dann läuft es ohne Internet in einem eigenen Fenster.
 
 **Auf dem iPad** tippst du auf „Teilen“ und **Zum Home-Bildschirm**. Safari löscht die Daten einer Website vielleicht nach einer Woche ohne Besuch, die einer App auf dem Home-Bildschirm nicht. Die App ist am Anfang leer. Bring deine Dokumente deshalb als Dateien mit.`],
   ['Arbeiten ohne Maus', `

@@ -9,6 +9,7 @@ import { numberingOf } from '../editor/plugins/numbers';
 import { countSelected, countWords } from '../schema/words';
 import type { SaveState } from '../storage/autosave';
 import { ACTIONS, actionById, showKeys, type Action, type Host } from './actions';
+import { ActionIcon } from './icons';
 import { BarButton, Menu, MenuItem } from './parts';
 import { counted, formatNumber, t } from '../i18n';
 
@@ -85,7 +86,8 @@ function Outline({ editor }: { editor: ModuloEditor }) {
   );
 }
 
-const MORE = [['settings', 'find', 'check', 'versions'], ['save', 'latex', 'markdown'], ['undo', 'redo'], ['palette', 'shortcuts', 'tutorials']];
+/** Redo has its own button where the bar has the room. */
+const MORE = [['redo'], ['settings', 'find', 'check', 'versions'], ['save', 'latex', 'markdown'], ['palette', 'shortcuts', 'tutorials']];
 
 export function Bar({ editor, state, host, save, previewOpen }: Props) {
   const style = activeStyle(state);
@@ -108,6 +110,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
       return (
         <MenuItem
           key={id}
+          icon={<ActionIcon id={id} />}
           hint={action.keys && showKeys(action.keys)}
           checked={(action.group === 'Figure' || id === 'heading-number') && action.isActive ? action.isActive(state) : undefined}
           disabled={action.command && !editor.can(action.command)}
@@ -194,7 +197,7 @@ export function Bar({ editor, state, host, save, previewOpen }: Props) {
           <Share aria-hidden /> <span>PDF</span>
         </BarButton>
         <Menu label={t('More')} align="right" button={<Ellipsis aria-hidden />}>
-          {(close) => MORE.map((ids) => <div key={ids[0]} role="group" className="menu-group">{items(ids, close)}</div>)}
+          {(close) => MORE.map((ids) => <div key={ids[0]} role="group" className={`menu-group ${ids[0] === 'redo' ? 'only-narrow' : ''}`}>{items(ids, close)}</div>)}
         </Menu>
       </div>
     </header>

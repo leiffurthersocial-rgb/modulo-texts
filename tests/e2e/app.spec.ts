@@ -199,7 +199,7 @@ test('the exported PDF holds the document', async ({ page }) => {
   await newPaper(page);
   await page.keyboard.type('Exported words with $a+b$ inside');
   await shortcut(page, 'Mod+Shift+e');
-  await expect(page.getByTestId('export-status')).toContainText('is ready', { timeout: 50_000 });
+  await expect(page.getByTestId('export-status')).toContainText('KB', { timeout: 50_000 });
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download' }).click();
   const file = await download;
@@ -277,7 +277,7 @@ test('works without a connection, including the PDF', async ({ page, context, br
   await page.reload();
   await newPaperOffline();
   await shortcut(page, 'Mod+Shift+e');
-  await expect(page.getByTestId('export-status')).toContainText('is ready', { timeout: 30_000 });
+  await expect(page.getByTestId('export-status')).toContainText('KB', { timeout: 30_000 });
 
   async function newPaperOffline() {
     await page.getByRole('button', { name: 'New paper' }).click();

@@ -26,6 +26,21 @@ function show(node: Node): string {
 const lines = (source: string) => readText(source).document.body.children.map(show);
 const notes = (source: string) => readText(source).notes;
 
+describe('the guide', () => {
+  const guide = readFileSync('docs/MODULO-FILES.md', 'utf8');
+  const examples = [...guide.matchAll(/````modulo\n([^]*?)\n````/g)].map((found) => found[1]!);
+  test('its examples and the starter file open without a complaint', () => {
+    expect(examples).toHaveLength(2);
+    for (const example of [...examples, readFileSync('examples/starter.modulo', 'utf8')]) expect(readText(example).notes).toEqual([]);
+  });
+  test('its names become the numbers it promises', () => {
+    const { body, settings } = readText(examples[1]!).document;
+    const { labels } = computeNumbering(body, settings);
+    const named = (id: string, form: 'full' | 'number') => referenceText(labels.get(id)!, form, settings.language)?.replace(/\u00a0/g, ' ');
+    expect([named('eq-newton', 'full'), named('tab-results', 'full'), named('sec-method', 'number')]).toEqual(['Eq. (1)', 'Table 1', '1']);
+  });
+});
+
 describe('the rules for AI assistants', () => {
   const example = /````modulo\n([^]*?)\n````/.exec(RULES)![1]!;
   test('their example opens without a complaint, except for the picture it leaves open', () => {

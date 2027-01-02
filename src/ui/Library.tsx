@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { installation } from '../app/install';
 import { updates } from '../app/offline';
+import { fold, searchWords } from '../app/search';
 import { emptyDocument, serializeDocument } from '../schema/document';
 import { asCopy } from '../app/copy';
 import { sampleBody } from '../schema/sample';
@@ -43,6 +45,8 @@ export function Library({ store, notice, onOpen }: Props) {
   const [message, setMessage] = useState(notice);
   const [undo, setUndo] = useState<DocumentInfo | null>(null);
   const update = useSyncExternalStore(updates.subscribe, updates.get);
+  const canInstall = useSyncExternalStore(installation.subscribe, installation.isOffered);
+  const [query, setQuery] = useState('');
   const picker = useRef<HTMLInputElement>(null);
   const [panel, setPanel] = useState<'writing' | 'tutorials' | null>(null);
 
@@ -107,6 +111,12 @@ export function Library({ store, notice, onOpen }: Props) {
     await refresh();
   });
 
+  // The five large pages introduce the app. Later the own texts matter more.
+  const isStart = !documents?.length;
+  const wanted = searchWords(query);
+  const shown = documents?.filter(({ title }) => wanted.every((word) => fold(title || t('Untitled')).includes(word)));
+  const openButton = <button type="button" className="quiet" onClick={() => picker.current?.click()}>{t('Open a file')}</button>;
+
   return (
     <main className="library" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
       event.preventDefault();
@@ -120,25 +130,24 @@ export function Library({ store, notice, onOpen }: Props) {
         </div>
       </header>
 
-      <section className="library-new" aria-label={t('New document')}>
+      <section className={`library-new ${isStart ? '' : 'is-short'}`} aria-label={t('New document')}>
+        {!isStart && <h2>{t('New document')}</h2>}
         <div className="library-formats">
           {(Object.keys(FORMATS) as Format[]).map((format) => (
             <button key={format} type="button" aria-label={t(`New ${FORMATS[format].name.toLowerCase()}`)} title={t(FORMATS[format].about)} onClick={create(format)}>
               <PageSample format={format} />
               <b>{t(FORMATS[format].name)}</b>
-              <small>{t(FORMATS[format].about)}</small>
+              {isStart && <small>{t(FORMATS[format].about)}</small>}
             </button>
           ))}
         </div>
-        <p className="library-open">
-          {t('You can change the format at any time. Already have a text?')} <button type="button" className="quiet" onClick={() => picker.current?.click()}>{t('Open a file')}</button>
-          {/* No file type filter: iPadOS greys out files whose type it doesn't know. */}
-          <input ref={picker} type="file" multiple hidden aria-label={t('Choose a document')} onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            event.target.value = '';
-            void openFiles(files);
-          }} />
-        </p>
+        {isStart && <p className="library-open">{t('You can change the format at any time. Already have a text?')} {openButton}</p>}
+        {/* No file type filter: iPadOS greys out files whose type it doesn't know. */}
+        <input ref={picker} type="file" multiple hidden aria-label={t('Choose a document')} onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = '';
+          void openFiles(files);
+        }} />
       </section>
 
       {update && (
@@ -172,8 +181,19 @@ export function Library({ store, notice, onOpen }: Props) {
           <p><button type="button" onClick={openExample}>{t('Open an example document')}</button></p>
         </section>
       )}
+      {!isStart && (
+        <div className="library-own">
+          <h2>{t('Your documents')}</h2>
+          {(documents.length > 7 || query) && <input type="search" aria-label={t('Search your documents')} placeholder={t('Search your documents')} value={query} autoComplete="off" autoCorrect="off" spellCheck={false} onChange={(event) => setQuery(event.target.value)} />}
+          <span>
+            {openButton}
+            <button type="button" className="quiet" onClick={openExample}>{t('Open an example document')}</button>
+          </span>
+        </div>
+      )}
+      {!isStart && shown?.length === 0 && <p className="hint">{t('No document has this in its title.')}</p>}
       <ul className="documents">
-        {documents?.map((info) => (
+        {shown?.map((info) => (
           <li key={info.id}>
             <a href={`#/document/${info.id}`}>
               <span className="document-title">{info.title || t('Untitled')}</span>
@@ -200,6 +220,12 @@ export function Library({ store, notice, onOpen }: Props) {
         </details>
       )}
 
+      {canInstall && (
+        <aside className="install">
+          <p><Rich text={t('**Have it as an app on this device.** It gets its own window and icon, and works without internet. Your documents stay where they are.')} /></p>
+          <button type="button" onClick={attempt(installation.ask)}>{t('Install Modulo Texts')}</button>
+        </aside>
+      )}
       {isSafari() && !isInstalled() && (
         <aside className="install">
           <p>

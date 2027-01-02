@@ -2,9 +2,9 @@ import { Check } from './panels/Check';
 import { Settings } from './panels/Settings';
 import { Sources } from './panels/Sources';
 import { Selection } from 'prosemirror-state';
+import { flushSync } from 'react-dom';
 import { isInTable } from 'prosemirror-tables';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { flushSync } from 'react-dom';
 import { ImageCache, importImage } from '../app/images';
 import { sourceFile } from '../app/sourceFile';
 import type { DocumentSession } from '../app/session';
@@ -303,7 +303,11 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
           {editor && writable && <OnPage editor={editor} frame={frame} host={host} session={session} />}
         </div>
       </main>
-      {previewOpen && <Preview document={current} typesetter={typesetter} onClose={host.togglePreview} />}
+      {previewOpen && <Preview document={current} typesetter={typesetter} editor={editor} onClose={host.togglePreview} onPlace={(position) => {
+        // A narrow window shows either the pages or the text.
+        if (editor && !editor.view.dom.offsetParent) flushSync(() => setPreviewOpen(false));
+        editor?.goTo(position);
+      }} />}
 
       <input ref={picker} type="file" accept="image/*" multiple hidden aria-label={t('Choose images')} onChange={(event) => {
         const files = [...(event.target.files ?? [])];
@@ -320,7 +324,7 @@ export function EditorScreen({ store, session, isNew, notice, notes: given, onOp
       {editor && panel === 'describe' && <DescribeDialog editor={editor} onClose={closePanel} />}
       {editor && panel === 'sources' && <Sources editor={editor} session={session} wantedTitle={wanted} onClose={closePanel} />}
       {editor && panel === 'link' && <LinkDialog editor={editor} onClose={closePanel} />}
-      {panel === 'export' && <ExportDialog session={session} typesetter={typesetter} onClose={closePanel} onCheck={() => setPanel('check')} />}
+      {panel === 'export' && <ExportDialog session={session} typesetter={typesetter} host={host} onClose={closePanel} onCheck={() => setPanel('check')} />}
     </div>
   );
 }

@@ -6,7 +6,7 @@ You write the text and say what each part is: a heading, a formula, a figure. Mo
 
 1. In your documents, choose a format such as [[Paper]].
 1. Write the title, press Return and go on. Each new line says what belongs there.
-1. Open [[Preview]] to see the finished pages.
+1. Open [[Preview]] to see the finished pages. They follow your cursor, and a tap on a page takes you to that place in the text.
 1. Press **PDF** to share or download it.
 
 Three keys reach almost everything. \`/\` inserts something, \`@\` refers to something, and {{palette}} finds any action by its name.`],
@@ -83,6 +83,8 @@ Everything is saved on this device while you type. There is no account, and nobo
 That also means there is no copy elsewhere. Press {{save}} to save a **.modulo** file, for example to iCloud Drive, and open it on another device with [[Open a file]]. Inside, next to your pictures, is a plain text you could still read without Modulo Texts. LaTeX and Markdown are in the [[More]] menu.
 
 [[Earlier versions]] brings back how the text was before, or opens it as a copy. A version is kept about every ten minutes while you write. To try something out, [[Duplicate]] a document in the list.
+
+**On a laptop,** you can install Modulo Texts as an app. In Chrome and Edge, use the install button on the start screen or in the address bar. In Safari, choose **File** and **Add to Dock**. It then works without internet in its own window.
 
 **On an iPad,** tap Share and **Add to Home Screen**. Safari may delete a website’s data after a week without a visit, but not that of an app on the Home Screen. The app starts empty, so bring your documents over as files.`],
   ['Working without a mouse', `

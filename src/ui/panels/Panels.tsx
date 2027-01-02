@@ -9,9 +9,9 @@ import { downloadFile, shareFile } from '../../export/deliver';
 import { documentTitle, parseDocument } from '../../schema/document';
 import { fileName } from '../../storage/files';
 import type { Store, Version } from '../../storage/store';
-import { ACTIONS, keysOf, searchActions, showKeys, usable, type Action } from '../actions';
+import { ACTIONS, keysOf, searchActions, showKeys, usable, type Action, type Host } from '../actions';
+import { drawPage, openPdf } from '../../preview/pdf';
 import { Dialog, Picker } from '../parts';
-import { Rich } from '../Rich';
 import { counted, formatDate, t } from '../../i18n';
 
 const isTouch = () => navigator.maxTouchPoints > 0;
@@ -182,8 +182,36 @@ export function LinkDialog({ editor, onClose }: { editor: ModuloEditor; onClose:
   );
 }
 
+/** The first page as it will be printed, so that one sees what is about to be sent. */
+function FirstPage({ pdf, onCount }: { pdf: Uint8Array; onCount: (pages: number) => void }) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let stale = false;
+    let close: (() => void) | undefined;
+    void (async () => {
+      const task = await openPdf(pdf);
+      close = () => void task.destroy();
+      const opened = await task.promise;
+      if (stale) return;
+      onCount(opened.numPages);
+      const page = await opened.getPage(1);
+      if (stale || !place.current) return;
+      const drawing = drawPage(page, place.current.clientWidth);
+      drawing.canvas.setAttribute('aria-label', t('Page {n}', { n: '1' }));
+      await drawing.task.promise;
+      if (!stale) place.current?.replaceChildren(drawing.canvas);
+    })().catch(() => {}).finally(() => stale && close?.()); // The PDF is fine without its picture.
+    return () => {
+      stale = true;
+      close?.();
+    };
+  }, [pdf, onCount]);
+  return <div ref={place} className="export-drawing" />;
+}
+
 /** The PDF is made first, because Safari only opens the share sheet straight after a tap. */
-export function ExportDialog({ session, typesetter, onClose, onCheck }: { session: DocumentSession; typesetter: Typesetter; onClose: () => void; onCheck: () => void }) {
+export function ExportDialog({ session, typesetter, host, onClose, onCheck }: { session: DocumentSession; typesetter: Typesetter; host: Host; onClose: () => void; onCheck: () => void }) {
+  const [pages, setPages] = useState<number | null>(null);
   const [result, setResult] = useState<PdfResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -214,11 +242,13 @@ export function ExportDialog({ session, typesetter, onClose, onCheck }: { sessio
   };
   const shareFirst = canShare && isTouch();
   return (
-    <Dialog title={t('Export PDF')} onClose={onClose}>
+    <Dialog title={t('Export PDF')} className="export" onClose={onClose}>
+      <div className={`export-page ${result ? '' : 'is-waiting'}`}>{result && <FirstPage pdf={result.pdf} onCount={setPages} />}</div>
+      <div className="export-about">
       {error ? (
         <p className="notice is-error">{error}</p>
       ) : (
-        <p data-testid="export-status">{file ? <Rich text={t('**{name}** is ready ({size} KB).', { name, size: Math.max(1, Math.round(file.size / 1024)) })} /> : t('Typesetting the document. The first time takes a few seconds.')}</p>
+        <p data-testid="export-status" role="status">{file ? <><b>{name}</b><br />{pages !== null && `${counted(pages, '{n} page', '{n} pages')}, `}{Math.max(1, Math.round(file.size / 1024))} KB</> : t('Typesetting the document. The first time takes a few seconds.')}</p>
       )}
       {result && result.notes.length > 0 && (
         <ul className="notice">{result.notes.map((note) => <li key={note}>{note}</li>)}</ul>
@@ -228,6 +258,13 @@ export function ExportDialog({ session, typesetter, onClose, onCheck }: { sessio
       <div className="dialog-actions">
         {canShare && <button type="button" className={shareFirst ? 'primary' : ''} onClick={() => void share()}>{t('Share')}</button>}
         <button type="button" className={shareFirst ? '' : 'primary'} disabled={!file} onClick={() => { downloadFile(file!); onClose(); }}>{t('Download')}</button>
+      </div>
+      <p className="export-others">
+        {t('Or save it as')}
+        <button type="button" className="quiet" onClick={() => { onClose(); host.saveFile(); }}>{t('Modulo file')}</button>
+        <button type="button" className="quiet" onClick={() => { onClose(); host.saveSource('latex'); }}>LaTeX</button>
+        <button type="button" className="quiet" onClick={() => { onClose(); host.saveSource('markdown'); }}>Markdown</button>
+      </p>
       </div>
     </Dialog>
   );

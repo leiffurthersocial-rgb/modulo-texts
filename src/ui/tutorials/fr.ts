@@ -6,7 +6,7 @@ Vous écrivez le texte et indiquez ce qu’est chaque partie : un titre, une for
 
 1. Dans vos documents, choisissez un format, par exemple [[Paper]].
 1. Écrivez le titre, appuyez sur Entrée et continuez. Chaque nouvelle ligne indique ce qui y va.
-1. Ouvrez l’[[Preview]] pour voir les pages finies.
+1. Ouvrez l’[[Preview]] pour voir les pages finies. Elles suivent votre curseur, et toucher une page vous mène à cet endroit du texte.
 1. Appuyez sur **PDF** pour partager ou télécharger le document.
 
 Trois touches mènent à presque tout. \`/\` insère quelque chose, \`@\` renvoie à quelque chose, et {{palette}} trouve n’importe quelle action par son nom.`],
@@ -83,6 +83,8 @@ Tout est enregistré sur cet appareil pendant que vous écrivez. Il n’y a pas 
 Cela signifie aussi qu’il n’en existe pas de copie ailleurs. Appuyez sur {{save}} pour enregistrer un fichier **.modulo**, par exemple dans iCloud Drive, et ouvrez-le sur un autre appareil avec [[Open a file]]. À l’intérieur, à côté de vos images, se trouve un texte simple que vous pourriez encore lire sans Modulo Texts. LaTeX et Markdown sont dans le menu [[More]].
 
 [[Earlier versions]] rétablit un état antérieur ou l’ouvre comme copie. Une version est conservée environ toutes les dix minutes pendant que vous écrivez. Pour faire un essai, choisissez [[Duplicate]] dans la liste des documents.
+
+**Sur un ordinateur portable,** vous pouvez installer Modulo Texts comme une app. Dans Chrome et Edge, utilisez le bouton de la page d’accueil ou de la barre d’adresse. Dans Safari, choisissez **Fichier** puis **Ajouter au Dock**. L’app fonctionne alors sans Internet, dans sa propre fenêtre.
 
 **Sur un iPad,** appuyez sur Partager puis **Sur l’écran d’accueil**. Safari peut supprimer les données d’un site après une semaine sans visite, mais pas celles d’une app sur l’écran d’accueil. L’app est vide au départ : apportez vos documents sous forme de fichiers.`],
   ['Travailler sans souris', `

@@ -97,13 +97,14 @@ export function Menu({ button, label, className, align = 'left', children }: Men
 
 interface MenuItemProps {
   children: ReactNode;
+  icon?: ReactNode;
   hint?: string;
   checked?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }
 
-export function MenuItem({ children, hint, checked, disabled, onPress }: MenuItemProps) {
+export function MenuItem({ children, icon, hint, checked, disabled, onPress }: MenuItemProps) {
   return (
     <button
       type="button"
@@ -115,6 +116,7 @@ export function MenuItem({ children, hint, checked, disabled, onPress }: MenuIte
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPress}
     >
+      {icon}
       <span>{children}</span>
       {hint && <kbd>{hint}</kbd>}
     </button>

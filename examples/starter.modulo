@@ -1,0 +1,51 @@
+---
+modulo: 1
+title: The title of your paper
+subtitle: A subtitle, or delete this line
+authors: First Author, Second Author
+affiliation: Your university or school
+abstract: |
+  Say in three or four sentences what you asked, what you did and what you found.
+template: paper
+language: en-GB
+---
+
+# Introduction {#sec-introduction}
+
+Write normal text here. An empty line starts a new paragraph. Words can be **bold** or *italic*, and a formula such as $E = mc^2$ stands right in the sentence.^[This is a footnote.]
+
+Section [-@sec-method] explains the method, and @tab-results lists the results.
+
+# Method {#sec-method}
+
+An equation with a name gets a number:
+
+$$
+T = 2\pi\sqrt{\frac{\ell}{g}}.
+$$ {#eq-period}
+
+From @eq-period follows:
+
+- the first point;
+- the second point.
+
+# Results {#sec-results}
+
+Table: What was measured {#tab-results}
+
+| Length in m | Period in s |
+|:------------|------------:|
+| 0.5         |        1.42 |
+| 1.0         |        2.01 |
+
+The idea is older than this paper [@noether1918].
+
+```bibtex
+@article{noether1918,
+  author = {Noether, Emmy},
+  title = {Invariante Variationsprobleme},
+  journal = {Nachrichten der Gesellschaft der Wissenschaften zu Göttingen},
+  pages = {235--257},
+  year = {1918}
+}
+```

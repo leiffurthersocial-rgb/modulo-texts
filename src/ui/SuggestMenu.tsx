@@ -10,7 +10,8 @@ import { cancelSuggestion, replaceSuggestion, suggestKey, type Suggestion } from
 import { renderMath } from '../math/render';
 import { referenceText, type Label } from '../numbering/numbering';
 import type { Language } from '../numbering/terms';
-import { ACTIONS, searchActions, usable, type Host } from './actions';
+import { ACTIONS, searchActions, showKeys, usable, type Host } from './actions';
+import { ActionIcon } from './icons';
 import { fold, searchWords } from '../app/search';
 import { GREEK } from '../math/words';
 import { t } from '../i18n';
@@ -22,6 +23,8 @@ interface Entry {
   key: string;
   name: string;
   detail?: React.ReactNode;
+  icon?: React.ReactNode;
+  keys?: string;
   run: () => void;
 }
 
@@ -104,6 +107,8 @@ function List({ active, editor, state, host, language, bibliography }: { active:
     return searchActions(actions, query).filter(begins).map((action) => ({
       key: action.id,
       name: action.name,
+      icon: <ActionIcon id={action.id} />,
+      keys: action.keys,
       run: () => {
         if (action.command) editor.run(replaceSuggestion(action.command));
         else {
@@ -165,7 +170,9 @@ function List({ active, editor, state, host, language, bibliography }: { active:
     <div className="suggest" ref={list} style={place} role="listbox" aria-label={trigger === '@' ? t('References') : t('Insert')}>
       {entries.map((entry, i) => (
         <div key={entry.key} role="option" aria-selected={i === current} className="option" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={entry.run}>
+          {entry.icon}
           <span>{entry.name}</span>
+          {entry.keys && <kbd>{showKeys(entry.keys)}</kbd>}
           {entry.detail && <span className="option-detail">{entry.detail}</span>}
         </div>
       ))}

@@ -1,15 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { newPaper, shortcut, text } from './helpers';
+import { shortcut, text } from './helpers';
 
 test('the preview follows the cursor, and a tap on a page leads to that place in the text', async ({ page }) => {
-  await newPaper(page, 'A long text');
   const names = ['amber', 'birch', 'cedar', 'daisy', 'elder', 'fern', 'ginkgo', 'hazel', 'ivy', 'juniper', 'kelp', 'lotus', 'maple', 'nettle', 'olive', 'poppy', 'quince', 'rose', 'sage', 'thyme'];
-  for (const [i, name] of names.entries()) {
-    if (i) await page.keyboard.press('Enter');
-    await page.keyboard.insertText(`The chapter on ${name} tells where ${name} grows and who gathers it. ${'Nothing else is said about the plant here. '.repeat(9)}`);
-  }
-  await expect(text(page).locator('> p')).toHaveCount(names.length);
-  await expect(text(page)).toContainText('thyme');
+  const source = names.map((name) => `The chapter on ${name} tells where ${name} grows and who gathers it. ${'Nothing else is said about the plant here. '.repeat(9)}`).join('\n\n');
+  await page.goto('/');
+  await page.getByLabel('Choose a document').setInputFiles({ name: 'plants.md', mimeType: 'text/markdown', buffer: Buffer.from(source) });
+  await expect(text(page).locator('p', { hasText: 'The chapter on' })).toHaveCount(names.length);
+  await text(page).locator('p', { hasText: 'thyme' }).click();
   await shortcut(page, 'Mod+p');
   const status = page.getByTestId('preview-status');
   await expect(status).toHaveText(/^\d+ pages$/, { timeout: 50_000 });

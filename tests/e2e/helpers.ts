@@ -41,3 +41,6 @@ export async function openMenu(page: Page, menu: string, name: string): Promise<
   await page.getByRole('button', { name: menu, exact: true }).click();
   await page.locator('.menu-item > span', { hasText: new RegExp(`^${name}$`) }).click();
 }
+
+/** Until everything is drawn. Blocks take their real height only once they are on the screen, which moves what is below them. */
+export const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));

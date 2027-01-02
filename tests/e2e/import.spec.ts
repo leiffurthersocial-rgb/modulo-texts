@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { strToU8, zipSync } from 'fflate';
-import { picture, saved, text } from './helpers';
+import { picture, saved, settled, text } from './helpers';
 
 async function open(page: Page, name: string, data: string | Uint8Array): Promise<void> {
   await page.goto('/');
@@ -17,8 +17,11 @@ test('the example in the rules for AI opens, and its picture can be added', asyn
   await expect(text(page).locator('.math-block[data-number="(2)"] .katex')).toBeVisible();
   await expect(page.locator('.banner')).toContainText('picture');
 
+  const add = page.getByRole('button', { name: 'Add the picture' });
+  await add.scrollIntoViewIfNeeded();
+  await settled(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Add the picture' }).click();
+  await add.click();
   await (await chooser).setFiles(await picture(page));
   await expect(text(page).locator('figure img')).toBeVisible();
   await expect(text(page).locator('figcaption', { hasText: 'The pendulum and its angle' })).toHaveCount(1);

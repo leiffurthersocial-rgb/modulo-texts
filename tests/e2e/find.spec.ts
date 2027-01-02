@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newPaper, openMenu, shortcut, text } from './helpers';
+import { newPaper, openMenu, settled, shortcut, text } from './helpers';
 
 test('find and replace, with the cursor in the search field', async ({ page }) => {
   await newPaper(page);
@@ -33,7 +33,7 @@ test('a section moved in front of a heading stays what it is', async ({ page }) 
     await page.keyboard.press('Enter');
   }
   // An arrow key within the same frame as Return would skip a line, as Chromium hasn't drawn the new one yet. Nobody is that fast.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await settled(page);
   // From the start of "Second." to the start of the empty line below it.
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Home');

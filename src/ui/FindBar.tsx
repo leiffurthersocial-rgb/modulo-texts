@@ -24,6 +24,7 @@ export function FindBar({ editor, writable, className, onClose }: { editor: Modu
   }, [editor, query, exact]);
   useEffect(() => () => editor.endSearch(), [editor]);
 
+  // Buttons without a use are only marked as such. Switched off, the one just pressed would lose the focus, and Escape would do nothing.
   const count = !query ? '' : matches.length ? t('{n} of {all}', { n: formatNumber(at + 1), all: formatNumber(matches.length) }) : t('Not found');
   return (
     <form
@@ -44,8 +45,8 @@ export function FindBar({ editor, writable, className, onClose }: { editor: Modu
       }} />
       <span className="find-count" role="status">{done || count}</span>
       <span className="find-steps">
-        <button type="button" className="quiet" aria-label={t('Previous match')} disabled={!matches.length} onClick={() => editor.search(stepTo(-1))}><ChevronUp aria-hidden size={20} /></button>
-        <button type="button" className="quiet" aria-label={t('Next match')} disabled={!matches.length} onClick={() => editor.search(stepTo(1))}><ChevronDown aria-hidden size={20} /></button>
+        <button type="button" className="quiet" aria-label={t('Previous match')} aria-disabled={!matches.length} onClick={() => editor.search(stepTo(-1))}><ChevronUp aria-hidden size={20} /></button>
+        <button type="button" className="quiet" aria-label={t('Next match')} aria-disabled={!matches.length} onClick={() => editor.search(stepTo(1))}><ChevronDown aria-hidden size={20} /></button>
       </span>
       {writable && (
         <>
@@ -54,9 +55,10 @@ export function FindBar({ editor, writable, className, onClose }: { editor: Modu
             event.preventDefault();
             editor.search(replaceFound(instead));
           }} />
-          <button type="button" disabled={!matches.length} onClick={() => editor.search(replaceFound(instead))}>{t('Replace')}</button>
-          <button type="button" disabled={!matches.length} onClick={() => {
+          <button type="button" aria-disabled={!matches.length} onClick={() => editor.search(replaceFound(instead))}>{t('Replace')}</button>
+          <button type="button" aria-disabled={!matches.length} onClick={() => {
             const n = matches.length;
+            if (!n) return;
             editor.search(replaceAllFound(instead));
             setDone(counted(n, '{n} replaced', '{n} replaced'));
           }}>{t('All')}</button>

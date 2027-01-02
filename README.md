@@ -36,7 +36,7 @@ Each push then gets its own preview address. No environment variables or server 
 
 ## Keyboard shortcuts
 
-On Windows and Linux, use Ctrl for ⌘ and Alt for ⌥. ⌘/ shows this list in the app, and ⌘K finds any action by name.
+On Windows and Linux, use Ctrl for ⌘ and Alt for ⌥. ⌘⌥K shows this list in the app, and ⌘K finds any action by name.
 
 | Keys | Action | Keys | Action |
 |---|---|---|---|
@@ -48,6 +48,7 @@ On Windows and Linux, use Ctrl for ⌘ and Alt for ⌥. ⌘/ shows this list in 
 | ⌘⌥0 to ⌘⌥3 | Body, heading 1 to 3 | ⌘⇧E | Export PDF |
 | ⌘⇧7, ⌘⇧8 | Numbered, bulleted list | ⌘S | Save a copy as a file |
 | ⌘Z, ⌘⇧Z | Undo, redo | ⌘K, ⌘/ | Find an action, shortcuts (also ⌘⌥K) |
+| ⌘F | Find and replace (also ⌘⌥S, as Safari on an iPad keeps ⌘F) | F6 | Go to the toolbar |
 | Tab, ⇧Tab | Indent the first line, and back. In lists: a level in or out | ⌘Return | Go on below a code box |
 
 While typing:

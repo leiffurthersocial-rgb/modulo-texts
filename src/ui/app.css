@@ -305,6 +305,7 @@ fieldset:disabled :is(.segments, .stepper, .switch input, .formats, select) { op
 .find-steps button { display: grid; place-items: center; min-width: 44px; padding: 0; }
 .find-exact { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
 .find-exact input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.find-bar button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 .find-close { grid-column: 2 / -1; justify-self: end; }
 .found { background: #ffe89a; }
 .found.is-current { background: #ffb84d; box-shadow: 0 0 0 2px #ffb84d; }

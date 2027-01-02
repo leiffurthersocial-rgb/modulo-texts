@@ -57,11 +57,15 @@ test('a file that was saved is announced, and BibTeX can be pasted for a source'
   }
   await openMenu(page, 'Insert', 'Sources and citations');
   const field = page.getByLabel('Add by DOI, or paste BibTeX');
-  await field.evaluate((node) => {
-    const data = new DataTransfer();
-    data.setData('text/plain', '@book{newton,\n author={Newton,\nIsaac}, title={Opticks}, year={1704}}');
-    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-  });
+  // Through the real clipboard: cut from the field with all sources, which empties it.
+  await page.getByText('Edit everything as BibTeX').click();
+  const all = page.getByLabel('BibTeX', { exact: true });
+  await all.fill('@book{newton,\n author={Newton,\nIsaac}, title={Opticks}, year={1704}}');
+  await shortcut(page, 'Mod+a');
+  await shortcut(page, 'Mod+x');
+  await expect(page.locator('.source-list')).toHaveCount(0);
+  await field.click();
+  await shortcut(page, 'Mod+v');
   await expect(page.getByText('Added: Newton, 1704.')).toBeVisible();
   await page.getByRole('button', { name: /^Remove Newton/ }).click();
   await expect(page.locator('.source-list')).toHaveCount(0);
